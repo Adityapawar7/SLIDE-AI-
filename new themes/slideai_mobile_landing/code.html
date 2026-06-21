@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SlideAI - Create Stunning Presentations</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "secondary": "#0058be",
+              "on-secondary-fixed-variant": "#004395",
+              "on-surface": "#0d1c2e",
+              "primary-fixed-dim": "#b4c5ff",
+              "secondary-fixed": "#d8e2ff",
+              "on-primary-fixed": "#00174b",
+              "primary-fixed": "#dbe1ff",
+              "surface-bright": "#f8f9ff",
+              "on-secondary-container": "#fefcff",
+              "on-error": "#ffffff",
+              "inverse-surface": "#233144",
+              "on-secondary": "#ffffff",
+              "on-primary": "#ffffff",
+              "surface-container-lowest": "#ffffff",
+              "surface-container-low": "#eff4ff",
+              "on-error-container": "#93000a",
+              "surface-dim": "#ccdbf3",
+              "on-primary-container": "#eeefff",
+              "tertiary": "#005c79",
+              "tertiary-fixed-dim": "#7bd1fa",
+              "on-background": "#0d1c2e",
+              "on-primary-fixed-variant": "#003ea8",
+              "inverse-on-surface": "#eaf1ff",
+              "surface-variant": "#d5e3fc",
+              "on-tertiary-container": "#e0f3ff",
+              "on-tertiary": "#ffffff",
+              "on-surface-variant": "#434655",
+              "primary": "#004ac6",
+              "outline-variant": "#c3c6d7",
+              "inverse-primary": "#b4c5ff",
+              "tertiary-container": "#00769a",
+              "surface-container": "#e6eeff",
+              "error-container": "#ffdad6",
+              "error": "#ba1a1a",
+              "on-secondary-fixed": "#001a42",
+              "background": "#f8f9ff",
+              "surface": "#f8f9ff",
+              "on-tertiary-fixed-variant": "#004d66",
+              "on-tertiary-fixed": "#001e2b",
+              "secondary-container": "#2170e4",
+              "surface-tint": "#0053db",
+              "outline": "#737686",
+              "surface-container-high": "#dce9ff",
+              "secondary-fixed-dim": "#adc6ff",
+              "primary-container": "#2563eb",
+              "tertiary-fixed": "#c0e8ff"
+            },
+            fontFamily: {
+              "headline": ["Inter"],
+              "body": ["Inter"],
+              "label": ["Inter"]
+            },
+            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .dot-grid {
+            background-image: radial-gradient(#004ac622 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface font-body text-on-surface">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-[#f8f9ff] dark:bg-slate-950 flex items-center justify-between px-6 py-4 w-full">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#004ac6] dark:text-blue-400" data-icon="auto_awesome">auto_awesome</span>
+<span class="text-xl font-bold text-[#004ac6] dark:text-blue-400 font-['Inter'] tracking-tight">SlideAI</span>
+</div>
+<button class="bg-primary-container text-on-primary-container px-4 py-2 rounded-lg font-semibold text-sm hover:opacity-80 transition-opacity active:scale-95 duration-200">
+            Get Started
+        </button>
+</header>
+<main class="pt-24 pb-32 overflow-x-hidden relative">
+<!-- Interactive Background -->
+<div class="fixed inset-0 dot-grid -z-10 opacity-40"></div>
+<!-- Hero Section -->
+<section class="px-6 text-center mb-16">
+<h1 class="text-4xl font-bold leading-tight mb-4 tracking-tight text-on-surface">
+                Create Stunning <span class="text-primary">Presentations</span>
+</h1>
+<p class="text-body-lg text-on-surface-variant mb-8 px-4">
+                The cognitive canvas where AI intelligence meets elite editorial publishing.
+            </p>
+<button class="w-full bg-gradient-to-br from-primary to-secondary text-white py-4 rounded-xl font-semibold shadow-[0_10px_20px_rgba(0,74,198,0.2)] active:scale-95 transition-all mb-12">
+                Generate Presentation
+            </button>
+<!-- Floating 3D Cards Adaptation for Mobile -->
+<div class="relative h-[420px] w-full max-w-sm mx-auto flex flex-col items-center">
+<div class="absolute top-0 w-full aspect-video rounded-xl shadow-2xl overflow-hidden transform -rotate-3 translate-y-4 bg-surface-container-lowest ring-1 ring-primary/5">
+<img alt="Slide 1" class="w-full h-full object-cover" data-alt="Modern slide design with clean minimalist typography" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAM94OSW8B7t_AnTYTVcibKgm0TOeZU_6LJu0pW-5Jk-l82IV2vgeiUxp_u62UvyrQnosP3dG-QSWj0XefXI2b-v6imagd9Jly_MtcvoDumeUSY27zADhcT9wvQ6EAn5xU5eDv3rJ4kD5f5P-Q6l8mXEb4ohPYR7zoZiCbliVtJxDde_JhLkJ3ecRSEMpwxiUnJe1Z0fqxH_EyLsZ6jgcXfosojN6xD08jp1_oFSS_poUao_54MobpR1J-CyTj5unyoRdGimddKZAw"/>
+</div>
+<div class="absolute top-20 w-[90%] aspect-video rounded-xl shadow-2xl overflow-hidden transform rotate-2 translate-y-8 bg-surface-container-lowest ring-1 ring-primary/5 z-10">
+<img alt="Slide 2" class="w-full h-full object-cover" data-alt="Data visualization slide with elegant blue charts" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD05DPoYHJsodtZ3oTFsAdcN9v3E3KUM9LDZ9kESzFzpo-8oHKHsqXxSQjqh154PccmNgYVtHpSXJKG06FzYKexV8y0vM55d30aT6ae5myU8cGNO9VXuW3tK-DgmKEZLdk_lrGfElSAAd_1OX0CPDI0YzfmetAtQ6A_i7p9LAN8Kh_4mzMyx-Dcs_W7SO569cOcOJ6d42JGntyl_jUl9aqEvfSi4q60H3edP363_udXQ34D8iZdd8Tb2Ljz7zdyOgrS9Ix98aEut2w"/>
+</div>
+<div class="absolute top-40 w-[85%] aspect-video rounded-xl shadow-2xl overflow-hidden transform -rotate-1 translate-y-12 bg-surface-container-lowest ring-1 ring-primary/5 z-20">
+<img alt="Slide 3" class="w-full h-full object-cover" data-alt="Abstract gradient editorial presentation layout" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBr6nhCk8v8O6P2YNULf5aZ74QquzuxdmTMg1TadPe-22Y0ewflK-AnVCVxOB_1yBFXxd7PxID-S91FxJPtQMFhsoDShT8fzCuC8uuAZMRTfsH1EiCxoznZxwhyIlTlUD8GlpVsTHntAepDimfH6n7umzYtLmGMomI63Ap8LK32Z33bjHbMOp7GMw0MKkZweZA78tOgT8NiFxJ3ZuqjG2s7vMCNpbswAKr-g7l5IiOQBdplEC1-YBTJTow3aXKsACmXH_V5_YCNapg"/>
+</div>
+</div>
+</section>
+<!-- Feature Grid (Single Column) -->
+<section class="px-6 space-y-4 mb-16">
+<h2 class="text-2xl font-semibold mb-6 px-2">Unmatched Features</h2>
+<div class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm border border-transparent flex gap-4 items-start">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-primary" data-icon="edit_note">edit_note</span>
+</div>
+<div>
+<h3 class="font-semibold text-lg">Context-Aware AI Writing</h3>
+<p class="text-sm text-on-surface-variant">Intelligent content generation that understands your brand voice and industry nuance.</p>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm border border-transparent flex gap-4 items-start">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-primary" data-icon="dashboard_customize">dashboard_customize</span>
+</div>
+<div>
+<h3 class="font-semibold text-lg">Editorial Layouts</h3>
+<p class="text-sm text-on-surface-variant">High-end layouts curated by design experts, not just generic templates.</p>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm border border-transparent flex gap-4 items-start">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-primary" data-icon="palette">palette</span>
+</div>
+<div>
+<h3 class="font-semibold text-lg">Dynamic Theming</h3>
+<p class="text-sm text-on-surface-variant">Automatically adapt your presentation to any brand guide with one click.</p>
+</div>
+</div>
+</section>
+<!-- Steps: Vertical Timeline -->
+<section class="px-6 mb-16">
+<h2 class="text-2xl font-semibold mb-8">Three Steps to Perfection</h2>
+<div class="space-y-12 relative ml-4">
+<!-- Timeline line -->
+<div class="absolute left-[-2px] top-2 bottom-2 w-[2px] bg-surface-variant"></div>
+<div class="relative flex gap-6">
+<div class="absolute left-[-16px] w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white font-bold ring-4 ring-surface">1</div>
+<div class="ml-6">
+<h3 class="font-bold text-lg">Input Narrative</h3>
+<p class="text-on-surface-variant text-sm mt-1">Paste your raw ideas, outline, or document links. Our AI begins the synthesis.</p>
+</div>
+</div>
+<div class="relative flex gap-6">
+<div class="absolute left-[-16px] w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white font-bold ring-4 ring-surface">2</div>
+<div class="ml-6">
+<h3 class="font-bold text-lg">Refine Logic</h3>
+<p class="text-on-surface-variant text-sm mt-1">Review the AI-generated storyboard. Adjust the flow with our drag-and-drop editor.</p>
+</div>
+</div>
+<div class="relative flex gap-6">
+<div class="absolute left-[-16px] w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white font-bold ring-4 ring-surface">3</div>
+<div class="ml-6">
+<h3 class="font-bold text-lg">Export Excellence</h3>
+<p class="text-on-surface-variant text-sm mt-1">Download in PPTX, PDF, or share a live interactive link with your audience.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Templates: Horizontal Carousel -->
+<section class="mb-16">
+<div class="flex justify-between items-center px-6 mb-4">
+<h2 class="text-2xl font-semibold">Premium Templates</h2>
+<span class="text-primary text-sm font-semibold">View All</span>
+</div>
+<div class="flex overflow-x-auto gap-4 px-6 no-scrollbar snap-x">
+<div class="min-w-[280px] snap-center">
+<div class="aspect-video rounded-xl bg-surface-dim overflow-hidden mb-3">
+<img alt="Executive Quarterly" class="w-full h-full object-cover" data-alt="Professional blue executive quarterly template" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkBF1NWF4VXPKgBwpBYhvl3uoHAW7M992fL8C1nCWoEpTh-Sx0k_-hiv7hDifDtxBP-X7ITK8dPNURb0S3LOPFvCY5iBjDZNNv78WLSHfMf-beVukYc6Jfcg75ZIQgLvQdBI4-Z48Z1ekGJr1aTkJ_mfMOyJh6KhD5V-hbbsZsPi9tBRKF_Gox4u03xCy3SVbErIQtWPpkgANDsJ4_0baP682UqYKCF43h3TjedxaqobpnPk96O4113-gcBjFhed7ekgE6ljqNGy0"/>
+</div>
+<h4 class="font-semibold text-base">Executive Quarterly</h4>
+<p class="text-xs text-on-surface-variant">Sleek, data-heavy, professional</p>
+</div>
+<div class="min-w-[280px] snap-center">
+<div class="aspect-video rounded-xl bg-surface-dim overflow-hidden mb-3">
+<img alt="Startup Pitch Deck" class="w-full h-full object-cover" data-alt="Dynamic energetic startup pitch deck template" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAk5Cv5AwmGeYy_Jb4OsqkZZw9BBd1YqGz-Hl-7XwIs-XoZFRyM3jDmakOj7z3amQX5_HbjgtneaSRzEm8sPEHqaYHaLMh1Ort-nZEplgY_wO2TGOxQi3ghn-JoOiXkLaQ5TfbBtefH2VCw5gzqBDnMKzx6Ugh8DAnSUpT0MEYuNw-JTDtDWZQTjRkLL1_3h_DzrtCLnSardfbxaFVxMu-yw6aoZlplgjH28NAuP6jSjT0IMjTuTdlLapUZgaG-7jHAIbtAAiYSdww"/>
+</div>
+<h4 class="font-semibold text-base">Startup Pitch Deck</h4>
+<p class="text-xs text-on-surface-variant">Bold, persuasive, minimalist</p>
+</div>
+<div class="min-w-[280px] snap-center">
+<div class="aspect-video rounded-xl bg-surface-dim overflow-hidden mb-3">
+<img alt="Creative Portfolio" class="w-full h-full object-cover" data-alt="Creative artistic portfolio presentation template" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDJDPynS1ZAAiduVEEwJJ0DZRmJtk6blXXJEhEXK9-qUCQV10ozaGmiHWe4i0xJSbVvP920bKQgxsTYJs2meL5tk-fn0IIVjZoMy8iHA274Fno15CwEncNJEovaUYnL0dwOQ3KgvegTVwdaLW_O8n5ci2MJkFRK1pjA0BFnXy7kNPOqOnn9Zkk5lFIsIlQpVO5ByP-qjz-ml8NNFQJ7LNLq-p-tg8lBk-xoOuZ6eCPIaLxiTCFtVkYVbGwunFhbPvMveTWYM-qE2jk"/>
+</div>
+<h4 class="font-semibold text-base">Creative Portfolio</h4>
+<p class="text-xs text-on-surface-variant">Visual, fluid, expressive</p>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 w-full z-50 rounded-t-3xl bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-t border-blue-50/10 shadow-[0_-20px_40px_rgba(0,74,198,0.06)]">
+<div class="flex justify-around items-center w-full px-4 pb-6 pt-3">
+<div class="flex flex-col items-center justify-center bg-[#dbe1ff] dark:bg-blue-900/40 text-[#004ac6] dark:text-blue-200 rounded-2xl px-5 py-2 active:scale-90 transition-transform duration-200">
+<span class="material-symbols-outlined" data-icon="add_circle" style="font-variation-settings: 'FILL' 1;">add_circle</span>
+<span class="text-[10px] font-semibold uppercase tracking-widest mt-1">Create</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 px-5 py-2 hover:text-[#004ac6] dark:hover:text-blue-300 active:scale-90 transition-transform duration-200">
+<span class="material-symbols-outlined" data-icon="layers">layers</span>
+<span class="text-[10px] font-semibold uppercase tracking-widest mt-1">Projects</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 px-5 py-2 hover:text-[#004ac6] dark:hover:text-blue-300 active:scale-90 transition-transform duration-200">
+<span class="material-symbols-outlined" data-icon="auto_graph">auto_graph</span>
+<span class="text-[10px] font-semibold uppercase tracking-widest mt-1">Pro</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 px-5 py-2 hover:text-[#004ac6] dark:hover:text-blue-300 active:scale-90 transition-transform duration-200">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="text-[10px] font-semibold uppercase tracking-widest mt-1">Profile</span>
+</div>
+</div>
+</nav>
+<style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</body></html>

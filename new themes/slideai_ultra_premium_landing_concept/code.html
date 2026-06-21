@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SlideAI - Create Stunning Presentations in Minutes</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            overflow-x: hidden;
+            cursor: none;
+            background-color: #f8f9ff;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        
+        /* High-end Grain Texture Overlay */
+        .grain-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 9998;
+            opacity: 0.04;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+        }
+        .signature-glow {
+            background: linear-gradient(135deg, #004ac6 0%, #0058be 100%);
+        }
+
+        /* 3D & Parallax */
+        .perspective-container {
+            perspective: 2000px;
+        }
+        .parallax-element {
+            will-change: transform;
+            transition: transform 0.2s cubic-bezier(0.2, 0.5, 0.3, 1);
+        }
+
+        /* Custom Cursor */
+        #custom-cursor {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            background: #004ac6;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transition: transform 0.1s ease-out, width 0.3s ease, height 0.3s ease, background 0.3s ease;
+            transform: translate(-50%, -50%);
+        }
+        #custom-cursor-follower {
+            position: fixed;
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(0, 74, 198, 0.3);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.15s ease-out;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Anti-gravity drift */
+        @keyframes float-drift {
+            0%, 100% { transform: translateY(0) rotate(-2deg); }
+            50% { transform: translateY(-15px) rotate(1deg); }
+        }
+        .drift-card {
+            animation: float-drift 6s ease-in-out infinite;
+        }
+        .drift-card-delayed {
+            animation: float-drift 8s ease-in-out infinite 1s;
+        }
+
+        /* Orbital Light Halo */
+        .orbital-halo {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 120%; height: 120%;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle, rgba(0, 74, 198, 0.1) 0%, transparent 70%);
+            z-index: -1;
+            filter: blur(40px);
+            animation: pulse-halo 4s ease-in-out infinite;
+        }
+        @keyframes pulse-halo {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
+            50% { transform: translate(-50%, -50%) scale(1.1); opacity: 0.8; }
+        }
+
+        /* Scroll Reveal Transitions */
+        .reveal-item {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .reveal-item.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Shooting Star Energy */
+        .sparkle {
+            position: absolute;
+            background: linear-gradient(90deg, transparent, rgba(0, 74, 198, 0.4), transparent);
+            height: 1px;
+            width: 100px;
+            pointer-events: none;
+            z-index: 0;
+            animation: shoot 4s linear infinite;
+            opacity: 0;
+        }
+        @keyframes shoot {
+            0% { transform: translateX(-100px) translateY(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateX(calc(100vw + 100px)) translateY(100px); opacity: 0; }
+        }
+
+        @media (max-width: 768px) {
+            #custom-cursor, #custom-cursor-follower { display: none; }
+            body { cursor: auto; }
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              colors: {
+                "inverse-surface": "#233144",
+                "surface-container-lowest": "#ffffff",
+                "on-surface": "#0d1c2e",
+                "surface-container": "#e6eeff",
+                "on-tertiary-container": "#e0f3ff",
+                "tertiary": "#005c79",
+                "outline-variant": "#c3c6d7",
+                "on-primary-fixed": "#00174b",
+                "on-primary-container": "#eeefff",
+                "background": "#f8f9ff",
+                "surface-container-high": "#dce9ff",
+                "on-surface-variant": "#434655",
+                "on-background": "#0d1c2e",
+                "tertiary-fixed": "#c0e8ff",
+                "tertiary-container": "#00769a",
+                "surface-container-low": "#eff4ff",
+                "on-primary-fixed-variant": "#003ea8",
+                "tertiary-fixed-dim": "#7bd1fa",
+                "on-secondary-fixed": "#001a42",
+                "primary-fixed": "#dbe1ff",
+                "on-tertiary-fixed-variant": "#004d66",
+                "error-container": "#ffdad6",
+                "secondary-container": "#2170e4",
+                "on-tertiary": "#ffffff",
+                "primary-container": "#2563eb",
+                "primary": "#004ac6",
+                "on-error-container": "#93000a",
+                "primary-fixed-dim": "#b4c5ff",
+                "surface-dim": "#ccdbf3",
+                "on-secondary": "#ffffff",
+                "on-tertiary-fixed": "#001e2b",
+                "outline": "#737686",
+                "secondary": "#0058be",
+                "secondary-fixed-dim": "#adc6ff",
+                "error": "#ba1a1a",
+                "on-secondary-fixed-variant": "#004395",
+                "on-error": "#ffffff",
+                "surface-tint": "#0053db",
+                "surface-container-highest": "#d5e3fc",
+                "surface-bright": "#f8f9ff",
+                "on-secondary-container": "#fefcff",
+                "secondary-fixed": "#d8e2ff",
+                "inverse-on-surface": "#eaf1ff",
+                "surface-variant": "#d5e3fc",
+                "on-primary": "#ffffff",
+                "surface": "#f8f9ff",
+                "inverse-primary": "#b4c5ff"
+              },
+              fontFamily: {
+                "headline": ["Inter"],
+                "body": ["Inter"],
+                "label": ["Inter"]
+              },
+              borderRadius: {"DEFAULT": "0.5rem", "lg": "0.5rem", "xl": "1.5rem", "full": "9999px"},
+            },
+          },
+        }
+    </script>
+</head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="grain-overlay"></div>
+<div id="custom-cursor"></div>
+<div id="custom-cursor-follower"></div>
+<!-- Background Elements -->
+<div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+<div class="sparkle" style="top: 15%; animation-delay: 0s;"></div>
+<div class="sparkle" style="top: 45%; animation-delay: 2s; animation-duration: 6s;"></div>
+<div class="sparkle" style="top: 75%; animation-delay: 5s;"></div>
+</div>
+<nav class="fixed top-0 w-full z-[100] bg-white/70 backdrop-blur-xl border-b border-white/20">
+<div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+<div class="flex items-center gap-8">
+<span class="text-xl font-bold tracking-tighter text-blue-700">SlideAI</span>
+<div class="hidden md:flex gap-6">
+<a class="text-sm font-medium tracking-tight text-blue-700 hover:text-blue-800 transition-colors duration-200" href="#">Product</a>
+<a class="text-sm font-medium tracking-tight text-slate-600 hover:text-blue-600 transition-colors duration-200" href="#">Features</a>
+<a class="text-sm font-medium tracking-tight text-slate-600 hover:text-blue-600 transition-colors duration-200" href="#">Templates</a>
+<a class="text-sm font-medium tracking-tight text-slate-600 hover:text-blue-600 transition-colors duration-200" href="#">Pricing</a>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors">Log In</button>
+<button class="signature-glow text-white text-sm font-semibold px-6 py-2.5 rounded-lg active:scale-95 transition-transform">Get Started</button>
+</div>
+</div>
+</nav>
+<main class="relative z-10 pt-24">
+<!-- Hero Section -->
+<section class="relative px-6 py-20 md:py-32 overflow-hidden perspective-container">
+<!-- SVG Morphing Blobs -->
+<div class="absolute top-0 right-0 w-[40rem] h-[40rem] opacity-30 z-[-1] parallax-element" data-depth="0.1">
+<svg viewbox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+<path d="M44.5,-63.5C57.1,-56.9,66.5,-42.6,71.2,-27.6C75.9,-12.6,75.9,3.1,70.8,16.8C65.7,30.5,55.5,42.2,43.4,51.8C31.3,61.4,17.3,68.9,1.7,66.5C-13.9,64.1,-27.8,51.8,-39.8,42.2C-51.8,32.6,-61.9,25.7,-67.2,14.3C-72.5,2.9,-73,-13,-66.6,-25.9C-60.2,-38.8,-46.9,-48.7,-34.3,-55.3C-21.7,-61.9,-9.8,-65.2,3,-69.3C15.8,-73.4,31.9,-70.1,44.5,-63.5Z" fill="#2563EB" transform="translate(100 100)">
+<animate attributename="d" dur="10s" repeatcount="indefinite" values="M44.5,-63.5C57.1,-56.9,66.5,-42.6,71.2,-27.6C75.9,-12.6,75.9,3.1,70.8,16.8C65.7,30.5,55.5,42.2,43.4,51.8C31.3,61.4,17.3,68.9,1.7,66.5C-13.9,64.1,-27.8,51.8,-39.8,42.2C-51.8,32.6,-61.9,25.7,-67.2,14.3C-72.5,2.9,-73,-13,-66.6,-25.9C-60.2,-38.8,-46.9,-48.7,-34.3,-55.3C-21.7,-61.9,-9.8,-65.2,3,-69.3C15.8,-73.4,31.9,-70.1,44.5,-63.5Z; M54.5,-68.5C67.1,-56.9,68.5,-35.6,71.2,-17.6C73.9,0.4,77.9,15.1,72.8,28.8C67.7,42.5,53.5,55.2,38.4,63.8C23.3,72.4,7.3,76.9,-10.7,75.5C-28.7,74.1,-48.7,66.8,-60.8,53.2C-72.9,39.6,-77.1,19.7,-74.2,2.3C-71.3,-15.1,-61.3,-30,-48.6,-45.3C-35.9,-60.6,-20.5,-76.3,-2.8,-72.5C14.9,-68.7,29.9,-74.1,54.5,-68.5Z; M44.5,-63.5C57.1,-56.9,66.5,-42.6,71.2,-27.6C75.9,-12.6,75.9,3.1,70.8,16.8C65.7,30.5,55.5,42.2,43.4,51.8C31.3,61.4,17.3,68.9,1.7,66.5C-13.9,64.1,-27.8,51.8,-39.8,42.2C-51.8,32.6,-61.9,25.7,-67.2,14.3C-72.5,2.9,-73,-13,-66.6,-25.9C-60.2,-38.8,-46.9,-48.7,-34.3,-55.3C-21.7,-61.9,-9.8,-65.2,3,-69.3C15.8,-73.4,31.9,-70.1,44.5,-63.5Z"></animate>
+</path>
+</svg>
+</div>
+<div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-20">
+<div class="flex-1 space-y-8 z-10 parallax-element" data-depth="0.05">
+<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary-fixed text-on-primary-fixed text-xs font-bold tracking-widest uppercase shadow-sm">
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+                    AI-Powered Design
+                </div>
+<h1 class="text-6xl md:text-8xl font-bold text-on-surface leading-[1.05] tracking-tight">
+                    Create Stunning Presentations <span class="text-primary italic">In Minutes</span>
+</h1>
+<p class="text-xl text-on-surface-variant max-w-xl leading-relaxed">
+                    SlideAI uses editorial-grade intelligence to transform your ideas into high-performance visual decks. No rigid templates, just pure creative flow.
+                </p>
+<div class="flex flex-wrap gap-4 pt-4">
+<button class="signature-glow text-white px-10 py-5 rounded-2xl font-bold text-xl flex items-center gap-3 shadow-[0_20px_50px_rgba(0,74,198,0.3)] hover:shadow-[0_30px_60px_rgba(0,74,198,0.4)] transition-all duration-300" id="magnetic-btn">
+                        Generate Presentation
+                        <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+</button>
+</div>
+</div>
+<!-- Enhanced 3D Presentation Preview -->
+<div class="flex-1 relative w-full aspect-square perspective-container">
+<div class="relative w-full h-[600px] parallax-element" data-3d="true">
+<div class="orbital-halo"></div>
+<!-- Main Card -->
+<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 md:w-[420px] aspect-[4/3] bg-white rounded-2xl shadow-[0_40px_100px_rgba(0,0,0,0.12)] z-30 p-8 flex flex-col justify-between drift-card">
+<div class="space-y-6">
+<div class="w-full h-40 bg-gradient-to-br from-primary/10 via-blue-50 to-primary/5 rounded-xl border border-primary/5 overflow-hidden">
+<div class="w-full h-full flex items-center justify-center">
+<span class="material-symbols-outlined text-primary/30 text-5xl">auto_awesome_motion</span>
+</div>
+</div>
+<div class="space-y-3">
+<div class="h-4 w-3/4 bg-slate-50 rounded-full"></div>
+<div class="h-4 w-1/2 bg-slate-50 rounded-full"></div>
+</div>
+</div>
+<div class="flex justify-between items-center pt-6 border-t border-slate-100">
+<div class="flex -space-x-2">
+<div class="w-10 h-10 rounded-full border-2 border-white bg-slate-100 shadow-sm"></div>
+<div class="w-10 h-10 rounded-full border-2 border-white bg-slate-200 shadow-sm"></div>
+</div>
+<span class="material-symbols-outlined text-primary/40">more_horiz</span>
+</div>
+</div>
+<!-- Secondary Float Card -->
+<div class="absolute top-[10%] -right-4 w-72 aspect-[4/3] bg-white/90 backdrop-blur-xl rounded-2xl shadow-[0_25px_60px_rgba(0,0,0,0.08)] z-20 p-6 drift-card-delayed border border-white/50" data-depth="0.15">
+<div class="flex items-center gap-3 mb-6">
+<div class="w-10 h-10 rounded-xl bg-primary-fixed/50 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary text-lg">palette</span>
+</div>
+<div class="h-3 w-28 bg-slate-100 rounded-full"></div>
+</div>
+<div class="space-y-3">
+<div class="h-2 w-full bg-slate-50 rounded-full"></div>
+<div class="h-2 w-full bg-slate-50 rounded-full"></div>
+</div>
+</div>
+<!-- Tertiary Floating Element -->
+<div class="absolute bottom-[15%] -left-10 w-56 bg-white/80 backdrop-blur-md rounded-2xl shadow-xl z-40 p-5 border border-white/40 drift-card" style="animation-duration: 7s;">
+<div class="flex items-center gap-2 mb-3">
+<span class="material-symbols-outlined text-green-500 text-lg">check_circle</span>
+<span class="text-xs font-bold text-slate-400 tracking-wider">AI OPTIMIZED</span>
+</div>
+<div class="flex gap-1">
+<div class="h-1.5 w-full bg-green-100 rounded-full"></div>
+<div class="h-1.5 w-1/2 bg-green-100 rounded-full"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Asymmetrical Bento Grid with Vertical Depth -->
+<section class="bg-surface-container-low py-32 px-6 relative overflow-hidden">
+<div class="max-w-7xl mx-auto">
+<div class="mb-20 reveal-item">
+<h2 class="text-4xl md:text-5xl font-bold tracking-tight text-on-surface mb-6">The Editorial Intelligence Toolkit</h2>
+<p class="text-xl text-on-surface-variant max-w-2xl">Advanced tools for professionals who demand pixel perfection and narrative flow.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+<!-- Large Feature Card -->
+<div class="md:col-span-8 bg-surface-container-lowest p-10 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.03)] border border-white/60 reveal-item group hover:shadow-2xl transition-all duration-500" style="transition-delay: 0.1s;">
+<div class="flex flex-col md:flex-row gap-12 items-center">
+<div class="flex-1 space-y-6">
+<div class="w-16 h-16 rounded-2xl bg-primary-fixed flex items-center justify-center shadow-inner">
+<span class="material-symbols-outlined text-primary text-3xl">smart_toy</span>
+</div>
+<h3 class="text-3xl font-bold">Context-Aware AI Writing</h3>
+<p class="text-on-surface-variant text-lg leading-relaxed">Our AI doesn't just write text; it understands your brand voice and industry context to craft compelling narratives that resonate.</p>
+</div>
+<div class="flex-1 w-full bg-surface-container/50 rounded-2xl p-6 border border-primary/5">
+<div class="space-y-4">
+<div class="p-4 bg-white rounded-xl shadow-sm text-sm border-l-4 border-primary">"I've adjusted the Q3 slides to focus on growth velocity..."</div>
+<div class="p-4 bg-white/60 rounded-xl text-sm italic opacity-50">Refining visual metaphors for investor clarity...</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Small Feature Card with Depth -->
+<div class="md:col-span-4 bg-surface-container-lowest p-10 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.03)] border border-white/60 reveal-item group hover:shadow-2xl transition-all duration-500" style="transition-delay: 0.2s;">
+<div class="space-y-6">
+<div class="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary text-3xl">speed</span>
+</div>
+<h3 class="text-2xl font-bold">Lightning Workflow</h3>
+<p class="text-on-surface-variant leading-relaxed">Go from a blank page to a polished, boardroom-ready deck in under 5 minutes with our engine.</p>
+</div>
+</div>
+<!-- Medium Feature Card - Editorial Layouts -->
+<div class="md:col-span-5 bg-surface-container-lowest p-10 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.03)] border border-white/60 reveal-item group hover:shadow-2xl transition-all duration-500" style="transition-delay: 0.3s;">
+<div class="space-y-6">
+<div class="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary text-3xl">grid_view</span>
+</div>
+<h3 class="text-2xl font-bold">Infinite Canvas Layouts</h3>
+<p class="text-on-surface-variant leading-relaxed">AI generates unique layouts based on visual hierarchy, ensuring no two presentations look the same.</p>
+</div>
+</div>
+<!-- Medium Feature Card - Collaboration -->
+<div class="md:col-span-7 bg-surface-container-lowest p-10 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.03)] border border-white/60 reveal-item group hover:shadow-2xl transition-all duration-500" style="transition-delay: 0.4s;">
+<div class="flex flex-col md:flex-row gap-8 items-center h-full">
+<div class="flex-1 space-y-4">
+<h3 class="text-2xl font-bold">Real-time Curation</h3>
+<p class="text-on-surface-variant leading-relaxed">Invite your team to collaborate in a high-fidelity environment with instant sync.</p>
+</div>
+<div class="flex-1 flex -space-x-4 items-center justify-center">
+<div class="w-14 h-14 rounded-full bg-blue-600 ring-4 ring-white shadow-xl flex items-center justify-center text-white font-bold">JD</div>
+<div class="w-14 h-14 rounded-full bg-indigo-500 ring-4 ring-white shadow-xl flex items-center justify-center text-white font-bold">AM</div>
+<div class="w-14 h-14 rounded-full bg-slate-200 ring-4 ring-white shadow-xl flex items-center justify-center text-slate-500 font-bold">+5</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Staggered Steps Section -->
+<section class="py-32 px-6 bg-white overflow-hidden">
+<div class="max-w-7xl mx-auto">
+<div class="text-center mb-24 space-y-4 reveal-item">
+<h2 class="text-5xl font-bold tracking-tight">Three Steps to Perfection</h2>
+<p class="text-xl text-on-surface-variant">Seamless transition from idea to visual masterpiece.</p>
+</div>
+<div class="relative grid md:grid-cols-3 gap-16">
+<!-- Step 1 -->
+<div class="relative z-10 space-y-8 reveal-item" style="transition-delay: 0.1s;">
+<div class="w-20 h-20 rounded-[2rem] bg-primary text-white flex items-center justify-center text-3xl font-bold shadow-2xl shadow-primary/30 transform rotate-[-8deg]">01</div>
+<div class="space-y-4">
+<h4 class="text-2xl font-bold">Input Context</h4>
+<p class="text-on-surface-variant leading-relaxed">Drop a document, paste a link, or dictate your vision. Our engine parses the core narrative instantly.</p>
+</div>
+</div>
+<!-- Step 2 -->
+<div class="relative z-10 space-y-8 reveal-item pt-12 md:pt-24" style="transition-delay: 0.3s;">
+<div class="w-20 h-20 rounded-[2rem] bg-primary text-white flex items-center justify-center text-3xl font-bold shadow-2xl shadow-primary/30 transform rotate-[12deg]">02</div>
+<div class="space-y-4">
+<h4 class="text-2xl font-bold">AI Synthesis</h4>
+<p class="text-on-surface-variant leading-relaxed">SlideAI generates the visual structure, selects typography, and designs custom assets for every slide.</p>
+</div>
+</div>
+<!-- Step 3 -->
+<div class="relative z-10 space-y-8 reveal-item pt-12 md:pt-48" style="transition-delay: 0.5s;">
+<div class="w-20 h-20 rounded-[2rem] bg-primary text-white flex items-center justify-center text-3xl font-bold shadow-2xl shadow-primary/30 transform rotate-[-4deg]">03</div>
+<div class="space-y-4">
+<h4 class="text-2xl font-bold">Final Polish</h4>
+<p class="text-on-surface-variant leading-relaxed">Fine-tune the results with simple commands or export to your favorite format in one click.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Premium CTA Section -->
+<section class="py-32 px-6 relative overflow-hidden">
+<div class="max-w-5xl mx-auto relative">
+<div class="absolute inset-0 bg-primary/5 rounded-[4rem] -rotate-1 scale-105 z-0"></div>
+<div class="relative z-10 glass-panel p-16 md:p-24 rounded-[3.5rem] border border-white text-center space-y-10 shadow-[0_50px_100px_rgba(0,0,0,0.06)] reveal-item">
+<h2 class="text-5xl md:text-7xl font-bold tracking-tight text-on-surface">Ready to present <br/><span class="text-primary italic">with power?</span></h2>
+<p class="text-2xl text-on-surface-variant max-w-2xl mx-auto leading-relaxed">Join 50,000+ visionaries redefining how stories are told.</p>
+<div class="flex justify-center pt-8">
+<button class="signature-glow text-white px-12 py-6 rounded-[2rem] font-bold text-2xl flex items-center gap-4 shadow-2xl shadow-primary/40 hover:scale-105 hover:shadow-primary/50 transition-all duration-300">
+                        Start Creating For Free
+                        <span class="material-symbols-outlined text-3xl" style="font-variation-settings: 'FILL' 1;">colors_spark</span>
+</button>
+</div>
+<p class="text-sm text-on-surface-variant/60">Professional grade output. No credit card required.</p>
+</div>
+</div>
+</section>
+</main>
+<footer class="w-full border-t border-slate-100 bg-white relative z-10">
+<div class="max-w-7xl mx-auto px-6 py-16 flex flex-col md:flex-row justify-between items-start gap-12">
+<div class="space-y-6">
+<span class="text-2xl font-bold text-slate-900 tracking-tighter">SlideAI</span>
+<p class="text-slate-500 max-w-xs">Elevating the standard of professional visual communication through intelligence.</p>
+<p class="text-sm font-normal text-slate-400">© 2024 SlideAI Inc. All rights reserved.</p>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-3 gap-16">
+<div class="space-y-4">
+<h5 class="font-bold text-sm uppercase tracking-widest text-slate-900">Product</h5>
+<ul class="space-y-2 text-sm text-slate-500">
+<li><a class="hover:text-primary transition-colors" href="#">Features</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">Templates</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">API</a></li>
+</ul>
+</div>
+<div class="space-y-4">
+<h5 class="font-bold text-sm uppercase tracking-widest text-slate-900">Legal</h5>
+<ul class="space-y-2 text-sm text-slate-500">
+<li><a class="hover:text-primary transition-colors" href="#">Privacy Policy</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">Terms of Service</a></li>
+</ul>
+</div>
+<div class="space-y-4">
+<h5 class="font-bold text-sm uppercase tracking-widest text-slate-900">Support</h5>
+<ul class="space-y-2 text-sm text-slate-500">
+<li><a class="hover:text-primary transition-colors" href="#">Contact</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">Help Center</a></li>
+</ul>
+</div>
+</div>
+</div>
+</footer>
+<script>
+    // Custom Cursor & Follower
+    const cursor = document.getElementById('custom-cursor');
+    const follower = document.getElementById('custom-cursor-follower');
+    let mouseX = 0, mouseY = 0;
+    let cursorX = 0, cursorY = 0;
+    let followerX = 0, followerY = 0;
+
+    document.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        
+        // Interaction Logic
+        const interactable = e.target.closest('button, a, .group');
+        if (interactable) {
+            cursor.style.transform = 'translate(-50%, -50%) scale(4)';
+            cursor.style.background = 'rgba(0, 74, 198, 0.1)';
+            follower.style.transform = 'translate(-50%, -50%) scale(1.5)';
+            follower.style.borderColor = 'rgba(0, 74, 198, 0.6)';
+        } else {
+            cursor.style.transform = 'translate(-50%, -50%) scale(1)';
+            cursor.style.background = '#004ac6';
+            follower.style.transform = 'translate(-50%, -50%) scale(1)';
+            follower.style.borderColor = 'rgba(0, 74, 198, 0.3)';
+        }
+    });
+
+    function animateCursor() {
+        // Smooth Cursor
+        cursorX += (mouseX - cursorX) * 0.2;
+        cursorY += (mouseY - cursorY) * 0.2;
+        cursor.style.left = `${cursorX}px`;
+        cursor.style.top = `${cursorY}px`;
+
+        // Smooth Follower (More Laggier)
+        followerX += (mouseX - followerX) * 0.1;
+        followerY += (mouseY - followerY) * 0.1;
+        follower.style.left = `${followerX}px`;
+        follower.style.top = `${followerY}px`;
+
+        requestAnimationFrame(animateCursor);
+    }
+    animateCursor();
+
+    // Magnetic Button Effect
+    const magBtn = document.getElementById('magnetic-btn');
+    if (magBtn) {
+        document.addEventListener('mousemove', (e) => {
+            const rect = magBtn.getBoundingClientRect();
+            const btnX = rect.left + rect.width / 2;
+            const btnY = rect.top + rect.height / 2;
+            
+            const distance = Math.hypot(e.clientX - btnX, e.clientY - btnY);
+            
+            if (distance < 200) {
+                const moveX = (e.clientX - btnX) * 0.3;
+                const moveY = (e.clientY - btnY) * 0.3;
+                magBtn.style.transform = `translate(${moveX}px, ${moveY}px) scale(1.05)`;
+            } else {
+                magBtn.style.transform = `translate(0px, 0px) scale(1)`;
+            }
+        });
+    }
+
+    // Scroll Reveal Intersection Observer
+    const observerOptions = {
+        threshold: 0.1,
+        rootMargin: "0px 0px -50px 0px"
+    };
+
+    const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('active');
+            }
+        });
+    }, observerOptions);
+
+    document.querySelectorAll('.reveal-item').forEach(el => revealObserver.observe(el));
+
+    // Mouse-Move Parallax & 3D Effect
+    document.addEventListener('mousemove', (e) => {
+        const xPercent = (e.clientX / window.innerWidth - 0.5) * 2;
+        const yPercent = (e.clientY / window.innerHeight - 0.5) * 2;
+
+        document.querySelectorAll('[data-3d="true"]').forEach(el => {
+            const rotateY = xPercent * 15;
+            const rotateX = -yPercent * 15;
+            el.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+        });
+
+        document.querySelectorAll('.parallax-element[data-depth]').forEach(el => {
+            const depth = parseFloat(el.getAttribute('data-depth'));
+            const moveX = xPercent * depth * 80;
+            const moveY = yPercent * depth * 80;
+            el.style.transform = `translate(${moveX}px, ${moveY}px)`;
+        });
+    });
+</script>
+</body></html>

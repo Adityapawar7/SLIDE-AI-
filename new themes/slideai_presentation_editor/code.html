@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SlideAI Editor | The Cognitive Gallery</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-error": "#ffffff",
+              "primary-fixed-dim": "#b4c5ff",
+              "on-tertiary": "#ffffff",
+              "inverse-surface": "#233144",
+              "secondary": "#0058be",
+              "outline-variant": "#c3c6d7",
+              "primary-container": "#2563eb",
+              "on-tertiary-fixed-variant": "#004d66",
+              "on-secondary-container": "#fefcff",
+              "secondary-fixed": "#d8e2ff",
+              "error": "#ba1a1a",
+              "surface-tint": "#0053db",
+              "on-tertiary-fixed": "#001e2b",
+              "tertiary-container": "#00769a",
+              "on-surface-variant": "#434655",
+              "on-primary-container": "#eeefff",
+              "surface-container-low": "#eff4ff",
+              "surface-dim": "#ccdbf3",
+              "surface-bright": "#f8f9ff",
+              "tertiary": "#005c79",
+              "on-secondary-fixed-variant": "#004395",
+              "on-secondary": "#ffffff",
+              "inverse-on-surface": "#eaf1ff",
+              "secondary-container": "#2170e4",
+              "primary-fixed": "#dbe1ff",
+              "on-secondary-fixed": "#001a42",
+              "on-primary": "#ffffff",
+              "on-background": "#0d1c2e",
+              "surface-container-lowest": "#ffffff",
+              "surface-container-high": "#dce9ff",
+              "background": "#f8f9ff",
+              "secondary-fixed-dim": "#adc6ff",
+              "outline": "#737686",
+              "on-error-container": "#93000a",
+              "tertiary-fixed-dim": "#7bd1fa",
+              "on-primary-fixed-variant": "#003ea8",
+              "error-container": "#ffdad6",
+              "surface-container-highest": "#d5e3fc",
+              "on-tertiary-container": "#e0f3ff",
+              "on-primary-fixed": "#00174b",
+              "surface": "#f8f9ff",
+              "inverse-primary": "#b4c5ff",
+              "surface-container": "#e6eeff",
+              "primary": "#004ac6",
+              "tertiary-fixed": "#c0e8ff",
+              "surface-variant": "#d5e3fc",
+              "on-surface": "#0d1c2e"
+            },
+            fontFamily: {
+              "headline": ["Inter"],
+              "body": ["Inter"],
+              "label": ["Inter"]
+            },
+            borderRadius: {"DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1.5rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9ff; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+        }
+        .asymmetric-grid {
+            display: grid;
+            grid-template-columns: 280px 1fr 320px;
+        }
+    </style>
+</head>
+<body class="text-on-background overflow-hidden h-screen bg-surface">
+<!-- TopAppBar -->
+<header class="w-full sticky top-0 z-50 flex justify-between items-center px-6 h-16 w-full bg-white/70 backdrop-blur-xl shadow-sm font-inter antialiased tracking-tight">
+<div class="flex items-center gap-8">
+<span class="text-xl font-bold text-blue-700">SlideAI</span>
+<nav class="hidden md:flex items-center gap-6 h-full">
+<a class="text-blue-700 font-semibold border-b-2 border-blue-600 h-16 flex items-center px-1" href="#">Editor</a>
+<a class="text-slate-600 hover:text-blue-600 transition-colors h-16 flex items-center px-1" href="#">Templates</a>
+<a class="text-slate-600 hover:text-blue-600 transition-colors h-16 flex items-center px-1" href="#">Assets</a>
+<a class="text-slate-600 hover:text-blue-600 transition-colors h-16 flex items-center px-1" href="#">History</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<div class="flex items-center bg-surface-container-low rounded-full px-3 py-1.5 mr-4">
+<span class="material-symbols-outlined text-outline text-sm mr-2" data-icon="search">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-sm w-40" placeholder="Search assets..." type="text"/>
+</div>
+<button class="flex items-center gap-2 px-4 py-2 text-slate-600 hover:bg-blue-50/50 transition-colors duration-200 rounded-lg font-medium">
+<span class="material-symbols-outlined text-lg" data-icon="present_to_all">present_to_all</span>
+                Present
+            </button>
+<button class="bg-gradient-to-br from-primary to-secondary text-white px-5 py-2 rounded-lg font-semibold shadow-sm hover:brightness-105 transition-all">
+                Export
+            </button>
+<div class="h-6 w-px bg-outline-variant mx-2"></div>
+<button class="p-2 text-slate-500 hover:bg-blue-50/50 rounded-full transition-colors">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+<button class="p-2 text-slate-500 hover:bg-blue-50/50 rounded-full transition-colors relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-2 right-2 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<div class="w-8 h-8 rounded-full bg-surface-container-highest overflow-hidden ml-2 border border-outline-variant">
+<img alt="User Profile" data-alt="User profile avatar portrait" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXArD9hCZk4jG2EqVvtTFUAFEds1hy7SRPidkgJSWykYnVsY7ELKG1eFC2NumkX52CvWTqg8RnMOWlE9yfWpHDqFffKP-gS8NLVjWH4AFwNoyIFOhjlM5wPabdZMyPqPJfCRPwdrZ-X5ESKxf7mX6YCTQTJ0pZFDUGAtevu_t5ccCLqChPAG_ibYeiKyomSiyKfLB5WmzmxNAoSe_ssvf-uxQ2vvURIjm-1OGmkm79e71TyWgmwfvWUebgF53YnJ_Lrl14h6dOs1Y"/>
+</div>
+</div>
+</header>
+<main class="flex h-[calc(100vh-64px)] w-full overflow-hidden">
+<!-- SideNavBar (Slide Thumbnails & Main Navigation) -->
+<aside class="h-full w-64 bg-slate-50 flex flex-col border-r border-slate-200 pt-4 flex-shrink-0">
+<div class="px-6 mb-6">
+<div class="flex flex-col mb-6">
+<span class="text-blue-700 font-black tracking-tight text-sm mb-1 uppercase">Presentation Alpha</span>
+<span class="text-slate-500 text-xs font-medium">Drafting Phase</span>
+</div>
+<button class="w-full bg-white border border-outline-variant py-2.5 rounded-lg text-primary font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:translate-x-1 transition-transform active:scale-95 shadow-sm">
+<span class="material-symbols-outlined text-sm" data-icon="add">add</span>
+                    Add New Slide
+                </button>
+</div>
+<!-- Scrollable Slide List -->
+<div class="flex-1 overflow-y-auto px-4 space-y-4 no-scrollbar pb-8">
+<!-- Active Slide -->
+<div class="group cursor-pointer">
+<div class="flex items-center justify-between mb-2 px-1">
+<span class="text-[10px] font-bold text-primary">01</span>
+<span class="material-symbols-outlined text-xs text-slate-400 group-hover:text-primary" data-icon="drag_indicator">drag_indicator</span>
+</div>
+<div class="aspect-video w-full bg-white rounded-lg border-2 border-primary shadow-md overflow-hidden p-2">
+<div class="w-full h-full bg-surface-container-low rounded-sm flex flex-col p-2 space-y-1">
+<div class="w-1/2 h-2 bg-primary/20 rounded-full"></div>
+<div class="w-3/4 h-1 bg-slate-200 rounded-full"></div>
+<div class="w-2/3 h-1 bg-slate-200 rounded-full"></div>
+</div>
+</div>
+</div>
+<!-- Inactive Slides -->
+<div class="group cursor-pointer opacity-70 hover:opacity-100 transition-opacity">
+<div class="flex items-center justify-between mb-2 px-1">
+<span class="text-[10px] font-bold text-slate-400">02</span>
+<span class="material-symbols-outlined text-xs text-slate-300 group-hover:text-slate-500" data-icon="drag_indicator">drag_indicator</span>
+</div>
+<div class="aspect-video w-full bg-white rounded-lg border border-outline-variant overflow-hidden p-2 group-hover:border-slate-400 transition-colors">
+<div class="w-full h-full bg-surface-container-low rounded-sm flex flex-col p-2 space-y-1">
+<div class="w-1/3 h-2 bg-slate-300 rounded-full"></div>
+<div class="w-full h-8 bg-slate-100 rounded-sm"></div>
+</div>
+</div>
+</div>
+<div class="group cursor-pointer opacity-70 hover:opacity-100 transition-opacity">
+<div class="flex items-center justify-between mb-2 px-1">
+<span class="text-[10px] font-bold text-slate-400">03</span>
+<span class="material-symbols-outlined text-xs text-slate-300 group-hover:text-slate-500" data-icon="drag_indicator">drag_indicator</span>
+</div>
+<div class="aspect-video w-full bg-white rounded-lg border border-outline-variant overflow-hidden p-2 group-hover:border-slate-400 transition-colors">
+<div class="w-full h-full bg-surface-container-low rounded-sm flex items-center justify-center">
+<span class="material-symbols-outlined text-slate-300" data-icon="image">image</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer Tools -->
+<div class="mt-auto border-t border-slate-200 p-4 space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors group" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="help">help</span>
+<span class="text-xs font-semibold uppercase tracking-wider">Help</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors group" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="archive">archive</span>
+<span class="text-xs font-semibold uppercase tracking-wider">Archive</span>
+</a>
+</div>
+</aside>
+<!-- Main Editor Area -->
+<section class="flex-1 bg-surface-container-low flex flex-col overflow-hidden relative">
+<!-- Contextual Editor Toolbar -->
+<div class="absolute top-6 left-1/2 -translate-x-1/2 z-10 glass-panel px-4 py-2 rounded-full shadow-lg flex items-center gap-6">
+<div class="flex items-center gap-1">
+<button class="p-1.5 hover:bg-white rounded-md transition-all active:scale-95"><span class="material-symbols-outlined text-xl" data-icon="text_fields">text_fields</span></button>
+<button class="p-1.5 hover:bg-white rounded-md transition-all active:scale-95"><span class="material-symbols-outlined text-xl" data-icon="image">image</span></button>
+<button class="p-1.5 hover:bg-white rounded-md transition-all active:scale-95"><span class="material-symbols-outlined text-xl" data-icon="shapes">shapes</span></button>
+<button class="p-1.5 hover:bg-white rounded-md transition-all active:scale-95"><span class="material-symbols-outlined text-xl" data-icon="draw">draw</span></button>
+</div>
+<div class="h-6 w-px bg-slate-300/50"></div>
+<div class="flex items-center gap-3">
+<span class="text-xs font-bold text-slate-500">Inter</span>
+<div class="flex items-center bg-white rounded px-2 py-0.5 border border-slate-200">
+<span class="text-[10px] font-bold">144pt</span>
+</div>
+</div>
+<div class="h-6 w-px bg-slate-300/50"></div>
+<div class="flex items-center gap-1">
+<button class="p-1.5 hover:bg-white rounded-md transition-all active:scale-95 text-primary"><span class="material-symbols-outlined text-xl" data-icon="format_bold">format_bold</span></button>
+<button class="p-1.5 hover:bg-white rounded-md transition-all active:scale-95"><span class="material-symbols-outlined text-xl" data-icon="format_align_left">format_align_left</span></button>
+<button class="p-1.5 hover:bg-white rounded-md transition-all active:scale-95"><span class="material-symbols-outlined text-xl" data-icon="palette">palette</span></button>
+</div>
+</div>
+<!-- Slide Canvas -->
+<div class="flex-1 flex items-center justify-center p-12 overflow-hidden">
+<div class="w-full max-w-5xl aspect-video bg-white shadow-2xl rounded-sm flex overflow-hidden ring-1 ring-slate-200">
+<!-- Slide Content Pattern -->
+<div class="flex-1 p-16 flex flex-col justify-center relative overflow-hidden">
+<div class="absolute -top-24 -left-24 w-96 h-96 bg-primary/5 rounded-full blur-3xl"></div>
+<div class="relative z-10">
+<span class="text-primary font-bold tracking-[0.2em] text-sm mb-4 block">EXECUTIVE SUMMARY</span>
+<h1 class="text-6xl font-extrabold text-on-surface tracking-tighter leading-[1.1] mb-8">
+                                Cognitive Architectures <br/>
+<span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">in Enterprise AI.</span>
+</h1>
+<div class="w-24 h-1.5 bg-primary mb-10"></div>
+<p class="text-xl text-slate-500 max-w-xl leading-relaxed">
+                                Redefining the intersection of semantic intelligence and structural data integrity for the next generation of presentation design.
+                            </p>
+</div>
+<div class="mt-auto flex items-center gap-8">
+<div class="flex flex-col">
+<span class="text-slate-400 text-[10px] font-bold uppercase tracking-widest">PUBLISHED BY</span>
+<span class="text-on-surface font-semibold">SlideAI Editorial Team</span>
+</div>
+<div class="w-px h-8 bg-slate-200"></div>
+<div class="flex flex-col">
+<span class="text-slate-400 text-[10px] font-bold uppercase tracking-widest">VERSION</span>
+<span class="text-on-surface font-semibold">2.4.0-Beta</span>
+</div>
+</div>
+</div>
+<!-- Slide Visual Plate -->
+<div class="w-2/5 h-full bg-surface-container-highest relative flex items-center justify-center p-8">
+<div class="absolute inset-0 opacity-10">
+<div class="w-full h-full" style="background-image: radial-gradient(#004ac6 1px, transparent 1px); background-size: 20px 20px;"></div>
+</div>
+<div class="w-full aspect-[4/5] bg-surface-dim rounded-xl overflow-hidden shadow-xl border border-white/50 relative">
+<img alt="Modern Architecture" class="w-full h-full object-cover grayscale brightness-90 hover:grayscale-0 transition-all duration-700" data-alt="Abstract blue architectural structure with geometric lines" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDigeWAKvP8uB8Jyzv9LT7PxRFetYaZ_RXZuEBnPfpXrTyIvCGwL3koDu4qzcQvO4WnVdfEEB-oAQ5_R3czao3l-fiQC3bhrHixaDNc_U0Z8HCUWVjKsA9MNrPU4F5o2hzURIIlyfRJ_OL1kam2TvCGFCBEdcteIbicw3ajQP63f4-IEOyALcu2Dg8M5bKeykpKoY6v_hpcydAljJMaa4pXNcrgGt4-ioUhSddbPek7UYXFyDy4cX96Tos3iUcVwVEamC-gi3AYhPk"/>
+<div class="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent"></div>
+<div class="absolute bottom-6 left-6 right-6">
+<div class="bg-white/80 backdrop-blur-md p-4 rounded-lg">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white">
+<span class="material-symbols-outlined text-sm" data-icon="bolt">bolt</span>
+</div>
+<div class="flex flex-col">
+<span class="text-[10px] font-bold text-slate-500 uppercase">AI INSIGHT</span>
+<span class="text-xs font-semibold">Visual balance: High</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Timeline/Slide Control -->
+<div class="h-16 bg-white border-t border-slate-200 flex items-center px-6 gap-6">
+<div class="flex items-center gap-2">
+<button class="p-2 hover:bg-slate-100 rounded-full text-slate-400 transition-colors">
+<span class="material-symbols-outlined" data-icon="skip_previous">skip_previous</span>
+</button>
+<button class="p-2 hover:bg-slate-100 rounded-full text-slate-400 transition-colors">
+<span class="material-symbols-outlined" data-icon="play_arrow">play_arrow</span>
+</button>
+<button class="p-2 hover:bg-slate-100 rounded-full text-slate-400 transition-colors">
+<span class="material-symbols-outlined" data-icon="skip_next">skip_next</span>
+</button>
+</div>
+<div class="flex-1 flex items-center gap-3">
+<span class="text-[10px] font-bold text-slate-400">01:24</span>
+<div class="flex-1 h-1.5 bg-surface-container rounded-full relative overflow-hidden">
+<div class="absolute inset-y-0 left-0 w-1/4 bg-primary rounded-full"></div>
+</div>
+<span class="text-[10px] font-bold text-slate-400">05:00</span>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-1 border-r border-slate-200 pr-4">
+<span class="material-symbols-outlined text-slate-400 text-lg" data-icon="zoom_in">zoom_in</span>
+<span class="text-xs font-semibold text-slate-600">75%</span>
+</div>
+<button class="flex items-center gap-2 text-slate-500 hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-lg" data-icon="grid_view">grid_view</span>
+<span class="text-xs font-bold uppercase tracking-wider">Slide Sorter</span>
+</button>
+</div>
+</div>
+</section>
+<!-- AI Assistant / Design Right Sidebar -->
+<aside class="w-[320px] h-full bg-white border-l border-slate-200 flex flex-col pt-4 overflow-hidden">
+<!-- Tab Headers -->
+<div class="flex px-4 border-b border-slate-100">
+<button class="flex-1 py-3 text-[10px] font-bold uppercase tracking-widest text-primary border-b-2 border-primary">AI Assistant</button>
+<button class="flex-1 py-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">Design</button>
+<button class="flex-1 py-3 text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">History</button>
+</div>
+<!-- AI Content -->
+<div class="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
+<!-- Suggestion Card -->
+<div class="space-y-4">
+<div class="flex items-center gap-2 text-primary">
+<span class="material-symbols-outlined text-xl" data-icon="auto_awesome">auto_awesome</span>
+<span class="text-xs font-bold uppercase tracking-wider">Smart Suggestions</span>
+</div>
+<div class="bg-surface-container-low p-4 rounded-xl border border-primary/10">
+<p class="text-sm text-on-surface leading-relaxed mb-4">
+                            Your headline is strong, but could be more impactful. Try: <br/>
+<span class="font-bold italic mt-2 block">"The Evolution of Cognitive Structures"</span>
+</p>
+<button class="w-full py-2 bg-white border border-primary text-primary text-xs font-bold rounded-lg hover:bg-primary hover:text-white transition-all">
+                            Apply Change
+                        </button>
+</div>
+</div>
+<!-- Color Palette Suggestions -->
+<div class="space-y-4">
+<span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Contextual Palette</span>
+<div class="grid grid-cols-4 gap-2">
+<div class="aspect-square rounded-lg bg-primary"></div>
+<div class="aspect-square rounded-lg bg-secondary"></div>
+<div class="aspect-square rounded-lg bg-surface-dim"></div>
+<div class="aspect-square rounded-lg bg-surface-container-highest"></div>
+</div>
+<button class="w-full py-2 bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider rounded-lg border border-slate-200">
+                        Refresh Theme
+                    </button>
+</div>
+<!-- Asset Suggestions -->
+<div class="space-y-4">
+<span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Suggested Assets</span>
+<div class="grid grid-cols-2 gap-3">
+<div class="aspect-square rounded-lg bg-slate-100 overflow-hidden relative group cursor-pointer">
+<img alt="Tech Background" class="w-full h-full object-cover" data-alt="Macro circuit board texture with blue lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDt-aALcpkdjORzOQWOvOR0VVOTaL5nqV6MSwJPTvtlZT1eo17ZWryNt7sTNNjHype1NraFWiv6R8n-sxg7KmkvoXBsts3513Y3mJSUtEmrsqfNI-u6h6xZQ1d38R-Kz9HPnQEp7vcCW2SqGA1_hQHx8EvjAPKrpShf9k8Gfo-qiyZ_Tw8HG-yvY_xXKNjTPoe1pHiS03wTlI6gr6zbtavdz6v3OyY957hc0Cn0ZEXSYnIKWTEiPeuafmHh4TaHONgi4YGCzyf4PfE"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+<span class="material-symbols-outlined text-white" data-icon="add">add</span>
+</div>
+</div>
+<div class="aspect-square rounded-lg bg-slate-100 overflow-hidden relative group cursor-pointer">
+<img alt="Gradient" class="w-full h-full object-cover" data-alt="Smooth blue and purple liquid gradient background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDAfvtxXZxabUDtZVJtraGU7cVWnDxdQLOPFSlZqfGuGcDOyfgw1KOO6DC_ZpsoQRQNS4ibzDxpMrY3i-u0djO6Y09rdZJ9_w8zzIr22A-82M-vB6SOpS3sjV0f0h8Vb74zvBUGGHtIcGxVUuQJRmMytBjyFTPV3i5ue74taYOX4NBuKXRFJfKV2h5iEMB9lMislV69iWINlYq_GVaNTBRvu81R5QjYEUo2366sWZi4CegfCFW6KAbgo7yIPHEvtM-HlPMr56w0-mg"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+<span class="material-symbols-outlined text-white" data-icon="add">add</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Chat Bar -->
+<div class="p-4 bg-slate-50 border-t border-slate-200">
+<div class="relative">
+<input class="w-full pl-4 pr-12 py-3 bg-white border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm shadow-sm" placeholder="Ask AI to design..." type="text"/>
+<button class="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-primary text-white rounded-lg hover:brightness-110 transition-all">
+<span class="material-symbols-outlined text-lg" data-icon="send">send</span>
+</button>
+</div>
+</div>
+</aside>
+</main>
+<!-- Floating Action Button for AI (Bottom Right of Canvas Area) -->
+<div class="fixed bottom-20 right-[340px] z-20">
+<button class="w-14 h-14 bg-gradient-to-br from-primary to-secondary text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all duration-300">
+<span class="material-symbols-outlined text-3xl" data-icon="auto_awesome" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+</button>
+</div>
+</body></html>

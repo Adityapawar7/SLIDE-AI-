@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SlideAI - Theme Showcase</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "tertiary-fixed": "#c0e8ff",
+              "surface-container": "#e6eeff",
+              "secondary-fixed": "#d8e2ff",
+              "primary": "#004ac6",
+              "on-secondary-container": "#fefcff",
+              "surface-variant": "#d5e3fc",
+              "on-secondary-fixed": "#001a42",
+              "error": "#ba1a1a",
+              "surface-container-lowest": "#ffffff",
+              "on-background": "#0d1c2e",
+              "on-error": "#ffffff",
+              "outline-variant": "#c3c6d7",
+              "on-surface": "#0d1c2e",
+              "on-surface-variant": "#434655",
+              "tertiary-fixed-dim": "#7bd1fa",
+              "surface-bright": "#f8f9ff",
+              "surface-container-high": "#dce9ff",
+              "surface-dim": "#ccdbf3",
+              "on-primary-fixed-variant": "#003ea8",
+              "on-primary": "#ffffff",
+              "on-primary-fixed": "#00174b",
+              "tertiary": "#005c79",
+              "secondary-fixed-dim": "#adc6ff",
+              "on-primary-container": "#eeefff",
+              "inverse-on-surface": "#eaf1ff",
+              "surface-container-highest": "#d5e3fc",
+              "background": "#f8f9ff",
+              "secondary": "#0058be",
+              "error-container": "#ffdad6",
+              "inverse-primary": "#b4c5ff",
+              "outline": "#737686",
+              "on-tertiary-container": "#e0f3ff",
+              "on-tertiary": "#ffffff",
+              "inverse-surface": "#233144",
+              "tertiary-container": "#00769a",
+              "secondary-container": "#2170e4",
+              "on-secondary": "#ffffff",
+              "on-secondary-fixed-variant": "#004395",
+              "on-error-container": "#93000a",
+              "primary-fixed": "#dbe1ff",
+              "surface-container-low": "#eff4ff",
+              "surface": "#f8f9ff",
+              "primary-fixed-dim": "#b4c5ff",
+              "on-tertiary-fixed-variant": "#004d66",
+              "primary-container": "#2563eb",
+              "surface-tint": "#0053db",
+              "on-tertiary-fixed": "#001e2b"
+            },
+            fontFamily: {
+              "headline": ["Inter"],
+              "body": ["Inter"],
+              "label": ["Inter"]
+            },
+            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .theme-card-hover:hover .hover-overlay {
+            opacity: 1;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-background font-body text-on-background antialiased">
+<!-- TopAppBar -->
+<header class="w-full sticky top-0 z-50 bg-white/70 backdrop-blur-xl shadow-sm flex justify-between items-center px-6 h-16 font-inter antialiased tracking-tight">
+<div class="flex items-center gap-8">
+<span class="text-xl font-bold text-blue-700">SlideAI</span>
+<nav class="hidden md:flex items-center gap-6">
+<a class="text-slate-600 hover:text-blue-600 transition-colors duration-200 ease-in-out" href="#">Editor</a>
+<a class="text-blue-700 font-semibold border-b-2 border-blue-600 transition-colors duration-200 ease-in-out" href="#">Templates</a>
+<a class="text-slate-600 hover:text-blue-600 transition-colors duration-200 ease-in-out" href="#">Assets</a>
+<a class="text-slate-600 hover:text-blue-600 transition-colors duration-200 ease-in-out" href="#">History</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2">
+<button class="p-2 text-slate-600 hover:bg-blue-50/50 rounded-full transition-colors">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="p-2 text-slate-600 hover:bg-blue-50/50 rounded-full transition-colors">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+</div>
+<div class="flex items-center gap-3 ml-2 border-l border-slate-200 pl-4">
+<button class="px-4 py-1.5 text-blue-600 font-medium hover:bg-blue-50/50 rounded-lg transition-colors">Present</button>
+<button class="px-5 py-1.5 bg-primary text-white font-semibold rounded-lg shadow-sm hover:brightness-105 transition-all">Export</button>
+<div class="w-8 h-8 rounded-full bg-slate-200 overflow-hidden ml-2">
+<img alt="User Profile" class="w-full h-auto" data-alt="Professional user profile headshot portrait" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBjXVVUnLhQ0hr5Gs61mUZAGeXaZqkkpA7lXONELuTc6RYOlt5sMZyLM3EKA96dVFvNE0DuQtCzm_lxV7S1LCWYUyhzXPOfKGpH7M2Eg0Jjmee0q4C8Uo5G9bymJ6c0cTAO-bVucykzUPlX4tjw9D-UtoEKv2OIlKTKj5GKBdk7j86kmctbyZQzj4gSQs5SrQZWrHAe8rfum7Fm6fz4yE_kUoz1XB5DSR0Xk1FEu_ELeDiGeU628_s99RkT5RNe7XOWsiuQsI7LcZ8"/>
+</div>
+</div>
+</div>
+</header>
+<div class="flex min-h-[calc(100vh-64px)]">
+<!-- SideNavBar -->
+<aside class="h-screen w-64 fixed left-0 top-0 pt-16 flex flex-col border-r border-slate-200 bg-slate-50 z-40">
+<div class="p-6">
+<div class="flex items-center gap-3 mb-8">
+<div class="w-10 h-10 bg-blue-100/50 rounded-xl flex items-center justify-center">
+<span class="material-symbols-outlined text-blue-700" data-icon="layers">layers</span>
+</div>
+<div>
+<h3 class="text-sm font-bold text-on-surface">Presentation Alpha</h3>
+<p class="text-xs text-slate-500">Drafting Phase</p>
+</div>
+</div>
+<button class="w-full py-3 bg-white border border-slate-200 text-blue-700 font-semibold rounded-xl flex items-center justify-center gap-2 shadow-sm hover:translate-x-1 transition-transform active:scale-95 mb-8">
+<span class="material-symbols-outlined text-sm" data-icon="add">add</span>
+<span>Add New Slide</span>
+</button>
+<nav class="space-y-1">
+<a class="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-100 transition-transform hover:translate-x-1 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="layers">layers</span>
+<span class="label-md font-semibold uppercase tracking-wider text-[11px]">Slides</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-100 transition-transform hover:translate-x-1 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="label-md font-semibold uppercase tracking-wider text-[11px]">Layouts</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 bg-white text-blue-700 rounded-r-full shadow-sm" href="#">
+<span class="material-symbols-outlined" data-icon="palette">palette</span>
+<span class="label-md font-semibold uppercase tracking-wider text-[11px]">Themes</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-100 transition-transform hover:translate-x-1 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="auto_awesome">auto_awesome</span>
+<span class="label-md font-semibold uppercase tracking-wider text-[11px]">AI Assistant</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-100 transition-transform hover:translate-x-1 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="image">image</span>
+<span class="label-md font-semibold uppercase tracking-wider text-[11px]">Media</span>
+</a>
+</nav>
+</div>
+<div class="mt-auto p-6 border-t border-slate-200">
+<nav class="space-y-1">
+<a class="flex items-center gap-3 px-4 py-2 text-slate-500 hover:bg-slate-100 transition-transform hover:translate-x-1 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+<span class="label-md font-semibold uppercase tracking-wider text-[11px]">Help</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-slate-500 hover:bg-slate-100 transition-transform hover:translate-x-1 rounded-lg" href="#">
+<span class="material-symbols-outlined" data-icon="archive">archive</span>
+<span class="label-md font-semibold uppercase tracking-wider text-[11px]">Archive</span>
+</a>
+</nav>
+</div>
+</aside>
+<!-- Main Canvas -->
+<main class="ml-64 flex-1 p-12 overflow-y-auto bg-surface">
+<!-- Hero Section -->
+<section class="max-w-6xl mx-auto mb-16 relative">
+<div class="absolute -top-10 -left-20 w-64 h-64 bg-primary/5 rounded-full blur-3xl"></div>
+<div class="relative z-10">
+<span class="inline-block px-4 py-1.5 bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-bold uppercase tracking-[0.2em] rounded-full mb-6">Signature Selection</span>
+<h1 class="text-[3.5rem] font-bold text-on-surface leading-[1.1] tracking-tight mb-6">Luxury Theme <br/><span class="text-primary">Collection</span></h1>
+<p class="text-body-lg text-on-surface-variant max-w-xl leading-relaxed">
+                        Elevate your presentation narrative with our editorially curated themes. Each aesthetic is architected to balance visual gravity with cognitive clarity.
+                    </p>
+</div>
+</section>
+<!-- Theme Grid -->
+<section class="max-w-6xl mx-auto">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+<!-- Midnight Nebula -->
+<div class="group relative overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-xl transition-all duration-500 theme-card-hover border border-transparent hover:border-primary/10">
+<div class="aspect-[16/9] relative overflow-hidden bg-[#0a0a1f]">
+<!-- Mock Slide Preview -->
+<div class="absolute inset-0 flex flex-col p-8 bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e]">
+<div class="absolute top-0 right-0 w-full h-full opacity-30">
+<div class="absolute top-10 right-20 w-32 h-32 bg-purple-500 rounded-full blur-2xl"></div>
+<div class="absolute bottom-10 left-20 w-40 h-40 bg-blue-500 rounded-full blur-3xl"></div>
+</div>
+<div class="relative z-10 mt-auto">
+<div class="h-1 w-12 bg-purple-400 mb-4 rounded-full"></div>
+<h3 class="text-white text-3xl font-bold mb-2">Cosmic Exploration</h3>
+<p class="text-purple-200/70 text-sm max-w-[240px]">Redefining the boundaries of digital space and editorial design.</p>
+</div>
+<div class="absolute top-8 right-8 flex gap-2">
+<div class="w-16 h-10 rounded bg-white/10 backdrop-blur-md"></div>
+<div class="w-16 h-10 rounded bg-white/10 backdrop-blur-md"></div>
+</div>
+</div>
+<!-- Hover Overlay -->
+<div class="absolute inset-0 bg-on-background/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-8 text-center">
+<h4 class="text-white text-xl font-bold mb-2">Midnight Nebula</h4>
+<p class="text-white/80 text-sm mb-6 max-w-xs">Atmospheric depths with fluid glassmorphism and radiant cosmic glows.</p>
+<button class="px-8 py-3 bg-primary text-white rounded-lg font-bold shadow-lg hover:scale-105 active:scale-95 transition-all">Use Theme</button>
+</div>
+</div>
+<div class="p-6 flex justify-between items-center bg-white">
+<div>
+<h3 class="font-bold text-lg">Midnight Nebula</h3>
+<p class="text-sm text-slate-500">Aetherial &amp; Immersive</p>
+</div>
+<div class="flex -space-x-2">
+<div class="w-6 h-6 rounded-full bg-[#0f0c29] border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-[#302b63] border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-purple-400 border-2 border-white"></div>
+</div>
+</div>
+</div>
+<!-- Golden Obsidian -->
+<div class="group relative overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-xl transition-all duration-500 theme-card-hover border border-transparent hover:border-primary/10">
+<div class="aspect-[16/9] relative overflow-hidden bg-[#0d0d0d]">
+<!-- Mock Slide Preview -->
+<div class="absolute inset-0 flex flex-col p-8 bg-[#0d0d0d]">
+<div class="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-yellow-900/20 to-transparent"></div>
+<div class="relative z-10 border-l border-yellow-600/30 pl-6 my-auto">
+<span class="text-[10px] text-yellow-600 tracking-[0.3em] font-bold uppercase mb-2 block">Volume I</span>
+<h3 class="text-[#d4af37] text-4xl font-serif italic font-light mb-4">The Golden Standard</h3>
+<div class="flex gap-4">
+<div class="w-8 h-px bg-yellow-600/50 my-auto"></div>
+<p class="text-slate-400 text-xs tracking-wide">ELITE EDITORIAL FRAMEWORK</p>
+</div>
+</div>
+<div class="absolute bottom-8 right-8 text-[8px] text-yellow-600/40 tracking-widest uppercase">Proprietary Assets</div>
+</div>
+<!-- Hover Overlay -->
+<div class="absolute inset-0 bg-on-background/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-8 text-center">
+<h4 class="text-white text-xl font-bold mb-2">Golden Obsidian</h4>
+<p class="text-white/80 text-sm mb-6 max-w-xs">Ultra-luxury aesthetic with deep blacks, gold leaf accents, and high-contrast serifs.</p>
+<button class="px-8 py-3 bg-primary text-white rounded-lg font-bold shadow-lg hover:scale-105 active:scale-95 transition-all">Use Theme</button>
+</div>
+</div>
+<div class="p-6 flex justify-between items-center bg-white">
+<div>
+<h3 class="font-bold text-lg">Golden Obsidian</h3>
+<p class="text-sm text-slate-500">Premium &amp; Timeless</p>
+</div>
+<div class="flex -space-x-2">
+<div class="w-6 h-6 rounded-full bg-black border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-[#d4af37] border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-[#1a1a1a] border-2 border-white"></div>
+</div>
+</div>
+</div>
+<!-- Arctic Minimalist -->
+<div class="group relative overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-xl transition-all duration-500 theme-card-hover border border-transparent hover:border-primary/10">
+<div class="aspect-[16/9] relative overflow-hidden bg-[#f4f7fa]">
+<!-- Mock Slide Preview -->
+<div class="absolute inset-0 flex flex-col p-10 bg-[#f4f7fa]">
+<div class="absolute inset-0 opacity-[0.03]" style="background-image: radial-gradient(#004ac6 0.5px, transparent 0.5px); background-size: 20px 20px;"></div>
+<div class="relative z-10">
+<div class="flex items-center gap-2 mb-8">
+<div class="w-2 h-2 rounded-full bg-primary"></div>
+<div class="h-px w-12 bg-slate-200"></div>
+<span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Protocol 04</span>
+</div>
+<h3 class="text-on-background text-3xl font-black mb-6 tracking-tighter">Precision Engineering</h3>
+<div class="grid grid-cols-3 gap-4">
+<div class="h-24 bg-white rounded-lg border border-slate-100 flex items-center justify-center">
+<div class="w-8 h-8 rounded-full bg-primary/10"></div>
+</div>
+<div class="h-24 bg-white rounded-lg border border-slate-100"></div>
+<div class="h-24 bg-white rounded-lg border border-slate-100"></div>
+</div>
+</div>
+</div>
+<!-- Hover Overlay -->
+<div class="absolute inset-0 bg-on-background/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-8 text-center">
+<h4 class="text-white text-xl font-bold mb-2">Arctic Minimalist</h4>
+<p class="text-white/80 text-sm mb-6 max-w-xs">Clean, technical precision with a clinical blue-white palette and modular grids.</p>
+<button class="px-8 py-3 bg-primary text-white rounded-lg font-bold shadow-lg hover:scale-105 active:scale-95 transition-all">Use Theme</button>
+</div>
+</div>
+<div class="p-6 flex justify-between items-center bg-white">
+<div>
+<h3 class="font-bold text-lg">Arctic Minimalist</h3>
+<p class="text-sm text-slate-500">Technical &amp; Efficient</p>
+</div>
+<div class="flex -space-x-2">
+<div class="w-6 h-6 rounded-full bg-[#f4f7fa] border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-primary border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-white border-2 border-white"></div>
+</div>
+</div>
+</div>
+<!-- Prismatic Cyberpunk -->
+<div class="group relative overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-xl transition-all duration-500 theme-card-hover border border-transparent hover:border-primary/10">
+<div class="aspect-[16/9] relative overflow-hidden bg-[#050505]">
+<!-- Mock Slide Preview -->
+<div class="absolute inset-0 flex flex-col p-8 bg-[#050505]">
+<div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-cyan-500 via-magenta-500 to-yellow-500 opacity-50"></div>
+<div class="relative z-10 flex flex-col h-full">
+<div class="mb-auto">
+<span class="inline-block px-2 py-0.5 border border-cyan-500 text-[10px] text-cyan-400 font-mono mb-4 uppercase">System.Access</span>
+<h3 class="text-white text-4xl font-black mb-2 uppercase italic tracking-tighter">Hyper <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-pink-500">Speed</span></h3>
+</div>
+<div class="mt-auto grid grid-cols-2 gap-4">
+<div class="p-3 border border-white/10 bg-white/5 backdrop-blur-sm rounded">
+<div class="h-1 w-full bg-white/10 rounded-full mb-2">
+<div class="h-full w-2/3 bg-cyan-500 rounded-full"></div>
+</div>
+<div class="text-[8px] text-white/40 font-mono">NODE_VELOCITY: 88%</div>
+</div>
+<div class="p-3 border border-white/10 bg-white/5 backdrop-blur-sm rounded">
+<div class="h-1 w-full bg-white/10 rounded-full mb-2">
+<div class="h-full w-1/3 bg-pink-500 rounded-full"></div>
+</div>
+<div class="text-[8px] text-white/40 font-mono">LATENCY_STRIKE: 12ms</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Hover Overlay -->
+<div class="absolute inset-0 bg-on-background/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-8 text-center">
+<h4 class="text-white text-xl font-bold mb-2">Prismatic Cyberpunk</h4>
+<p class="text-white/80 text-sm mb-6 max-w-xs">High-contrast dark mode with neon gradients, holographic glitches, and technical overlays.</p>
+<button class="px-8 py-3 bg-primary text-white rounded-lg font-bold shadow-lg hover:scale-105 active:scale-95 transition-all">Use Theme</button>
+</div>
+</div>
+<div class="p-6 flex justify-between items-center bg-white">
+<div>
+<h3 class="font-bold text-lg">Prismatic Cyberpunk</h3>
+<p class="text-sm text-slate-500">Bold &amp; Futuristic</p>
+</div>
+<div class="flex -space-x-2">
+<div class="w-6 h-6 rounded-full bg-black border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-cyan-400 border-2 border-white"></div>
+<div class="w-6 h-6 rounded-full bg-pink-500 border-2 border-white"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Bottom Note -->
+<footer class="max-w-6xl mx-auto mt-20 pt-8 border-t border-slate-200/60 flex flex-col md:flex-row justify-between items-center text-on-surface-variant">
+<p class="text-sm mb-4 md:mb-0">Can't find what you need? Try our <span class="text-primary font-bold cursor-pointer hover:underline">AI Theme Generator</span>.</p>
+<div class="flex gap-8">
+<a class="text-xs font-bold uppercase tracking-widest hover:text-primary transition-colors" href="#">Style Guide</a>
+<a class="text-xs font-bold uppercase tracking-widest hover:text-primary transition-colors" href="#">Custom Assets</a>
+<a class="text-xs font-bold uppercase tracking-widest hover:text-primary transition-colors" href="#">Enterprise</a>
+</div>
+</footer>
+</main>
+</div>
+<!-- FAB -->
+<button class="fixed bottom-8 right-8 w-16 h-16 bg-primary text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50">
+<span class="material-symbols-outlined text-3xl" data-icon="auto_awesome">auto_awesome</span>
+</button>
+</body></html>
