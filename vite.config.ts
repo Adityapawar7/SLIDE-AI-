@@ -5,8 +5,12 @@ import { inspectAttr } from 'kimi-plugin-inspect-react'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: './',
   plugins: [inspectAttr(), react()],
+  server: {
+    host: '0.0.0.0',
+    port: 3000,
+    allowedHosts: true,
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -25,7 +29,6 @@ export default defineConfig({
             if (id.includes('recharts')) return 'vendor-charts';
             if (id.includes('pptxgenjs')) return 'vendor-pptx';
             if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('@google/generative-ai')) return 'vendor-ai';
             return 'vendor-misc';
           }
         },

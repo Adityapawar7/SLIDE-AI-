@@ -1,9 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable react-hooks/exhaustive-deps */
-/* eslint-disable react-hooks/rules-of-hooks */
-/* eslint-disable prefer-const */
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable react/display-name */
 import React, { useRef, useEffect, useState } from 'react';
 import { Bold, Italic, Type, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';

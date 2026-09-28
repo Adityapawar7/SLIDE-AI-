@@ -1,0 +1,8 @@
+{
+  "name": "SlideAI",
+  "description": "AI-powered presentation generator and editor - create, customize, and export professional slide decks in seconds.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

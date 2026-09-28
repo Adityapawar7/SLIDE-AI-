@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { type Slide } from '@/store/slideStore';
 import {
   TitleSlide,
@@ -20,30 +19,46 @@ interface SlideRendererProps {
 }
 
 export function SlideRenderer({ slide }: SlideRendererProps) {
-  switch (slide.type) {
+  if (!slide || typeof slide !== 'object') {
+    return (
+      <div className="w-full h-full flex items-center justify-center p-8 text-on-surface/40 font-mono text-sm">
+        Slide unavailable
+      </div>
+    );
+  }
+
+  // Ensure content array is always safe for child slide components
+  const safeSlide: Slide = {
+    ...slide,
+    content: Array.isArray(slide.content) ? slide.content : [],
+    title: slide.title || '',
+    chartData: Array.isArray(slide.chartData) ? slide.chartData : []
+  };
+
+  switch (safeSlide.type) {
     case 'title':
-      return <TitleSlide slide={slide} />;
+      return <TitleSlide slide={safeSlide} />;
     case 'bullet':
-      return <BulletSlide slide={slide} />;
+      return <BulletSlide slide={safeSlide} />;
     case 'content':
-      return <ContentSlide slide={slide} />;
+      return <ContentSlide slide={safeSlide} />;
     case 'chart':
-      return <ChartSlide slide={slide} />;
+      return <ChartSlide slide={safeSlide} />;
     case 'image':
-      return <ImageSlide slide={slide} />;
+      return <ImageSlide slide={safeSlide} />;
     case 'process':
-      return <ProcessSlide slide={slide} />;
+      return <ProcessSlide slide={safeSlide} />;
     case 'timeline':
-      return <TimelineSlide slide={slide} />;
+      return <TimelineSlide slide={safeSlide} />;
     case 'comparison':
-      return <ComparisonSlide slide={slide} />;
+      return <ComparisonSlide slide={safeSlide} />;
     case 'perspective':
-      return <PerspectiveSlide slide={slide} />;
+      return <PerspectiveSlide slide={safeSlide} />;
     case 'conclusion':
-      return <ConclusionSlide slide={slide} />;
+      return <ConclusionSlide slide={safeSlide} />;
     case 'quiz':
-      return <QuizSlide slide={slide} />;
+      return <QuizSlide slide={safeSlide} />;
     default:
-      return <SimpleSlide slide={slide} />;
+      return <SimpleSlide slide={safeSlide} />;
   }
 }

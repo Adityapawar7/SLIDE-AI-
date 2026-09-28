@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, lazy, Suspense } from 'react';
+import { useState, lazy, Suspense, useRef } from 'react';
 import { generatePresentation, refineSpeakerNotes, rewriteSlideContent } from './api/generate';
 import {
   Sparkles,
@@ -60,7 +59,6 @@ import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
 // import { AIImage } from '@/components/AIImage'; // Unused here, handled by SlideRenderer
-import { InteractiveDots } from '@/components/InteractiveDots';
 import { useSlideStore, type Slide as StoreSlide } from './store/slideStore';
 import { SlideRenderer } from './components/SlideRenderer';
 
@@ -79,6 +77,15 @@ import { MobileNav } from './components/MobileNav';
 import { templates } from './constants';
 import { LandingPage } from './components/LandingPage';
 import { GeneratorSection } from './components/GeneratorSection';
+
+const LazyFallback = () => (
+  <div className="min-h-screen bg-background flex items-center justify-center">
+    <div className="flex flex-col items-center gap-4">
+      <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      <span className="text-sm text-muted-foreground font-medium">Loading...</span>
+    </div>
+  </div>
+);
 
 function App() {
   const {
@@ -118,6 +125,11 @@ function App() {
   const [showNotes, setShowNotes] = useState(false);
   const [isSignInOpen, setIsSignInOpen] = useState(false);
   const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('right');
+
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfExportProgress, setPdfExportProgress] = useState({ current: 0, total: 0 });
+  const [exportingSlide, setExportingSlide] = useState<StoreSlide | null>(null);
+  const pdfStageRef = useRef<HTMLDivElement>(null);
 
   // Animation variants for enhanced transitions
   const slideVariants = {
@@ -252,6 +264,40 @@ function App() {
     }
   };
 
+  const handleExportPdf = async () => {
+    if (slides.length === 0) {
+      toast.error('No slides to export');
+      return;
+    }
+    setIsExportingPdf(true);
+    setPdfExportProgress({ current: 1, total: slides.length });
+    toast.info('Preparing PDF export...');
+    try {
+      const { exportPresentationToPdf } = await import('./lib/exportPdf');
+      await exportPresentationToPdf(
+        slides,
+        topic,
+        selectedTemplate,
+        (progress) => {
+          setPdfExportProgress(progress);
+        },
+        async (slide) => {
+          setExportingSlide(slide);
+          // Wait for DOM to render the slide layout and images
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          return pdfStageRef.current;
+        }
+      );
+      toast.success('Presentation exported as PDF successfully!');
+    } catch (error) {
+      console.error('PDF export error:', error);
+      toast.error('Failed to export PDF. Please try again.');
+    } finally {
+      setIsExportingPdf(false);
+      setExportingSlide(null);
+    }
+  };
+
   const handleRefineScript = async () => {
     const current = slides[currentSlide];
     if (!current) return;
@@ -272,13 +318,6 @@ function App() {
     }
   };
 
-
-  const autoSaveIndicator = (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 glass px-4 py-2 rounded-full border border-white/10 opacity-60 hover:opacity-100 transition-opacity pointer-events-none">
-       <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-       <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">All Changes Saved</span>
-    </div>
-  );
 
   const handleShare = (id?: string) => {
     const targetId = typeof id === 'string' ? id : (currentPresentationId || 'new');
@@ -303,16 +342,6 @@ function App() {
   const renderSlideContent = (slide: StoreSlide) => {
     return <SlideRenderer slide={slide} />;
   };
-
-  // Loading fallback for lazy components
-  const LazyFallback = () => (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <div className="flex flex-col items-center gap-4">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
-        <span className="text-sm text-muted-foreground font-medium">Loading...</span>
-      </div>
-    </div>
-  );
 
   if (isSignInOpen) {
     return <Suspense fallback={<LazyFallback />}><SignIn onBack={() => setIsSignInOpen(false)} onSignIn={handleSignIn} /></Suspense>;
@@ -384,8 +413,24 @@ function App() {
               <ThemeSwitcher />
               
               <button 
+                onClick={handleExportPdf}
+                disabled={isExportingPdf || isGenerating}
+                className="h-12 px-5 rounded-2xl bg-white border border-on-surface/10 text-on-surface text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-[1.02] hover:border-rose-400 hover:text-rose-600 active:scale-[0.98] shadow-sm disabled:opacity-50"
+                title="Export presentation as PDF (jsPDF)"
+              >
+                {isExportingPdf ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-rose-500" />
+                ) : (
+                  <FileText className="w-4 h-4 text-rose-500" />
+                )}
+                Export PDF
+              </button>
+
+              <button 
                 onClick={handleDownload} 
-                className="signature-glow text-white h-12 px-6 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                disabled={isGenerating || isExportingPdf}
+                className="signature-glow text-white h-12 px-6 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+                title="Export presentation as PowerPoint PPTX"
               >
                 <Download className="w-4 h-4" />
                 Export PPTX
@@ -585,12 +630,12 @@ function App() {
                       exit="exit"
                       transition={{
                         duration: 0.3,
-                        ease: [0.22, 1, 0.36, 1],
+                        ease: [0.22, 1, 0.36, 1] as any,
                         opacity: { duration: 0.2 }
                       }}
                       className="w-full h-full"
                     >
-                      {slides.length > 0 && (
+                      {slides.length > 0 && currentSlide >= 0 && currentSlide < slides.length && slides[currentSlide] && (
                         <SlideWrapper>
                           {renderSlideContent(slides[currentSlide])}
                         </SlideWrapper>
@@ -732,7 +777,7 @@ function App() {
                          <div className="flex items-center gap-3">
                            <button 
                              onClick={() => {
-                               navigator.clipboard.writeText(slides[currentSlide].speakerNotes || '');
+                               navigator.clipboard.writeText(slides[currentSlide]?.speakerNotes || '');
                                toast.success('Script copied to clipboard!');
                              }}
                              className="h-10 px-5 text-[9px] font-black uppercase tracking-[0.2em] text-on-surface/30 hover:text-primary transition-all flex items-center gap-2 bg-on-surface/5 rounded-xl"
@@ -777,6 +822,56 @@ function App() {
              </DndContext>
           </div>
         </div>
+        {/* Offscreen / Background Stage for PDF Rendering */}
+        {isExportingPdf && exportingSlide && (
+          <div
+            ref={pdfStageRef}
+            style={{
+              position: 'fixed',
+              left: 0,
+              top: 0,
+              width: '1200px',
+              height: '675px',
+              zIndex: 9998,
+              overflow: 'hidden',
+              backgroundColor: '#000000',
+            }}
+          >
+            <div style={{ width: '1200px', height: '675px', position: 'relative' }}>
+              <SlideRenderer slide={exportingSlide} />
+            </div>
+          </div>
+        )}
+
+        {/* PDF Export Progress Modal */}
+        {isExportingPdf && (
+          <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md flex flex-col items-center justify-center p-6 text-white">
+            <div className="max-w-md w-full p-8 rounded-3xl bg-zinc-900 border border-white/10 shadow-2xl flex flex-col items-center text-center space-y-5">
+              <div className="w-16 h-16 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center shadow-lg shadow-rose-500/10">
+                <FileText className="w-8 h-8" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold tracking-tight">Exporting Presentation to PDF</h3>
+                <p className="text-sm text-zinc-400 mt-1">
+                  Rendering slide {pdfExportProgress.current} of {pdfExportProgress.total} with jsPDF
+                </p>
+              </div>
+              <div className="w-full bg-zinc-800 rounded-full h-3 overflow-hidden p-0.5 border border-white/5">
+                <div
+                  className="bg-gradient-to-r from-rose-500 via-pink-500 to-violet-500 h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${(pdfExportProgress.current / Math.max(1, pdfExportProgress.total)) * 100}%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center gap-2 text-xs text-zinc-400">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
+                <span>Generating widescreen 16:9 pages...</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         <MobileNav view={view} setView={setView} />
         {isShareModalOpen && <ShareModal isOpen={isShareModalOpen} onClose={() => setIsShareModalOpen(false)} url={shareUrl} />}
         <Toaster />
@@ -787,7 +882,7 @@ function App() {
   if (view === 'pricing') {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-surface relative overflow-hidden font-sans">
+        <div className="min-h-screen bg-[#F6F3EE] text-[#14130F] relative font-sans">
           <Pricing onBack={() => setView('landing')} onSignUp={() => setIsSignInOpen(true)} />
           <MobileNav view={view} setView={setView} />
           <Toaster />
@@ -798,14 +893,15 @@ function App() {
 
   // Default Landing View
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-surface to-surface-container-lowest relative overflow-hidden font-sans">
-      <InteractiveDots />
-
+    <div className="min-h-screen bg-[#F6F3EE] text-[#14130F] font-sans relative">
       <LandingPage 
         onGetStarted={handleCreatePrompt} 
         onSignIn={() => setIsSignInOpen(true)}
         user={user}
         setView={setView}
+        selectedTemplate={selectedTemplate}
+        setSelectedTemplate={setSelectedTemplate}
+        templates={templates}
       >
         <GeneratorSection 
           topic={topic}
@@ -832,7 +928,6 @@ function App() {
       
       <MobileNav view={view} setView={setView} />
       <Toaster />
-      {autoSaveIndicator}
     </div>
   );
 }

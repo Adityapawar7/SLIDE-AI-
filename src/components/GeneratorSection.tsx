@@ -1,10 +1,6 @@
-import React from 'react';
-import { Type, Sparkles, Wand2, Loader2, Check } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Progress } from '@/components/ui/progress';
-import { motion } from 'framer-motion';
+import React, { useState } from 'react';
+import { type Template } from '@/constants';
+import { Check, ChevronDown } from 'lucide-react';
 
 interface GeneratorSectionProps {
   topic: string;
@@ -13,11 +9,26 @@ interface GeneratorSectionProps {
   setDescription: (desc: string) => void;
   selectedTemplate: string;
   setSelectedTemplate: (template: string) => void;
-  templates: any[];
-  handleGenerate: () => Promise<void>;
+  templates: Template[];
+  handleGenerate: () => void;
   isGenerating: boolean;
   generationProgress: number;
 }
+
+const EXAMPLE_PROMPTS = [
+  "Series A pitch deck: B2B developer platform for real-time observability",
+  "Quarterly product review: enterprise expansion & reliability metrics",
+  "Design system rollout guide: principles and components for product teams"
+];
+
+const TONES = [
+  { id: 'executive', label: 'Executive' },
+  { id: 'persuasive', label: 'Persuasive' },
+  { id: 'technical', label: 'Technical' },
+  { id: 'educational', label: 'Educational' },
+];
+
+const SLIDE_COUNTS = [6, 8, 10, 12];
 
 export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
   topic,
@@ -29,127 +40,303 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
   templates,
   handleGenerate,
   isGenerating,
-  generationProgress
+  generationProgress,
 }) => {
+  const [slideCount, setSlideCount] = useState<number>(8);
+  const [tone, setTone] = useState<string>('executive');
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
+
+  const activeTemplate = templates.find((t) => t.id === selectedTemplate) || templates[0];
+
+  // Derive active progress phase
+  const getPhase = () => {
+    if (generationProgress < 35) return 'outline';
+    if (generationProgress < 75) return 'slides';
+    return 'design';
+  };
+
+  const currentPhase = getPhase();
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isGenerating) return;
+
+    // Append tone and slide count context quietly to description if not already present
+    const metaNote = `Target length: ${slideCount} slides. Tone: ${tone}.`;
+    if (!description.includes('Target length:')) {
+      setDescription(description ? `${description}\n\n${metaNote}` : metaNote);
+    }
+    handleGenerate();
+  };
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.7 }}
-    >
-      <Card className="max-w-4xl mx-auto border border-white/[0.06] bg-surface shadow-2xl shadow-black/30">
-        <CardContent className="p-8 sm:p-10">
-          <div className="space-y-8">
-            {/* Header */}
-            <div className="flex items-center gap-4 mb-2">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 flex items-center justify-center border border-white/[0.08]">
-                <Sparkles className="w-6 h-6 text-primary" />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-white">Generate Your Presentation</h3>
-                <p className="text-xs text-white/30 uppercase tracking-widest font-bold">AI Synthesis Engine</p>
-              </div>
-            </div>
+    <div id="generator" className="max-w-4xl mx-auto">
+      <div className="bg-white border border-[#E4DFD5] rounded-[10px] p-6 sm:p-8 md:p-10 transition-all duration-200">
+        
+        {/* While Generating: Skeleton Slides & 3 Clear Progress Steps */}
+        {isGenerating ? (
+          <div className="space-y-8 py-2">
+            {/* Steps: Outline -> Slides -> Design */}
+            <div className="border-b border-[#E4DFD5] pb-6">
+              <div className="flex items-center justify-between text-[13px] max-w-lg mx-auto">
+                {/* Step 1: Outline */}
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-mono border transition-colors ${
+                      currentPhase === 'outline'
+                        ? 'border-[#E8552D] bg-[#E8552D] text-white font-semibold'
+                        : generationProgress >= 35
+                        ? 'border-[#14130F] bg-[#14130F] text-white'
+                        : 'border-[#E4DFD5] text-[#6B675E]'
+                    }`}
+                  >
+                    {generationProgress >= 35 ? <Check className="w-3.5 h-3.5" /> : '1'}
+                  </span>
+                  <span
+                    className={`font-medium ${
+                      currentPhase === 'outline'
+                        ? 'text-[#14130F]'
+                        : generationProgress >= 35
+                        ? 'text-[#14130F]'
+                        : 'text-[#6B675E]'
+                    }`}
+                  >
+                    Outline
+                  </span>
+                </div>
 
-            {/* Topic Input */}
-            <div className="space-y-3">
-              <label className="text-[11px] font-bold uppercase tracking-widest text-white/40 px-1">Presentation Topic</label>
-              <div className="relative group">
-                <Type className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/20 group-focus-within:text-primary transition-colors" />
-                <Input
-                  placeholder="e.g., The Future of Artificial Intelligence in Education"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  className="pl-12 h-14 bg-background border-white/[0.08] focus:border-primary/40 text-white text-base placeholder:text-white/15 rounded-xl transition-all"
+                <div
+                  className={`h-px flex-1 mx-3 transition-colors ${
+                    generationProgress >= 35 ? 'bg-[#14130F]' : 'bg-[#E4DFD5]'
+                  }`}
                 />
+
+                {/* Step 2: Slides */}
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-mono border transition-colors ${
+                      currentPhase === 'slides'
+                        ? 'border-[#E8552D] bg-[#E8552D] text-white font-semibold'
+                        : generationProgress >= 75
+                        ? 'border-[#14130F] bg-[#14130F] text-white'
+                        : 'border-[#E4DFD5] text-[#6B675E]'
+                    }`}
+                  >
+                    {generationProgress >= 75 ? <Check className="w-3.5 h-3.5" /> : '2'}
+                  </span>
+                  <span
+                    className={`font-medium ${
+                      currentPhase === 'slides'
+                        ? 'text-[#14130F]'
+                        : generationProgress >= 75
+                        ? 'text-[#14130F]'
+                        : 'text-[#6B675E]'
+                    }`}
+                  >
+                    Slides
+                  </span>
+                </div>
+
+                <div
+                  className={`h-px flex-1 mx-3 transition-colors ${
+                    generationProgress >= 75 ? 'bg-[#14130F]' : 'bg-[#E4DFD5]'
+                  }`}
+                />
+
+                {/* Step 3: Design */}
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-mono border transition-colors ${
+                      currentPhase === 'design'
+                        ? 'border-[#E8552D] bg-[#E8552D] text-white font-semibold'
+                        : 'border-[#E4DFD5] text-[#6B675E]'
+                    }`}
+                  >
+                    3
+                  </span>
+                  <span
+                    className={`font-medium ${
+                      currentPhase === 'design' ? 'text-[#14130F]' : 'text-[#6B675E]'
+                    }`}
+                  >
+                    Design
+                  </span>
+                </div>
+              </div>
+
+              {/* Status explanation */}
+              <div className="text-center mt-5">
+                <p className="text-[13px] text-[#6B675E] font-medium">
+                  {currentPhase === 'outline' && 'Synthesizing narrative arc, audience goals, and section breakdown...'}
+                  {currentPhase === 'slides' && 'Drafting argument points, takeaways, and structured content...'}
+                  {currentPhase === 'design' && `Applying ${activeTemplate.name} typography, grids, and visual hierarchy...`}
+                </p>
+                <p className="text-[11px] text-[#6B675E] font-mono mt-1">
+                  {Math.round(generationProgress)}% complete
+                </p>
               </div>
             </div>
 
-            {/* Description Input */}
-            <div className="space-y-3">
-              <label className="text-[11px] font-bold uppercase tracking-widest text-white/40 px-1">Additional Details (Optional)</label>
-              <Textarea
-                placeholder="Add specific points, key concepts, or requirements..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="min-h-[120px] bg-background border-white/[0.08] focus:border-primary/40 text-white text-base placeholder:text-white/15 rounded-xl p-5 resize-none transition-all"
+            {/* Skeleton Slides Representation */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className="aspect-[16/9] rounded-[10px] border border-[#E4DFD5] bg-[#F6F3EE] p-4 flex flex-col justify-between overflow-hidden relative"
+                >
+                  {/* Subtle pulsing shimmer line */}
+                  <div className="space-y-2">
+                    <div className="h-2 w-12 bg-[#E4DFD5] rounded-sm animate-pulse" />
+                    <div className="h-3.5 w-3/4 bg-[#D9D3C7] rounded-sm animate-pulse" />
+                  </div>
+
+                  <div className="space-y-1.5 my-auto py-2">
+                    <div className="h-2 w-full bg-[#E4DFD5] rounded-sm animate-pulse" />
+                    <div className="h-2 w-5/6 bg-[#E4DFD5] rounded-sm animate-pulse" />
+                    <div className="h-2 w-2/3 bg-[#E4DFD5] rounded-sm animate-pulse" />
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-[#E4DFD5]">
+                    <div className="h-1.5 w-8 bg-[#E4DFD5] rounded-sm" />
+                    <div className="h-1.5 w-4 bg-[#E4DFD5] rounded-sm" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={onSubmit} className="space-y-6">
+            {/* Top Label */}
+            <div>
+              <label
+                htmlFor="deck-topic"
+                className="block text-[16px] font-medium text-[#14130F] mb-2"
+              >
+                What is your presentation about?
+              </label>
+
+              {/* Large Input Textarea */}
+              <textarea
+                id="deck-topic"
+                rows={4}
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="e.g. A 10-slide quarterly review covering our infrastructure migration, key uptime metrics, and engineering roadmap..."
+                className="w-full bg-[#FFFFFF] border border-[#E4DFD5] rounded-[10px] p-4 text-[16px] text-[#14130F] placeholder:text-[#6B675E] focus-visible:ring-2 focus-visible:ring-[#E8552D] focus-visible:border-transparent outline-none transition-all duration-150 resize-y leading-relaxed shadow-none"
               />
             </div>
 
-            {/* Template Selection */}
-            <div className="space-y-4">
-              <label className="text-[11px] font-bold uppercase tracking-widest text-white/40 px-1">Choose a Theme</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {templates.map((template) => {
-                  const isSelected = selectedTemplate === template.id;
-                  return (
-                    <div
-                      key={template.id}
-                      onClick={() => setSelectedTemplate(template.id)}
-                      className={`theme-card h-36 relative group overflow-hidden rounded-xl cursor-pointer transition-all duration-300 ${isSelected ? 'selected' : ''}`}
-                    >
-                      {/* Theme background preview */}
-                      <div className={`absolute inset-0 ${template.preview} opacity-60`} />
-                      {template.id === 'aurora' && <div className="aurora-bg absolute inset-0 opacity-40 group-hover:opacity-60 transition-opacity" />}
-                      {template.id === 'royale' && <div className="gold-line" />}
-                      
-                      <div className="relative z-10 p-5 h-full flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/20 to-transparent">
-                        <div className="text-[8px] font-black tracking-[0.2em] text-white/40 mb-1">PREMIUM</div>
-                        <div className="font-bold text-white text-sm tracking-tight" style={{ fontFamily: template.font }}>{template.name}</div>
-                      </div>
-
-                      {isSelected && (
-                        <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-primary flex items-center justify-center z-30 shadow-lg shadow-primary/30 animate-in zoom-in duration-300">
-                          <Check className="w-3.5 h-3.5 text-white" />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+            {/* 3 Clickable Example Prompts */}
+            <div className="flex flex-col sm:flex-row sm:items-baseline gap-2 pt-1">
+              <span className="text-[13px] font-medium text-[#6B675E] shrink-0">
+                Examples:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {EXAMPLE_PROMPTS.map((prompt, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setTopic(prompt)}
+                    className="text-[13px] text-[#6B675E] hover:text-[#14130F] bg-[#F6F3EE] hover:bg-[#ECE6DE] border border-[#E4DFD5] px-3 py-1 rounded-[6px] transition-colors duration-150 text-left cursor-pointer"
+                  >
+                    {prompt}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Generate Button */}
-            <div className="pt-2">
+            {/* Advanced notes toggle */}
+            <div className="pt-1">
               <button
-                onClick={handleGenerate}
-                disabled={isGenerating}
-                className="w-full h-14 text-base font-bold signature-glow text-white rounded-xl transition-all duration-300 disabled:opacity-50 disabled:grayscale flex items-center justify-center gap-3 active:scale-[0.98] hover:scale-[1.01]"
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="text-[13px] font-medium text-[#6B675E] hover:text-[#14130F] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Wand2 className="w-5 h-5" />
-                    Generate Presentation
-                  </>
-                )}
+                <span>{showAdvanced ? 'Hide raw notes & details' : '+ Add raw notes or specific data'}</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${showAdvanced ? 'rotate-180' : ''}`} />
               </button>
+
+              {showAdvanced && (
+                <div className="mt-3">
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Paste bullet points, metrics, customer quotes, or team notes to include..."
+                    className="w-full bg-[#FFFFFF] border border-[#E4DFD5] rounded-[10px] p-3.5 text-[14px] text-[#14130F] placeholder:text-[#6B675E] focus-visible:ring-2 focus-visible:ring-[#E8552D] focus-visible:border-transparent outline-none transition-all duration-150 resize-y"
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Progress Overlay */}
-            {isGenerating && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="space-y-3 pt-2"
+            {/* Compact Controls Bar: Slide Count, Tone, Template + Primary Action Button */}
+            <div className="pt-4 border-t border-[#E4DFD5] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Controls */}
+              <div className="flex flex-wrap items-center gap-3 text-[13px]">
+                {/* Slide Count Control */}
+                <div className="flex items-center gap-1.5 border border-[#E4DFD5] rounded-[8px] p-1 bg-[#F6F3EE]">
+                  <span className="text-[#6B675E] text-[12px] px-2 font-medium">Slides:</span>
+                  {SLIDE_COUNTS.map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => setSlideCount(cnt)}
+                      className={`px-2 py-0.5 rounded-[5px] font-mono text-[12px] transition-colors cursor-pointer ${
+                        slideCount === cnt
+                          ? 'bg-white text-[#14130F] font-semibold border border-[#E4DFD5]'
+                          : 'text-[#6B675E] hover:text-[#14130F]'
+                      }`}
+                    >
+                      {cnt}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Tone Selector */}
+                <div className="flex items-center gap-1.5 border border-[#E4DFD5] rounded-[8px] px-2.5 py-1.5 bg-[#F6F3EE]">
+                  <span className="text-[#6B675E] text-[12px] font-medium">Tone:</span>
+                  <select
+                    value={tone}
+                    onChange={(e) => setTone(e.target.value)}
+                    className="bg-transparent text-[#14130F] font-medium text-[13px] outline-none cursor-pointer"
+                  >
+                    {TONES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Template Selector */}
+                <div className="flex items-center gap-1.5 border border-[#E4DFD5] rounded-[8px] px-2.5 py-1.5 bg-[#F6F3EE]">
+                  <span className="text-[#6B675E] text-[12px] font-medium">Theme:</span>
+                  <select
+                    value={selectedTemplate}
+                    onChange={(e) => setSelectedTemplate(e.target.value)}
+                    className="bg-transparent text-[#14130F] font-medium text-[13px] outline-none cursor-pointer"
+                  >
+                    {templates.map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Primary Action Button: "Generate deck" */}
+              <button
+                type="submit"
+                disabled={!topic.trim() || isGenerating}
+                className="bg-[#E8552D] text-white hover:bg-[#D4441F] disabled:opacity-40 disabled:cursor-not-allowed h-12 px-7 rounded-[10px] text-[16px] font-medium transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 active:scale-[0.99]"
               >
-                <Progress value={generationProgress} className="h-1.5 bg-white/[0.06]" />
-                <p className="text-center text-xs font-bold uppercase tracking-widest text-primary">
-                  {generationProgress < 30 && 'Analyzing context & structure...'}
-                  {generationProgress >= 30 && generationProgress < 60 && 'Generating slide content...'}
-                  {generationProgress >= 60 && generationProgress < 90 && 'Designing visual layouts...'}
-                  {generationProgress >= 90 && 'Finalizing presentation...'}
-                </p>
-              </motion.div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+                <span>Generate deck</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
   );
 };

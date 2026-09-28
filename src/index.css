@@ -13,26 +13,33 @@ html, body, #root {
 
 @layer base {
   :root {
-    --background: 220 30% 98%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    /* Editorial Design System Tokens */
+    --bg: #F6F3EE;
+    --surface: #FFFFFF;
+    --ink: #14130F;
+    --text: #14130F;
+    --text-muted: #6B675E;
+    --border: #E4DFD5;
+    --accent: #E8552D;
+    --accent-hover: #D4441F;
+
+    --background: 40 24% 95%;       /* #F6F3EE */
+    --foreground: 40 17% 7%;        /* #14130F */
+    --card: 0 0% 100%;              /* #FFFFFF */
+    --card-foreground: 40 17% 7%;   /* #14130F */
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 245 82% 67%;
+    --popover-foreground: 40 17% 7%;
+    --primary: 13 81% 54%;          /* #E8552D */
     --primary-foreground: 0 0% 100%;
-    --secondary: 258 90% 66%;
+    --secondary: 40 10% 40%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 214 20% 95%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 188 95% 43%;
-    --accent-foreground: 0 0% 100%;
+    --muted: 40 15% 91%;
+    --muted-foreground: 40 6% 39%;   /* #6B675E */
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 214 20% 90%;
-    --input: 214 20% 95%;
-    --ring: 245 82% 67%;
-    --radius: 0.5rem;
+    --input: 38 18% 87%;            /* #E4DFD5 */
+    --ring: 13 81% 54%;             /* #E8552D */
+    --radius: 10px;
   }
 }
 
@@ -42,85 +49,106 @@ html, body, #root {
   }
   html {
     scroll-behavior: smooth;
+    background-color: var(--bg);
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Explicit form control text & caret styling - guaranteed dark & readable */
+  input,
+  textarea,
+  select {
+    color: var(--text) !important;
+    caret-color: var(--accent) !important;
+    font-family: inherit;
+  }
+
+  /* Placeholder color meeting WCAG AA >= 4.5:1 contrast (#6B675E on #FFFFFF is 5.3:1) */
+  input::placeholder,
+  textarea::placeholder,
+  select::placeholder {
+    color: var(--text-muted) !important;
+    opacity: 1 !important;
+  }
+
+  /* Browser autofill handling: guarantees typed/autofilled text never turns white */
+  input:-webkit-autofill,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  textarea:-webkit-autofill:hover,
+  select:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill:focus,
+  select:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text) !important;
+    -webkit-box-shadow: 0 0 0px 1000px var(--surface) inset !important;
+    box-shadow: 0 0 0px 1000px var(--surface) inset !important;
+    caret-color: var(--accent) !important;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  /* Visible focus ring on all interactive elements */
+  :focus-visible {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 2px !important;
+  }
+
+  /* Respect prefers-reduced-motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer utilities {
-  .glass-panel {
-    background: rgba(255, 255, 255, 0.75);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+  .hairline-border {
+    border: 1px solid var(--border);
   }
 
-  .signature-glow {
-    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-    box-shadow: 0 8px 32px rgba(99, 102, 241, 0.3);
-  }
-  .signature-glow:hover {
-    box-shadow: 0 12px 40px rgba(99, 102, 241, 0.4);
+  .editorial-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
   }
 
-  .no-line-card {
-    @apply bg-white rounded-2xl;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 6px 24px rgba(0,0,0,0.04);
+  .pill {
+    border-radius: 999px;
   }
 
-  .plate-primary {
-    @apply bg-white;
-    box-shadow: 0 20px 40px rgba(99, 102, 241, 0.06);
-  }
-
-  /* Typography */
-  .display-lg {
-    font-size: clamp(2.5rem, 5vw, 4rem);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.08;
-  }
-  .headline-md {
-    font-size: 1.75rem;
-    font-weight: 700;
+  /* Typography Scale */
+  .type-72 {
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    line-height: 1.05;
     letter-spacing: -0.02em;
   }
-  .title-lg {
-    font-size: 1.375rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+  .type-40 {
+    font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
-  .label-md {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+  .type-24 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
   }
-
-  /* 3D & Parallax */
-  .perspective-container {
-    perspective: 2000px;
+  .type-16 {
+    font-size: 1rem;
+    line-height: 1.5;
   }
-  .parallax-element {
-    will-change: transform;
-    transition: transform 0.2s cubic-bezier(0.2, 0.5, 0.3, 1);
-  }
-
-  /* Pattern Utilities */
-  .pattern-dots {
-    background-image: radial-gradient(rgba(99, 102, 241, 0.08) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-  
-  .pattern-grid {
-    background-image: 
-      linear-gradient(to right, rgba(99, 102, 241, 0.03) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
-    background-size: 48px 48px;
+  .type-13 {
+    font-size: 0.8125rem;
+    line-height: 1.4;
   }
 }
 
@@ -133,15 +161,15 @@ html, body, #root {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.15);
-  border-radius: 10px;
+  background: #E4DFD5;
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(99, 102, 241, 0.3);
+  background: #C4BFB5;
 }
 
 /* Selection */
 ::selection {
-  background: rgba(99, 102, 241, 0.15);
-  color: #0f172a;
+  background: rgba(232, 85, 45, 0.18);
+  color: #14130F;
 }

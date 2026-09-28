@@ -4,13 +4,26 @@ module.exports = {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        serif: ['"Instrument Serif"', 'Georgia', 'serif'],
+        sans: ['Geist', 'system-ui', '-apple-system', 'sans-serif'],
+      },
       colors: {
-        /* ── Premium Light Palette ── */
-        border: "hsl(214 20% 90%)",
-        input: "hsl(214 20% 95%)",
-        ring: "hsl(245 82% 67%)",
-        background: "hsl(220 30% 98%)",       /* #f8faff blue-tinted white */
-        foreground: "hsl(222 47% 11%)",        /* #0f172a slate-900 */
+        /* Editorial Design System Tokens */
+        ink: "#14130F",
+        muted: "#6B675E",
+        hairline: "#E4DFD5",
+        accent: {
+          DEFAULT: "#E8552D",
+          hover: "#D4441F",
+          foreground: "#ffffff",
+        },
+        /* ── Base Palette ── */
+        border: "#E4DFD5",
+        input: "#E4DFD5",
+        ring: "#E8552D",
+        background: "#F6F3EE",
+        foreground: "#14130F",
         primary: {
           DEFAULT: "#6366f1",                   /* indigo-500 */
           foreground: "#ffffff",

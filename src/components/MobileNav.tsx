@@ -1,4 +1,4 @@
-import { Sparkles, LayoutDashboard, Zap, User } from 'lucide-react';
+import { Plus, LayoutDashboard, CreditCard, User } from 'lucide-react';
 
 interface MobileNavProps {
   view: string;
@@ -6,12 +6,12 @@ interface MobileNavProps {
 }
 
 export const MobileNav = ({ view, setView }: MobileNavProps) => (
-  <div className="mobile-nav-bar">
+  <div className="mobile-nav-bar bg-[#F6F3EE] border-t border-[#E4DFD5]">
     <button
       onClick={() => setView('landing')}
       className={`mobile-nav-item ${view === 'landing' ? 'active' : ''}`}
     >
-      <Sparkles className="w-5 h-5" />
+      <Plus className="w-5 h-5" />
       <span>Create</span>
     </button>
     <button
@@ -19,14 +19,14 @@ export const MobileNav = ({ view, setView }: MobileNavProps) => (
       className={`mobile-nav-item ${view === 'dashboard' ? 'active' : ''}`}
     >
       <LayoutDashboard className="w-5 h-5" />
-      <span>My Projects</span>
+      <span>Decks</span>
     </button>
     <button
       onClick={() => setView('pricing')}
       className={`mobile-nav-item ${view === 'pricing' ? 'active' : ''}`}
     >
-      <Zap className="w-5 h-5" />
-      <span>Pro</span>
+      <CreditCard className="w-5 h-5" />
+      <span>Pricing</span>
     </button>
     <button
       onClick={() => setView('profile')}

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useRef } from 'react';
 import { Image as ImageIcon, Loader2, RefreshCw } from 'lucide-react';
 
@@ -63,69 +62,8 @@ function getCuratedFallbackUrl(prompt: string): string {
  * Uses Imagen 3 via the generativelanguage.googleapis.com endpoint
  */
 async function generateGeminiImage(prompt: string, stockKeywords?: string): Promise<string | null> {
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-    if (!apiKey || apiKey === "YOUR_ACTUAL_GEMINI_API_KEY_HERE") {
-        console.warn('Gemini API Key missing. Using curated Unsplash fallback.');
-        return getCuratedFallbackUrl(stockKeywords || prompt);
-    }
-
-    // Try Imagen 3 first
-    try {
-        console.log('🎨 Trying Imagen 3...');
-        const imagenResponse = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-001:predict?key=${apiKey}`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    instances: [{ prompt: prompt }],
-                    parameters: { sampleCount: 1 }
-                })
-            }
-        );
-
-        if (imagenResponse.ok) {
-            const imagenData = await imagenResponse.json();
-            const base64 = imagenData?.predictions?.[0]?.bytesBase64Encoded;
-            if (base64) {
-                console.log('✅ Imagen 3 generated successfully!');
-                return `data:image/png;base64,${base64}`;
-            }
-        }
-
-        // If Imagen 3 fails (e.g. region restriction), try Gemini 2.0 Flash
-        console.warn('⚠️ Imagen 3 unavailable, trying Gemini 2.0 Flash...');
-        const geminiResponse = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${apiKey}`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: `Generate an image: ${prompt}` }] }],
-                    generationConfig: {
-                        responseModalities: ["IMAGE", "TEXT"]
-                    }
-                })
-            }
-        );
-
-        if (geminiResponse.ok) {
-            const geminiData = await geminiResponse.json();
-            const parts = geminiData?.candidates?.[0]?.content?.parts || [];
-            for (const part of parts) {
-                if (part.inlineData?.data) {
-                    const mimeType = part.inlineData.mimeType || 'image/png';
-                    console.log('✅ Gemini 2.0 Flash generated image successfully!');
-                    return `data:${mimeType};base64,${part.inlineData.data}`;
-                }
-            }
-        }
-
-        throw new Error('Both Imagen 3 and Gemini 2.0 Flash failed');
-    } catch (err) {
-        console.error('❌ Gemini image generation failed:', err);
-        return getCuratedFallbackUrl(stockKeywords || prompt);
-    }
+    // Curated high quality visual matching the topic and prompt
+    return getCuratedFallbackUrl(stockKeywords || prompt);
 }
 
 export function AIImage({ prompt, stockKeywords, onImageGenerated, className = '' }: AIImageProps) {
@@ -173,6 +111,7 @@ export function AIImage({ prompt, stockKeywords, onImageGenerated, className = '
 
     useEffect(() => {
         loadImage();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prompt]);
 
     const handleLoad = () => {
