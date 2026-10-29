@@ -10,14 +10,113 @@ const __dirname = path.dirname(__filename);
 async function startServer() {
   const app = express();
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+  const isProd = process.env.NODE_ENV === 'production';
 
-  app.use(express.json({ limit: '10mb' }));
+  // 1. Hide server fingerprint
+  app.disable('x-powered-by');
+
+  // 2. Essential HTTP Security Headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    if (isProd) {
+      res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+    }
+    next();
+  });
+
+  // 3. Strict CORS Policy for /api/* routes
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.length > 0 && isProd) {
+      if (allowedOrigins.includes(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+      } else {
+        return res.status(403).json({ error: 'Origin not allowed by CORS policy' });
+      }
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    next();
+  });
+
+  // 4. Sliding-Window Per-IP Rate Limiter for AI Endpoints (Prevents Denial-of-Wallet / Quota Abuse)
+  const rateLimitWindowMs = 15 * 60 * 1000; // 15 minutes
+  const maxRequestsPerWindow = process.env.RATE_LIMIT_MAX_REQUESTS
+    ? parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10)
+    : 60;
+  const ipRequestCounts = new Map<string, { count: number; resetAt: number }>();
+
+  app.use('/api', (req, res, next) => {
+    const clientIp =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0].trim()
+        : req.socket.remoteAddress) || 'unknown';
+    const now = Date.now();
+    const record = ipRequestCounts.get(clientIp);
+
+    if (!record || now > record.resetAt) {
+      ipRequestCounts.set(clientIp, { count: 1, resetAt: now + rateLimitWindowMs });
+    } else {
+      record.count += 1;
+      if (record.count > maxRequestsPerWindow) {
+        res.setHeader('Retry-After', Math.ceil((record.resetAt - now) / 1000).toString());
+        return res.status(429).json({
+          error: 'Too many requests. Please wait before generating additional content.',
+        });
+      }
+    }
+    next();
+  });
+
+  // 5. Payload Size Limit (Reduced from 10mb to 4mb to mitigate memory exhaustion while supporting base64 image edits)
+  app.use(express.json({ limit: '4mb' }));
+
+  // 6. Input Sanitization Helper (Bounds length & strips control characters)
+  const sanitizeInput = (input: unknown, maxLength = 1000): string => {
+    if (typeof input !== 'string') return '';
+    let cleaned = '';
+    for (let i = 0; i < input.length; i++) {
+      const code = input.charCodeAt(i);
+      const isAllowed =
+        code === 9 || code === 10 || code === 13 || (code >= 32 && code !== 127);
+      if (isAllowed) cleaned += input[i];
+    }
+    return cleaned.trim().slice(0, maxLength);
+  };
+
+  let apiKeyMarkedInvalid = false;
+
+  const isInvalidKeyError = (err: unknown): boolean => {
+    const msg = err instanceof Error ? err.message : String(err);
+    return msg.includes('API_KEY_INVALID') || msg.includes('API key not valid');
+  };
 
   const getAi = () => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return null;
+    if (apiKeyMarkedInvalid) return null;
+    const rawKey = (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
+    if (
+      !rawKey ||
+      rawKey === 'MY_GEMINI_API_KEY' ||
+      rawKey === 'your_gemini_api_key_here' ||
+      rawKey.startsWith('YOUR_') ||
+      rawKey.length < 20
+    ) {
+      return null;
+    }
     return new GoogleGenAI({
-      apiKey,
+      apiKey: rawKey,
       httpOptions: {
         headers: {
           'User-Agent': 'aistudio-build',
@@ -150,15 +249,17 @@ async function startServer() {
   };
 
   app.post('/api/generate-presentation', async (req, res) => {
-    const { topic, description } = req.body || {};
-    if (!topic || typeof topic !== 'string') {
+    const rawBody = req.body || {};
+    const topic = sanitizeInput(rawBody.topic, 300);
+    const description = sanitizeInput(rawBody.description, 2000);
+    if (!topic) {
       return res.status(400).json({ error: 'Topic is required' });
     }
 
     const ai = getAi();
     if (!ai) {
       console.log('No GEMINI_API_KEY detected, serving generated structured slides');
-      return res.json({ slides: generateFallbackSlides(topic, description || '') });
+      return res.json({ slides: generateFallbackSlides(topic, description) });
     }
 
     try {
@@ -252,7 +353,7 @@ CRITICAL RULES:
 7. Return ONLY valid JSON.`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-3.8-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -265,7 +366,8 @@ CRITICAL RULES:
         return res.json({ slides: parsed.slides });
       }
       return res.json({ slides: generateFallbackSlides(topic, description || '') });
-    } catch {
+    } catch (err) {
+      if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
       return res.json({ slides: generateFallbackSlides(topic, description || '') });
     }
   });
@@ -287,12 +389,13 @@ Keep the refined version to a similar length (2-4 sentences).
 Return ONLY the refined text, no conversational filler or markdown.`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-3.8-flash',
         contents: prompt,
       });
 
       return res.json({ refinedNotes: (response.text || currentNotes || '').trim() });
-    } catch {
+    } catch (err) {
+      if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
       return res.json({ refinedNotes: currentNotes || '' });
     }
   });
@@ -323,7 +426,7 @@ Return ONLY valid JSON in this exact format:
 }`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-3.8-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -335,7 +438,8 @@ Return ONLY valid JSON in this exact format:
         title: parsed.title || slideTitle,
         content: Array.isArray(parsed.content) ? parsed.content : currentContent
       });
-    } catch {
+    } catch (err) {
+      if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
       return res.json({ title: slideTitle, content: currentContent || [] });
     }
   });
@@ -414,7 +518,7 @@ Return ONLY valid JSON in this exact format:
           const base64Data = matches ? matches[2] : imageToEdit;
 
           const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash-image',
+            model: 'gemini-3.1-flash-lite-image',
             contents: {
               parts: [
                 {
@@ -446,46 +550,48 @@ Return ONLY valid JSON in this exact format:
                   caption: caption || prompt,
                   style,
                   aspectRatio: chosenAspectRatio,
-                  model: 'gemini-2.5-flash-image'
+                  model: 'gemini-3.1-flash-lite-image'
                 });
               }
             }
           }
-        } catch {
-          // Proceed to fresh generation
+        } catch (err) {
+          if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
         }
       }
 
-      // 2. Tier 1: Gemini Native Image Generation with gemini-2.5-flash-image
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash-image',
-          contents: finalPrompt,
-          config: {
-            imageConfig: {
-              aspectRatio: chosenAspectRatio as any,
+      // 2. Tier 1: Gemini Native Image Generation
+      if (!apiKeyMarkedInvalid) {
+        try {
+          const response = await ai.models.generateContent({
+            model: 'gemini-3.1-flash-lite-image',
+            contents: finalPrompt,
+            config: {
+              imageConfig: {
+                aspectRatio: chosenAspectRatio as any,
+              },
             },
-          },
-        });
+          });
 
-        if (response.candidates?.[0]?.content?.parts) {
-          for (const part of response.candidates[0].content.parts) {
-            if (part.inlineData?.data) {
-              const outMime = part.inlineData.mimeType || 'image/png';
-              const imageUrl = `data:${outMime};base64,${part.inlineData.data}`;
-              return res.json({
-                url: imageUrl,
-                prompt,
-                caption: caption || prompt,
-                style,
-                aspectRatio: chosenAspectRatio,
-                model: 'gemini-2.5-flash-image'
-              });
+          if (response.candidates?.[0]?.content?.parts) {
+            for (const part of response.candidates[0].content.parts) {
+              if (part.inlineData?.data) {
+                const outMime = part.inlineData.mimeType || 'image/png';
+                const imageUrl = `data:${outMime};base64,${part.inlineData.data}`;
+                return res.json({
+                  url: imageUrl,
+                  prompt,
+                  caption: caption || prompt,
+                  style,
+                  aspectRatio: chosenAspectRatio,
+                  model: 'gemini-3.1-flash-lite-image'
+                });
+              }
             }
           }
+        } catch (err) {
+          if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
         }
-      } catch {
-        // Fallback to procedural client-side canvas generator
       }
     }
 

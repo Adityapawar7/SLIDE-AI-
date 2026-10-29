@@ -209,7 +209,10 @@ export function BackgroundDecor({ selectedTemplate, slideId }: BackgroundDecorPr
   };
 
   return (
-    <div className={`absolute inset-0 pointer-events-none overflow-hidden rounded-lg z-0 ${theme.isDark ? 'bg-black' : 'bg-white'}`}>
+    <div
+      data-slide-id={slideId}
+      className={`absolute inset-0 pointer-events-none overflow-hidden rounded-lg z-0 ${theme.isDark ? 'bg-black' : 'bg-white'}`}
+    >
       <div className={`absolute inset-0 bg-gradient-to-br ${gradientClass}`} />
       <div className={`absolute inset-0 ${theme.pattern === 'none' ? '' : theme.pattern} opacity-[0.1]` } />
       {renderThemeElements()}

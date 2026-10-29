@@ -14,7 +14,8 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: false // Temporarily disabled if you still have CORS issues locally, but better left true in production normally
+      sandbox: true,
+      webSecurity: true
     },
     titleBarStyle: 'hidden',
     titleBarOverlay: {

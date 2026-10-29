@@ -6,7 +6,11 @@ import { generateProceduralSlideImage } from '../lib/proceduralImageGenerator';
 
 export type { SlideContentItem, SlideImageBlock };
 
-function ensureSlideVisuals(slides: Slide[], template: string = 'editorial'): Slide[] {
+function ensureSlideVisuals(
+  slides: Slide[],
+  template: string = 'editorial',
+  forceRefreshProcedural: boolean = false
+): Slide[] {
   if (!Array.isArray(slides)) return [];
   return slides.map((slide) => {
     const prompt =
@@ -22,7 +26,8 @@ function ensureSlideVisuals(slides: Slide[], template: string = 'editorial'): Sl
       (!slide.image ||
         slide.image.startsWith('data:image/svg+xml') ||
         slide.image.includes('unsplash.com') ||
-        slide.image.includes('pollinations.ai'))
+        slide.image.includes('pollinations.ai') ||
+        (forceRefreshProcedural && slide.image.startsWith('data:image/png')))
     ) {
       return {
         ...slide,
@@ -137,7 +142,10 @@ export const useSlideStore = create<SlideState>()(
       setTopic: (topic) => set({ topic }),
       setDescription: (description) => set({ description }),
       setSelectedTemplate: (selectedTemplate) => {
-        set({ selectedTemplate });
+        set((state) => ({
+          selectedTemplate,
+          slides: ensureSlideVisuals(state.slides, selectedTemplate, true),
+        }));
         if (get().slides.length > 0) {
           get().savePresentation();
         }
@@ -381,11 +389,11 @@ export const useSlideStore = create<SlideState>()(
       reset: () => set({ currentPresentationId: null, slides: [], currentSlide: 0, topic: '', description: '', selectedTemplate: 'editorial' }),
     }),
     {
-      name: 'slideai-storage',
+      name: 'slideai-storage-v3',
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
         if (state && Array.isArray(state.slides) && state.slides.length > 0) {
-          state.slides = ensureSlideVisuals(state.slides, state.selectedTemplate);
+          state.slides = ensureSlideVisuals(state.slides, state.selectedTemplate, true);
         }
       },
     }

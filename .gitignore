@@ -1,5 +1,28 @@
-# Logs
-logs
+# ============================================================================
+# SLIDE-AI — PRODUCTION SECURITY .gitignore
+# ============================================================================
+
+# 1. Environment Variables & Secrets (CRITICAL)
+.env
+.env.*
+!.env.example
+*.env
+
+# 2. Cloud, OAuth & Service Account Credentials
+*credentials*.json
+*service-account*.json
+*firebase-adminsdk*.json
+client_secret*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+
+# 3. Logs & Diagnostic Dumps
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -14,51 +37,49 @@ eslint-summary.txt
 eslint.json
 lint_output.txt
 ts_errors.txt
-
-# Diagnostic reports
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-# Runtime data
+# 4. Runtime Data & Local Databases
 pids
 *.pid
 *.seed
 *.pid.lock
+*.sqlite
+*.sqlite3
+*.db
 
-# Dependency directories
+# 5. Dependencies & Package Caches
 node_modules/
 jspm_packages/
-
-# TypeScript cache
+.npm/
+.eslintcache
 *.tsbuildinfo
 
-# Optional npm cache directory
-.npm
-
-# Optional eslint cache
-.eslintcache
-
-# Output directory used by vite and electron-builder
+# 6. Build Outputs (Vite, TypeScript, Electron, Netlify)
 dist/
+dist-ssr/
 dist-electron/
 release/
 out/
+build/
+.netlify/
+.vercel/
 
-# IDEs and editors
+# 7. IDEs & Editors
 .idea/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# dotenv environment variable files
-.env
-.env.development.local
-.env.test.local
-.env.production.local
-.env.local
-
-# OS files
+# 8. OS Metadata Files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
