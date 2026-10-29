@@ -222,6 +222,340 @@ html, body, #root {
   color: #152036;
 }
 
+/* ── Rectangular 3D Bird-in-Flight Generate PPT Button ── */
+.bal-rect-btn {
+  --bal-bg-top: #00d2ff;
+  --bal-bg-bottom: #3a7bd5;
+  --bal-bird-primary: #ff5e62;
+  --bal-bird-secondary: #ff9966;
+  --bal-bird-highlight: #fff3b0;
+  --bal-cloud-color: rgba(255, 255, 255, 0.85);
+  --bal-wind-color: rgba(255, 255, 255, 0.45);
+  --bal-text-color: #ffffff;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-width: 290px;
+  height: 68px;
+  padding: 0 28px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(180deg, var(--bal-bg-top) 0%, var(--bal-bg-bottom) 100%);
+  box-shadow: 0 14px 32px -6px rgba(58, 123, 213, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, opacity 0.2s ease;
+}
+
+.bal-rect-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 38px -6px rgba(58, 123, 213, 0.62), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+.bal-rect-btn:active:not(:disabled) {
+  transform: translateY(0px) scale(0.99);
+}
+
+.bal-rect-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.bal-rect-btn.is-generating {
+  opacity: 1;
+  cursor: wait;
+  width: 100%;
+  height: 76px;
+  box-shadow: 0 18px 42px -6px rgba(0, 163, 255, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+/* Bird 3D Wrapper inside Rectangle — Idle by default, flies only when clicked (.is-generating) */
+.bal-rect-btn .bird-wrapper {
+  position: relative;
+  z-index: 10;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  perspective: 800px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bal-rect-btn .bird-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0px 8px 10px rgba(0, 0, 0, 0.18));
+  transform-style: preserve-3d;
+  animation: none;
+  transform: translateY(0) scale(0.98);
+  transition: transform 0.3s ease;
+}
+
+.bal-rect-btn .wing-right {
+  transform-origin: 266px 260px;
+  animation: none;
+  transform: rotateZ(0deg) rotateY(0deg) scaleX(1);
+}
+
+.bal-rect-btn .wing-left {
+  transform-origin: 245px 260px;
+  animation: none;
+  transform: rotateZ(0deg) rotateY(0deg) scaleX(1);
+}
+
+/* Activate 3D wing flapping & bobbing ONLY when Generate PPT is clicked (.is-generating) */
+.bal-rect-btn.is-generating .bird-svg {
+  animation: balGentleBob 2s ease-in-out infinite;
+}
+
+.bal-rect-btn.is-generating .wing-right {
+  animation: balFlapRight3D 0.35s ease-in-out infinite alternate;
+}
+
+.bal-rect-btn.is-generating .wing-left {
+  animation: balFlapLeft3D 0.35s ease-in-out infinite alternate;
+}
+
+/* Clouds scaled to fit inside rectangular button — Stationary while idle, moving when clicked */
+.bal-rect-btn .cloud {
+  position: absolute;
+  background: var(--bal-cloud-color);
+  border-radius: 50px;
+  z-index: 2;
+  filter: blur(0.5px);
+  opacity: 0.85;
+  animation: none;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.bal-rect-btn .cloud::before,
+.bal-rect-btn .cloud::after {
+  content: '';
+  position: absolute;
+  background: var(--bal-cloud-color);
+  border-radius: 50%;
+}
+
+.bal-rect-btn .cloud-1 {
+  width: 36px;
+  height: 11px;
+  left: 8%;
+  top: 20px;
+}
+
+.bal-rect-btn .cloud-1::before {
+  width: 16px;
+  height: 16px;
+  top: -8px;
+  left: 5px;
+}
+
+.bal-rect-btn .cloud-1::after {
+  width: 12px;
+  height: 12px;
+  top: -5px;
+  right: 5px;
+}
+
+.bal-rect-btn .cloud-2 {
+  width: 44px;
+  height: 13px;
+  right: 9%;
+  top: 42px;
+  z-index: 3;
+}
+
+.bal-rect-btn .cloud-2::before {
+  width: 20px;
+  height: 20px;
+  top: -10px;
+  left: 7px;
+}
+
+.bal-rect-btn .cloud-2::after {
+  width: 15px;
+  height: 15px;
+  top: -7px;
+  right: 6px;
+}
+
+/* Move clouds ONLY when Generate PPT is clicked (.is-generating) */
+.bal-rect-btn.is-generating .cloud-1 {
+  animation: balCloudFallRect 2.6s linear infinite;
+  animation-delay: -0.5s;
+}
+
+.bal-rect-btn.is-generating .cloud-2 {
+  animation: balCloudFallRect 2s linear infinite;
+  animation-delay: -1.3s;
+}
+
+/* Wind lines — Hidden/idle until Generate PPT is clicked (.is-generating) */
+.bal-rect-btn .wind-line {
+  position: absolute;
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--bal-wind-color),
+    transparent
+  );
+  border-radius: 50%;
+  z-index: 4;
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+
+.bal-rect-btn .wind-1 {
+  height: 28px;
+  left: 16%;
+}
+
+.bal-rect-btn .wind-2 {
+  height: 38px;
+  left: 38%;
+}
+
+.bal-rect-btn .wind-3 {
+  height: 24px;
+  left: 66%;
+}
+
+.bal-rect-btn .wind-4 {
+  height: 34px;
+  left: 86%;
+}
+
+.bal-rect-btn.is-generating .wind-1 {
+  animation: balWindFallRect 0.7s linear infinite -0.1s;
+}
+
+.bal-rect-btn.is-generating .wind-2 {
+  animation: balWindFallRect 0.55s linear infinite -0.4s;
+}
+
+.bal-rect-btn.is-generating .wind-3 {
+  animation: balWindFallRect 0.85s linear infinite -0.25s;
+}
+
+.bal-rect-btn.is-generating .wind-4 {
+  animation: balWindFallRect 0.65s linear infinite -0.5s;
+}
+
+/* Button Text & Status Label inside Rectangle */
+.bal-rect-btn .loading-text-group {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+}
+
+.bal-rect-btn .loading-text {
+  font-family: 'Montserrat', 'Inter', sans-serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--bal-text-color);
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  line-height: 1.2;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  animation: none;
+}
+
+.bal-rect-btn.is-generating .loading-text {
+  animation: balTextPulse 1.8s ease-in-out infinite;
+}
+
+.bal-rect-btn .loading-subtext {
+  font-family: 'Inter', sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  letter-spacing: 0.6px;
+  margin-top: 2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+@keyframes balFlapRight3D {
+  0% {
+    transform: rotateZ(-8deg) rotateY(0deg) scaleX(1);
+  }
+  100% {
+    transform: rotateZ(20deg) rotateY(55deg) scaleX(0.85);
+  }
+}
+
+@keyframes balFlapLeft3D {
+  0% {
+    transform: rotateZ(8deg) rotateY(0deg) scaleX(1);
+  }
+  100% {
+    transform: rotateZ(-20deg) rotateY(-55deg) scaleX(0.85);
+  }
+}
+
+@keyframes balGentleBob {
+  0%,
+  100% {
+    transform: translateY(-2px) scale(0.96);
+  }
+  50% {
+    transform: translateY(3px) scale(1.03);
+  }
+}
+
+@keyframes balCloudFallRect {
+  0% {
+    top: -28px;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    top: 92px;
+    opacity: 0;
+  }
+}
+
+@keyframes balWindFallRect {
+  0% {
+    top: -45px;
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 95px;
+    opacity: 0;
+  }
+}
+
+@keyframes balTextPulse {
+  0%,
+  100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 /* ── Native Presentation Print Styles ── */
 @page {
   size: 16in 9in landscape;

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { type Template } from '@/constants';
-import { Check, ChevronDown, Sparkles, ArrowRight, SlidersHorizontal, Layers } from 'lucide-react';
+import { Check, ChevronDown, Sparkles, SlidersHorizontal, Layers } from 'lucide-react';
 
 interface GeneratorSectionProps {
   topic: string;
@@ -284,72 +284,139 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
             )}
           </div>
 
-          {/* Submit Action Bar or Live Synthesis Progress */}
-          {isGenerating ? (
-            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-3">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#152036]">
-                <span className="inline-flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#2563EB]" />
-                  Synthesizing presentation architecture...
-                </span>
-                <span className="font-mono text-[#2563EB]">{Math.round(generationProgress)}%</span>
-              </div>
-
-              <div className="w-full h-2 rounded-full bg-slate-200/80 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-[#2563EB] to-[#00A3FF] transition-all duration-300 rounded-full"
-                  style={{ width: `${Math.max(8, generationProgress)}%` }}
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
-                <div
-                  className={`flex items-center gap-1.5 font-medium ${
-                    currentPhase === 'outline' ? 'text-[#2563EB]' : 'text-emerald-600'
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>1. Narrative Arc</span>
+          {/* Submit Action Bar with Rectangular 3D Bird-in-Flight PPT Button */}
+          <div className="space-y-4 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+              {!isGenerating && (
+                <div className="text-xs text-slate-500">
+                  Generates structured slides, data charts, speaker notes, and AI visual prompts.
                 </div>
-                <div
-                  className={`flex items-center gap-1.5 font-medium ${
-                    currentPhase === 'slides'
-                      ? 'text-[#2563EB]'
-                      : generationProgress >= 75
-                      ? 'text-emerald-600'
-                      : 'text-slate-400'
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>2. Slide Typesetting</span>
-                </div>
-                <div
-                  className={`flex items-center gap-1.5 font-medium ${
-                    currentPhase === 'design' ? 'text-[#2563EB]' : 'text-slate-400'
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>3. Visual Layout</span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2">
-              <div className="text-xs text-slate-500">
-                Generates structured slides, data charts, speaker notes, and AI visual prompts.
-              </div>
+              )}
 
               <button
                 type="submit"
-                disabled={!topic.trim() || isGenerating}
-                className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm shadow-[0_10px_25px_-5px_rgba(37,99,235,0.4)] hover:shadow-[0_15px_30px_-5px_rgba(37,99,235,0.5)] transition-all cursor-pointer"
+                disabled={isGenerating}
+                className={`bal-rect-btn w-full sm:w-auto ${isGenerating ? 'is-generating' : ''}`}
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Generate Presentation</span>
-                <ArrowRight className="w-4 h-4" />
+                <div className="wind-line wind-1" />
+                <div className="wind-line wind-2" />
+                <div className="wind-line wind-3" />
+                <div className="wind-line wind-4" />
+                <div className="cloud cloud-1" />
+                <div className="cloud cloud-2" />
+
+                <div className="bird-wrapper">
+                  <svg className="bird-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+                    <g className="wing-right">
+                      <path
+                        style={{ fill: 'var(--bal-bird-primary)' }}
+                        d="M266.298,313.842c0,0,51.495,164.781,122.115,129.471c0,0,35.31,8.828,44.138-26.483c0,0,26.483,0,26.483-35.31c0,0,26.483-8.828,17.655-44.138c0,0,38.253-35.31-80.184-97.839l-131.678,0.736L266.298,313.842z"
+                      />
+                      <path
+                        style={{ fill: 'var(--bal-bird-secondary)' }}
+                        d="M301.76,393.27c-22.227-37.143-35.46-79.428-35.46-79.428l-1.472-73.564l131.678-0.736c22.382,11.817,39.154,22.658,51.659,32.476c-19.908,45.301-77.406,14.268-77.406,65.364C370.759,379.803,331.148,393.87,301.76,393.27z"
+                      />
+                      <path
+                        style={{ fill: 'var(--bal-bird-highlight)' }}
+                        d="M379.586,240.278l-114.022,1.472l-0.736,72.092c0,0,17.342-2.662,33.103-19.127c10.742-11.22,16.122-27.954,32.368-27.954c21.026,0,41.613-7.798,53.663-24.219C382.529,241.787,381.076,241.044,379.586,240.278z"
+                      />
+                    </g>
+                    <g className="wing-left">
+                      <path
+                        style={{ fill: 'var(--bal-bird-primary)' }}
+                        d="M245.702,313.842c0,0-51.495,164.781-122.115,129.471c0,0-35.31,8.828-44.138-26.483c0,0-26.483,0-26.483-35.31c0,0-26.483-8.828-17.655-44.138c0,0-38.253-35.31,80.184-97.839l131.678,0.736L245.702,313.842z"
+                      />
+                      <path
+                        style={{ fill: 'var(--bal-bird-secondary)' }}
+                        d="M210.24,393.27c22.227-37.143,35.46-79.428,35.46-79.428l1.472-73.564l-131.678-0.736c-22.382,11.817-39.154,22.658-51.659,32.476c19.908,45.301,77.406,14.268,77.406,65.364C141.241,379.803,180.852,393.87,210.24,393.27z"
+                      />
+                      <path
+                        style={{ fill: 'var(--bal-bird-highlight)' }}
+                        d="M132.414,240.278l114.022,1.472l0.736,72.092c0,0-17.342-2.662-33.103-19.127c-10.742-11.22-16.122-27.954-32.368-27.954c-21.026,0-41.613-7.798-53.663-24.219C129.471,241.787,130.924,241.044,132.414,240.278z"
+                      />
+                    </g>
+                    <path
+                      style={{ fill: 'var(--bal-bird-secondary)' }}
+                      d="M289.103,115.957c0-25.252-20.996-45.764-33.103-65.471c-12.107,19.708-33.103,40.219-33.103,65.471c0,16.21,17.655,147.862,17.655,147.862h30.897C271.448,263.819,289.103,132.167,289.103,115.957z"
+                    />
+                    <path
+                      style={{ fill: 'var(--bal-bird-primary)' }}
+                      d="M256,428.601c0,0,26.483-52.965,26.483-105.931s-11.034-66.207-11.034-66.207h-30.897c0,0-11.034,13.241-11.034,66.207S256,428.601,256,428.601z"
+                    />
+                    <path
+                      style={{ fill: 'var(--bal-bird-primary)' }}
+                      d="M240.552,256.463c0,0-6.113,7.339-9.704,35.31h50.303c-3.591-27.971-9.704-35.31-9.704-35.31H240.552z"
+                    />
+                    <path
+                      style={{ fill: 'var(--bal-bird-highlight)' }}
+                      d="M256,50.486c-12.107,19.708-33.103,40.219-33.103,65.471c0,3.266,0.742,12.221,2.043,24.252c15.272-19.307,23.699-41.174,31.06-63.241c7.362,22.067,15.788,43.934,31.06,63.241c1.302-12.032,2.043-20.986,2.043-24.252C289.103,90.705,268.107,70.194,256,50.486z"
+                    />
+                  </svg>
+                </div>
+
+                <div className="loading-text-group">
+                  <div className="loading-text">
+                    {isGenerating ? `GENERATING PPT · ${Math.round(generationProgress)}%` : 'GENERATE PPT'}
+                  </div>
+                  <div className="loading-subtext">
+                    {isGenerating
+                      ? 'Synthesizing presentation architecture...'
+                      : `${slideCount} Slides · ${activeTemplate?.name}`}
+                  </div>
+                </div>
               </button>
             </div>
-          )}
+
+            {isGenerating && (
+              <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-3">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#152036]">
+                  <span className="inline-flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#2563EB]" />
+                    Synthesizing presentation architecture...
+                  </span>
+                  <span className="font-mono text-[#2563EB]">{Math.round(generationProgress)}%</span>
+                </div>
+
+                <div className="w-full h-2 rounded-full bg-slate-200/80 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#2563EB] to-[#00A3FF] transition-all duration-300 rounded-full"
+                    style={{ width: `${Math.max(8, generationProgress)}%` }}
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                  <div
+                    className={`flex items-center gap-1.5 font-medium ${
+                      currentPhase === 'outline' ? 'text-[#2563EB]' : 'text-emerald-600'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>1. Narrative Arc</span>
+                  </div>
+                  <div
+                    className={`flex items-center gap-1.5 font-medium ${
+                      currentPhase === 'slides'
+                        ? 'text-[#2563EB]'
+                        : generationProgress >= 75
+                        ? 'text-emerald-600'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>2. Slide Typesetting</span>
+                  </div>
+                  <div
+                    className={`flex items-center gap-1.5 font-medium ${
+                      currentPhase === 'design' ? 'text-[#2563EB]' : 'text-slate-400'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>3. Visual Layout</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </form>
       </div>
     </div>

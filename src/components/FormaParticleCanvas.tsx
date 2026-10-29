@@ -16,8 +16,19 @@ interface KineticButterfly {
   secondaryRgb: string;
 }
 
-export const FormaParticleCanvas: React.FC = () => {
+interface FormaParticleCanvasProps {
+  isGenerating?: boolean;
+}
+
+export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
+  isGenerating = false,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const isGeneratingRef = useRef<boolean>(isGenerating);
+
+  useEffect(() => {
+    isGeneratingRef.current = isGenerating;
+  }, [isGenerating]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -168,12 +179,14 @@ export const FormaParticleCanvas: React.FC = () => {
       ctx.restore();
     };
 
-    const drawButterfly = (b: KineticButterfly, time: number) => {
-      // 3D wing-flapping kinematics: wingAngle oscillates smoothly
-      const wingAngle = Math.sin(time * b.flapSpeed + b.phase);
+    const drawButterfly = (b: KineticButterfly, time: number, active: boolean) => {
+      // 3D wing-flapping kinematics: only flap when active (Generate PPT clicked), otherwise rest open
+      const wingAngle = active ? Math.sin(time * b.flapSpeed + b.phase) : 0;
       // Horizontal 3D perspective projection of the wings
-      const wingSpanFactor = 0.28 + 0.72 * Math.abs(Math.cos(wingAngle * 0.85));
-      const verticalLift = wingAngle * 2.2;
+      const wingSpanFactor = active
+        ? 0.28 + 0.72 * Math.abs(Math.cos(wingAngle * 0.85))
+        : 0.92;
+      const verticalLift = active ? wingAngle * 2.2 : 0;
 
       const heading = Math.atan2(b.vy, b.vx) + Math.PI / 2;
       const s = b.size;
@@ -247,6 +260,7 @@ export const FormaParticleCanvas: React.FC = () => {
 
     const animate = (now: number) => {
       const time = (now - startTime) * 0.001;
+      const active = isGeneratingRef.current;
       ctx.clearRect(0, 0, width, height);
 
       // Render OriginKit Light Bloom at top center
@@ -258,54 +272,56 @@ export const FormaParticleCanvas: React.FC = () => {
       for (let i = 0; i < butterflies.length; i++) {
         const b = butterflies[i];
 
-        // Gentle organic wandering
-        b.angle += b.turnSpeed + Math.sin(time * 0.7 + b.phase) * 0.004;
-        const targetVx = Math.cos(b.angle) * b.baseSpeed;
-        const targetVy = Math.sin(b.angle) * b.baseSpeed * 0.65;
+        if (active) {
+          // Gentle organic wandering only when active
+          b.angle += b.turnSpeed + Math.sin(time * 0.7 + b.phase) * 0.004;
+          const targetVx = Math.cos(b.angle) * b.baseSpeed * 1.6;
+          const targetVy = Math.sin(b.angle) * b.baseSpeed * 1.05;
 
-        b.vx += (targetVx - b.vx) * 0.04;
-        b.vy += (targetVy - b.vy) * 0.04;
+          b.vx += (targetVx - b.vx) * 0.04;
+          b.vy += (targetVy - b.vy) * 0.04;
 
-        // Gentle cursor avoidance / flocking away from cursor
-        const dx = b.x - mouse.x;
-        const dy = b.y - mouse.y;
-        const distSq = dx * dx + dy * dy;
-        const evadeRadius = 165;
-        if (distSq < evadeRadius * evadeRadius && distSq > 1) {
-          const dist = Math.sqrt(distSq);
-          const force = (1 - dist / evadeRadius) * 0.085;
-          b.vx += (dx / dist) * force;
-          b.vy += (dy / dist) * force;
-          b.angle = Math.atan2(b.vy, b.vx);
+          // Gentle cursor avoidance / flocking away from cursor
+          const dx = b.x - mouse.x;
+          const dy = b.y - mouse.y;
+          const distSq = dx * dx + dy * dy;
+          const evadeRadius = 165;
+          if (distSq < evadeRadius * evadeRadius && distSq > 1) {
+            const dist = Math.sqrt(distSq);
+            const force = (1 - dist / evadeRadius) * 0.085;
+            b.vx += (dx / dist) * force;
+            b.vy += (dy / dist) * force;
+            b.angle = Math.atan2(b.vy, b.vx);
+          }
+
+          // Clamp max speed for graceful motion
+          const speed = Math.hypot(b.vx, b.vy);
+          const maxSpeed = b.baseSpeed * 2.4;
+          if (speed > maxSpeed) {
+            b.vx = (b.vx / speed) * maxSpeed;
+            b.vy = (b.vy / speed) * maxSpeed;
+          }
+
+          b.x += b.vx;
+          b.y += b.vy;
+
+          // Soft boundary wrap / steer back into upper hero atmosphere
+          const margin = 45;
+          if (b.x < -margin) b.x = width + margin;
+          if (b.x > width + margin) b.x = -margin;
+          if (b.y < 28) {
+            b.y = 28;
+            b.vy = Math.abs(b.vy) * 0.8;
+            b.angle = Math.atan2(b.vy, b.vx);
+          }
+          if (b.y > maxFlightY) {
+            b.y = maxFlightY;
+            b.vy = -Math.abs(b.vy) * 0.8;
+            b.angle = Math.atan2(b.vy, b.vx);
+          }
         }
 
-        // Clamp max speed for graceful motion
-        const speed = Math.hypot(b.vx, b.vy);
-        const maxSpeed = b.baseSpeed * 2.1;
-        if (speed > maxSpeed) {
-          b.vx = (b.vx / speed) * maxSpeed;
-          b.vy = (b.vy / speed) * maxSpeed;
-        }
-
-        b.x += b.vx;
-        b.y += b.vy;
-
-        // Soft boundary wrap / steer back into upper hero atmosphere
-        const margin = 45;
-        if (b.x < -margin) b.x = width + margin;
-        if (b.x > width + margin) b.x = -margin;
-        if (b.y < 28) {
-          b.y = 28;
-          b.vy = Math.abs(b.vy) * 0.8;
-          b.angle = Math.atan2(b.vy, b.vx);
-        }
-        if (b.y > maxFlightY) {
-          b.y = maxFlightY;
-          b.vy = -Math.abs(b.vy) * 0.8;
-          b.angle = Math.atan2(b.vy, b.vx);
-        }
-
-        drawButterfly(b, time);
+        drawButterfly(b, time, active);
       }
 
       animationFrameId = requestAnimationFrame(animate);
