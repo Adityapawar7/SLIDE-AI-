@@ -83,20 +83,10 @@ export function BackgroundDecor({ selectedTemplate, slideId }: BackgroundDecorPr
         );
       case 'arctic':
         return (
-          <div className="absolute inset-0 overflow-hidden bg-white">
-             <div className="absolute inset-0 pattern-grid-blue opacity-100" />
-             <motion.div 
-               animate={{ y: ['0%', '100%', '0%'] }}
-               transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
-               className="absolute inset-x-0 h-px bg-[#0055cc]/20 z-10"
-             />
-             <div className="absolute inset-0 border-[20px] border-[#0055cc]/5 pointer-events-none" />
-             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 border border-[#0055cc]/10 rounded-full">
-               <div className="absolute top-0 left-1/2 -translate-x-1/2 w-px h-4 bg-[#0055cc]/20" />
-               <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-px h-4 bg-[#0055cc]/20" />
-               <div className="absolute left-0 top-1/2 -translate-y-1/2 w-4 h-px bg-[#0055cc]/20" />
-               <div className="absolute right-0 top-1/2 -translate-y-1/2 w-4 h-px bg-[#0055cc]/20" />
-             </div>
+          <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#F8FAFC] via-[#F1F5F9] to-[#EFF6FF]">
+            <div className="absolute inset-0 pattern-grid-blue opacity-90" />
+            <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-500/8 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-cyan-400/8 rounded-full blur-3xl pointer-events-none" />
           </div>
         );
       case 'dusk':
@@ -195,25 +185,22 @@ export function BackgroundDecor({ selectedTemplate, slideId }: BackgroundDecorPr
           <div className="absolute inset-0 overflow-hidden">
             <div className="absolute top-4 left-4 right-4 bottom-4 bg-[#ddd6c4] rotate-[1.5deg] rounded-sm transform origin-center shadow-2xl -z-20 border border-black/10" />
             <div className="absolute top-6 left-6 right-6 bottom-6 bg-[#cfc7b5] rotate-[-1.5deg] rounded-sm transform origin-center shadow-2xl -z-30 border border-black/10" />
-            <div className="absolute inset-0 opacity-[0.05] pointer-events-none" style={{ backgroundImage: 'url("https://www.transparenttextures.com/patterns/paper-fibers.png")' }} />
-            {/* Coffee stain */}
+            <div
+              className="absolute inset-0 opacity-[0.05] pointer-events-none"
+              style={{
+                backgroundImage:
+                  'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.8\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\'/%3E%3C/svg%3E")',
+              }}
+            />
             <div className="absolute -bottom-10 -right-10 w-64 h-64 bg-[#3d2b1f]/10 rounded-full blur-3xl" />
             <div className="absolute top-10 left-10 w-20 h-20 border-2 border-[#3d2b1f]/5 rounded-full" />
           </div>
         );
       case 'editorial':
         return (
-          <div className="absolute inset-0 bg-[#f5f0e8]">
-            <div className="absolute top-0 bottom-0 left-20 w-[2px] bg-[#1a1a1a]/10" />
-            <div className="absolute top-0 bottom-0 left-[21px] w-px bg-[#1a1a1a]/5" />
-            <div className="absolute top-24 left-0 right-0 h-px bg-[#1a1a1a]/10" />
-            <div className="absolute top-[97px] left-0 right-0 h-[2px] bg-[#1a1a1a]/5" />
-            <div className="absolute bottom-16 left-12 transform -rotate-90 origin-left text-[11px] font-serif tracking-[0.3em] font-bold text-[#1a1a1a] opacity-40 uppercase">
-              SLIDE AI // EDITORIAL // VOL. 24
-            </div>
-            <div className="absolute top-8 right-12 text-[10px] font-mono tracking-tighter opacity-30 text-[#1a1a1a]">
-              PAGE_REF: {String(slideId).substring(0, 8)}
-            </div>
+          <div className="absolute inset-0 bg-gradient-to-br from-[#F7F4EE] via-[#F2EDE2] to-[#EAE3D5]">
+            <div className="absolute inset-0 pattern-academic opacity-60" />
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#9A3412]/40 via-[#1C1917]/20 to-transparent" />
           </div>
         );
       default:

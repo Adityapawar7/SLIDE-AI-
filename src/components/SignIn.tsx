@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { Mail, Lock, ArrowLeft, Loader2 } from 'lucide-react';
+import { Mail, Lock, ArrowLeft, Loader2, User, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { jwtDecode } from 'jwt-decode';
+import { CursorRing } from './CursorRing';
 
 interface SignInProps {
   onBack: () => void;
@@ -20,13 +21,23 @@ export function SignIn({ onBack, onSignIn }: SignInProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) { toast.error('Please fill in all required fields'); return; }
-    if (!isLogin && !name) { toast.error('Please enter your full name'); return; }
+    if (!email || !password) {
+      toast.error('Please fill in all required fields');
+      return;
+    }
+    if (!isLogin && !name) {
+      toast.error('Please enter your full name');
+      return;
+    }
     setIsLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 800));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     setIsLoading(false);
-    const userName = isLogin ? (name || email.split('@')[0]) : name;
+    const userName = isLogin ? name || email.split('@')[0] : name;
     onSignIn({ name: userName, email });
+  };
+
+  const handleQuickDemoSignIn = () => {
+    onSignIn({ name: 'Alex Mercer', email: 'alex.mercer@slideai.studio' });
   };
 
   const handleGoogleSuccess = (credentialResponse: any) => {
@@ -40,115 +51,151 @@ export function SignIn({ onBack, onSignIn }: SignInProps) {
     }
   };
 
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "YOUR_GOOGLE_CLIENT_ID";
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID';
 
   return (
     <GoogleOAuthProvider clientId={clientId}>
-      <div className="min-h-screen relative flex items-center justify-center p-6 bg-[#F6F3EE] font-sans text-[#14130F]">
-        <button 
-          className="absolute top-8 left-8 z-50 flex items-center gap-2 text-[14px] font-medium text-[#6B675E] hover:text-[#14130F] transition-colors cursor-pointer" 
+      <div className="min-h-screen relative flex items-center justify-center p-6 bg-[#F2F6F5] font-sans text-[#152036] overflow-hidden">
+        <CursorRing />
+        <div className="fixed inset-0 architectural-grid pointer-events-none z-0 opacity-70" />
+
+        {/* Back Button */}
+        <button
+          type="button"
           onClick={onBack}
+          className="fixed top-6 left-6 z-20 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 border border-slate-200/90 shadow-sm text-xs font-semibold text-slate-600 hover:text-[#2563EB] transition-all cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> Back
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Studio</span>
         </button>
 
-        <AnimatePresence>
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="w-full max-w-[420px] relative z-10"
-          >
-            <div className="bg-white rounded-[10px] p-8 sm:p-10 border border-[#E4DFD5]">
-              <div className="text-left mb-8">
-                <span className="font-serif text-[24px] text-[#14130F] block mb-1">
-                  SlideAI
-                </span>
-                <h2 className="font-serif text-[32px] text-[#14130F] font-normal leading-tight">
-                  {isLogin ? 'Welcome back' : 'Create an account'}
-                </h2>
-                <p className="text-[#6B675E] text-[14px] mt-1.5 leading-relaxed">
-                  {isLogin ? 'Sign in to access your saved presentations' : 'Start turning rough ideas into structured decks'}
-                </p>
-              </div>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative z-10 w-full max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-[0_24px_60px_rgba(21,32,54,0.08)] p-8 sm:p-10"
+        >
+          {/* Brand Header */}
+          <div className="text-center space-y-2 mb-8">
+            <div className="w-11 h-11 rounded-2xl bg-[#152036] text-white flex items-center justify-center font-bold text-base mx-auto shadow-sm">
+              S
+            </div>
+            <h1 className="font-sans font-semibold text-2xl text-[#152036] tracking-tight pt-2">
+              {isLogin ? 'Welcome back to SlideAI' : 'Create your studio account'}
+            </h1>
+            <p className="text-xs text-[#475569]">
+              Sync your presentations locally in browser storage with instant studio access.
+            </p>
+          </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {!isLogin && (
-                  <div className="space-y-1.5">
-                    <label className="text-[13px] font-medium text-[#14130F]">Full Name</label>
-                    <Input 
-                      value={name} 
-                      onChange={e => setName(e.target.value)} 
-                      placeholder="Alex Mercer"
-                      className="h-11 bg-white border-[#E4DFD5] rounded-[10px] text-[#14130F] text-[14px] placeholder:text-[#6B675E] focus-visible:ring-2 focus-visible:ring-[#E8552D]" 
-                    />
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  <label className="text-[13px] font-medium text-[#14130F]">Email</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B675E]" />
-                    <Input 
-                      value={email} 
-                      onChange={e => setEmail(e.target.value)} 
-                      placeholder="you@example.com" 
-                      type="email"
-                      className="pl-10 h-11 bg-white border-[#E4DFD5] rounded-[10px] text-[#14130F] text-[14px] placeholder:text-[#6B675E] focus-visible:ring-2 focus-visible:ring-[#E8552D]" 
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[13px] font-medium text-[#14130F]">Password</label>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B675E]" />
-                    <Input 
-                      value={password} 
-                      onChange={e => setPassword(e.target.value)} 
-                      placeholder="••••••••" 
-                      type="password"
-                      className="pl-10 h-11 bg-white border-[#E4DFD5] rounded-[10px] text-[#14130F] text-[14px] placeholder:text-[#6B675E] focus-visible:ring-2 focus-visible:ring-[#E8552D]" 
-                    />
-                  </div>
-                </div>
+          {/* Instant Demo Sign-In Button */}
+          <div className="mb-6">
+            <button
+              type="button"
+              onClick={handleQuickDemoSignIn}
+              className="w-full py-2.5 px-4 rounded-xl bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200/80 text-[#2563EB] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Instant 1-Click Demo Sign In (Alex Mercer)</span>
+            </button>
+          </div>
 
-                <button 
-                  type="submit" 
-                  disabled={isLoading}
-                  className="w-full h-11 bg-[#E8552D] hover:bg-[#D4441F] text-white font-medium text-[15px] rounded-[10px] transition-colors active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2 mt-4 cursor-pointer"
+          <div className="relative flex py-2 items-center mb-6">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="flex-shrink mx-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              or continue with email
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <AnimatePresence mode="popLayout">
+              {!isLogin && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="space-y-1.5"
                 >
-                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : isLogin ? 'Sign In' : 'Create Account'}
-                </button>
-              </form>
+                  <label className="text-xs font-semibold text-[#152036]">Full Name</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Input
+                      type="text"
+                      placeholder="Alex Mercer"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="pl-10 bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-11"
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-              <div className="my-6 flex items-center gap-3">
-                <div className="h-px bg-[#E4DFD5] flex-1" />
-                <span className="text-[12px] text-[#6B675E]">or</span>
-                <div className="h-px bg-[#E4DFD5] flex-1" />
-              </div>
-
-              <div className="flex justify-center mb-6">
-                <GoogleLogin 
-                  onSuccess={handleGoogleSuccess} 
-                  onError={() => toast.error('Google sign-in failed')} 
-                  theme="outline" 
-                  shape="rectangular" 
-                  width="340" 
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#152036]">Work Email</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Input
+                  type="email"
+                  placeholder="name@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="pl-10 bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-11"
                 />
               </div>
-
-              <p className="text-center text-[13px] text-[#6B675E]">
-                {isLogin ? "Don't have an account? " : "Already have an account? "}
-                <button 
-                  type="button"
-                  className="text-[#E8552D] hover:underline font-medium cursor-pointer" 
-                  onClick={() => setIsLogin(!isLogin)}
-                >
-                  {isLogin ? 'Sign up' : 'Sign in'}
-                </button>
-              </p>
             </div>
-          </motion.div>
-        </AnimatePresence>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#152036]">Password</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Input
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pl-10 bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-11"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-3 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-xs shadow-[0_10px_25px_-5px_rgba(37,99,235,0.4)] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Authenticating...</span>
+                </>
+              ) : (
+                <span>{isLogin ? 'Sign In to Studio' : 'Create Studio Account'}</span>
+              )}
+            </button>
+          </form>
+
+          {clientId !== 'YOUR_GOOGLE_CLIENT_ID' && (
+            <div className="mt-5 flex justify-center">
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => toast.error('Google Sign-In failed')}
+              />
+            </div>
+          )}
+
+          <div className="mt-6 pt-5 border-t border-slate-100 text-center">
+            <button
+              type="button"
+              onClick={() => setIsLogin(!isLogin)}
+              className="text-xs font-medium text-slate-500 hover:text-[#2563EB] transition-colors cursor-pointer"
+            >
+              {isLogin
+                ? "Don't have an account? Create one"
+                : 'Already have an account? Sign in'}
+            </button>
+          </div>
+        </motion.div>
       </div>
     </GoogleOAuthProvider>
   );

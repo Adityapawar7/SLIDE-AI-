@@ -1,299 +1,519 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { type Template } from '@/constants';
+import {
+  Check,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  LayoutGrid,
+} from 'lucide-react';
+import { TiltCard } from './TiltCard';
 
 interface TemplateGalleryProps {
   templates: Template[];
   selectedTemplate: string;
-  onSelectTemplate: (id: string) => void;
+  setSelectedTemplate: (id: string) => void;
 }
 
-interface TemplateDetail {
-  id: string;
-  name: string;
-  gated: boolean;
-  bg: string;
-  borderColor: string;
-  kicker: string;
-  title: string;
-  meta: string;
-  font: string;
-  titleColor: string;
-  kickerColor: string;
-  metaColor: string;
-  accentBar?: string;
+interface ThemeVisualSpec {
+  canvasBg: string;
+  cardBg: string;
+  border: string;
+  accent: string;
+  secondaryAccent: string;
+  textPrimary: string;
+  textMuted: string;
+  tag: string;
+  headline: string;
+  metricValue: string;
+  metricDelta: string;
+  fontClass: string;
+  bars: number[];
 }
 
-const TEMPLATE_PREVIEWS: Record<string, TemplateDetail> = {
-  editorial: {
-    id: 'editorial',
-    name: 'Ivory Editorial',
-    gated: false,
-    bg: '#F5F0E8',
-    borderColor: '#E4DFD5',
-    kicker: 'STRATEGY ESSAY',
-    title: 'The Architecture of Cohesive Systems',
-    meta: 'Slide 01 · 2026',
-    font: "'Playfair Display', Georgia, serif",
-    titleColor: '#14130F',
-    kickerColor: '#6B675E',
-    metaColor: '#6B675E',
-    accentBar: '#14130F',
-  },
-  arctic: {
-    id: 'arctic',
-    name: 'Arctic Studio',
-    gated: false,
-    bg: '#FFFFFF',
-    borderColor: '#E4DFD5',
-    kicker: 'INFRASTRUCTURE // V2',
-    title: 'Distributed Compute at Global Edge',
-    meta: 'Latency Benchmark 2026',
-    font: "'Plus Jakarta Sans', sans-serif",
-    titleColor: '#0F172A',
-    kickerColor: '#0284C7',
-    metaColor: '#64748B',
-    accentBar: '#0284C7',
-  },
-  paper: {
-    id: 'paper',
-    name: 'Warm Paper',
-    gated: false,
-    bg: '#F4EDE4',
-    borderColor: '#DCD3C5',
-    kicker: 'MANAGEMENT PRINCIPLES',
-    title: 'Building Resilient Engineering Teams',
-    meta: 'Volume IV · Notes',
-    font: "'Playfair Display', Georgia, serif",
-    titleColor: '#3D2B1F',
-    kickerColor: '#7C6756',
-    metaColor: '#8C7A6B',
-    accentBar: '#7C6756',
+const THEME_VISUAL_SPECS: Record<string, ThemeVisualSpec> = {
+  aurora: {
+    canvasBg: 'bg-gradient-to-br from-[#0D0221] via-[#1A0533] to-[#0A1628]',
+    cardBg: 'bg-white/10',
+    border: 'border-purple-400/30',
+    accent: '#A855F7',
+    secondaryAccent: '#00A3FF',
+    textPrimary: 'text-white',
+    textMuted: 'text-purple-200/75',
+    tag: 'SERIES B // PITCH ARCHITECTURE',
+    headline: 'Autonomous Cloud Infrastructure at Global Scale',
+    metricValue: '$42.8M',
+    metricDelta: '+184% YoY ARR',
+    fontClass: 'font-sans font-bold tracking-tight',
+    bars: [38, 56, 74, 96],
   },
   royale: {
-    id: 'royale',
-    name: 'Obsidian Royale',
-    gated: true,
-    bg: '#08080A',
-    borderColor: '#242320',
-    kicker: 'CAPITAL ADVISORY',
-    title: 'Growth Velocity & Market Expansion',
-    meta: 'Strictly Confidential · Series A',
-    font: "'Cormorant Garamond', Georgia, serif",
-    titleColor: '#E8D9B0',
-    kickerColor: '#D4A843',
-    metaColor: '#8C8370',
-    accentBar: '#D4A843',
+    canvasBg: 'bg-gradient-to-br from-[#08080A] via-[#121216] to-[#1A1610]',
+    cardBg: 'bg-[#181612]/90',
+    border: 'border-[#D4A843]/40',
+    accent: '#D4A843',
+    secondaryAccent: '#E8D9B0',
+    textPrimary: 'text-[#F5ECD5]',
+    textMuted: 'text-[#D4A843]/80',
+    tag: 'PRIVATE WEALTH // ANNUAL SUMMIT',
+    headline: 'Sovereign Capital Allocation & Global Macro Alpha',
+    metricValue: '$1.4B',
+    metricDelta: '+340 bps Outperformance',
+    fontClass: 'font-serif font-semibold tracking-tight',
+    bars: [48, 64, 82, 94],
+  },
+  editorial: {
+    canvasBg: 'bg-[#F5F0E8]',
+    cardBg: 'bg-white/90',
+    border: 'border-stone-300',
+    accent: '#9A3412',
+    secondaryAccent: '#44403C',
+    textPrimary: 'text-stone-900',
+    textMuted: 'text-stone-600',
+    tag: 'MONOGRAPH // ISSUE NO. 14',
+    headline: 'The Renaissance of Tactile Craft in Digital Products',
+    metricValue: '4.9×',
+    metricDelta: 'Reader Retention',
+    fontClass: 'font-serif font-semibold tracking-tight',
+    bars: [44, 62, 79, 88],
   },
   ocean: {
-    id: 'ocean',
-    name: 'Deep Ocean',
-    gated: true,
-    bg: '#000C1A',
-    borderColor: '#0A2640',
-    kicker: 'TECHNICAL REPORT',
-    title: 'Autonomous Navigation & Marine Telemetry',
-    meta: 'Subsea Research Unit',
-    font: "'Plus Jakarta Sans', sans-serif",
-    titleColor: '#FFFFFF',
-    kickerColor: '#00FFC8',
-    metaColor: '#94A3B8',
-    accentBar: '#00FFC8',
+    canvasBg: 'bg-gradient-to-b from-[#000810] via-[#001833] to-[#002244]',
+    cardBg: 'bg-cyan-950/50',
+    border: 'border-cyan-400/35',
+    accent: '#00FFC8',
+    secondaryAccent: '#38BDF8',
+    textPrimary: 'text-white',
+    textMuted: 'text-cyan-200/75',
+    tag: 'CLIMATE TECH // MARITIME TELEMETRY',
+    headline: 'Subsea Autonomous Sensor Grid & Carbon Sequestration',
+    metricValue: '18.6Mt',
+    metricDelta: '99.4% Verification Rate',
+    fontClass: 'font-sans font-bold tracking-tight',
+    bars: [35, 58, 76, 95],
+  },
+  paper: {
+    canvasBg: 'bg-gradient-to-br from-[#F4EDE4] to-[#E8E0D0]',
+    cardBg: 'bg-[#FAF6F0]',
+    border: 'border-[#3D2B1F]/20',
+    accent: '#8C4A27',
+    secondaryAccent: '#3D2B1F',
+    textPrimary: 'text-[#2C1E16]',
+    textMuted: 'text-[#6E5544]',
+    tag: 'ARCHITECTURAL DIGEST // STUDIO REVIEW',
+    headline: 'Biophilic Urbanism & Mass Timber Structural Systems',
+    metricValue: '-62%',
+    metricDelta: 'Embodied Carbon Drop',
+    fontClass: 'font-serif font-semibold tracking-tight',
+    bars: [85, 68, 52, 34],
   },
   holo: {
-    id: 'holo',
-    name: 'Prism Modern',
-    gated: true,
-    bg: '#0D0E12',
-    borderColor: '#232630',
-    kicker: 'SYSTEM METRICS',
-    title: 'Real-Time Observability & Profiling',
-    meta: 'Production Node 01',
-    font: "'Plus Jakarta Sans', sans-serif",
-    titleColor: '#FFFFFF',
-    kickerColor: '#94A3B8',
-    metaColor: '#64748B',
-    accentBar: '#FFFFFF',
+    canvasBg: 'bg-gradient-to-br from-[#05050D] via-[#0F0722] to-[#051824]',
+    cardBg: 'bg-white/10',
+    border: 'border-pink-500/40',
+    accent: '#FF0080',
+    secondaryAccent: '#00E5FF',
+    textPrimary: 'text-white',
+    textMuted: 'text-pink-200/80',
+    tag: 'GEN-AI LABS // MULTIMODAL ENGINE',
+    headline: 'Real-Time Neural Rendering & Zero-Latency Synthesis',
+    metricValue: '120fps',
+    metricDelta: '4.2ms Inference Latency',
+    fontClass: 'font-sans font-extrabold tracking-tight',
+    bars: [50, 72, 86, 98],
   },
   cinema: {
-    id: 'cinema',
-    name: 'Crimson Cinema',
-    gated: true,
-    bg: '#0A0A0C',
-    borderColor: '#2E171B',
-    kicker: 'NARRATIVE DESIGN',
-    title: 'Directing Pace in Digital Storytelling',
-    meta: 'Exhibition Reel · 2026',
-    font: "'Cormorant Garamond', Georgia, serif",
-    titleColor: '#F4EFEA',
-    kickerColor: '#DC143C',
-    metaColor: '#887B7D',
-    accentBar: '#DC143C',
+    canvasBg: 'bg-gradient-to-br from-[#080104] via-[#1C040B] to-[#090204]',
+    cardBg: 'bg-rose-950/40',
+    border: 'border-[#DC143C]/40',
+    accent: '#FF2A54',
+    secondaryAccent: '#FDA4AF',
+    textPrimary: 'text-white',
+    textMuted: 'text-rose-200/75',
+    tag: 'FEATURE PRODUCTION // KEYNOTE',
+    headline: 'Global Streaming Originals & Theatrical Window Strategy',
+    metricValue: '142M',
+    metricDelta: '+68% Premiere Streams',
+    fontClass: 'font-serif font-semibold tracking-tight',
+    bars: [42, 60, 81, 96],
+  },
+  arctic: {
+    canvasBg: 'bg-gradient-to-br from-[#F8FAFC] to-[#EFF6FF]',
+    cardBg: 'bg-white',
+    border: 'border-blue-200',
+    accent: '#0055CC',
+    secondaryAccent: '#3B82F6',
+    textPrimary: 'text-[#0A1628]',
+    textMuted: 'text-slate-600',
+    tag: 'PRECISION HEALTH // CLINICAL TRIALS',
+    headline: 'Genomic Biomarker Discovery & Diagnostics Accuracy',
+    metricValue: '99.94%',
+    metricDelta: 'n = 28,400 Cohort',
+    fontClass: 'font-sans font-bold tracking-tight',
+    bars: [62, 75, 88, 97],
   },
   dusk: {
-    id: 'dusk',
-    name: 'Copper Dusk',
-    gated: true,
-    bg: '#140E0A',
-    borderColor: '#2D1E16',
-    kicker: 'MATERIALS SCIENCE',
-    title: 'Industrial Craft & Closed-Loop Refining',
-    meta: 'Field Notes · Oct 2026',
-    font: "'Playfair Display', Georgia, serif",
-    titleColor: '#F5EDE8',
-    kickerColor: '#E8720C',
-    metaColor: '#8C7E77',
-    accentBar: '#E8720C',
-  },
-  aurora: {
-    id: 'aurora',
-    name: 'Midnight Studio',
-    gated: true,
-    bg: '#0A0D14',
-    borderColor: '#1C2333',
-    kicker: 'KEYNOTE PRESENTATION',
-    title: 'The Evolution of Modern Human Interfaces',
-    meta: 'Design Summit 2026',
-    font: "'Plus Jakarta Sans', sans-serif",
-    titleColor: '#FFFFFF',
-    kickerColor: '#94A3B8',
-    metaColor: '#64748B',
-    accentBar: '#38BDF8',
+    canvasBg: 'bg-gradient-to-br from-[#1A0D00] via-[#2D1200] to-[#1A0C20]',
+    cardBg: 'bg-amber-950/40',
+    border: 'border-[#E8720C]/40',
+    accent: '#F59E0B',
+    secondaryAccent: '#FB923C',
+    textPrimary: 'text-amber-50',
+    textMuted: 'text-amber-200/75',
+    tag: 'NEXT-GEN ENERGY // GRID STORAGE',
+    headline: 'Utility-Scale Thermal Storage & Solar Dispatch Economics',
+    metricValue: '840GWh',
+    metricDelta: '$24/MWh Levelized Cost',
+    fontClass: 'font-sans font-semibold tracking-tight',
+    bars: [40, 63, 80, 94],
   },
 };
 
 export const TemplateGallery: React.FC<TemplateGalleryProps> = ({
   templates,
   selectedTemplate,
-  onSelectTemplate,
+  setSelectedTemplate,
 }) => {
-  return (
-    <section id="templates" className="py-20 max-w-7xl mx-auto px-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-[#E4DFD5]">
-        <div>
-          <span className="text-[13px] font-medium text-[#6B675E] uppercase tracking-wider block mb-2">
-            Curated Themes
-          </span>
-          <h2 className="font-serif text-[32px] sm:text-[40px] text-[#14130F] font-normal leading-[1.15] tracking-tight">
-            Designed for reading, not skimming.
-          </h2>
-        </div>
-        <p className="text-[16px] text-[#6B675E] max-w-md leading-relaxed">
-          Every theme is typeset with disciplined contrast, generous margins, and refined typographic pairings.
-        </p>
-      </div>
+  const [viewMode, setViewMode] = useState<'coverflow' | 'bento'>('coverflow');
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {templates.map((tpl) => {
-          const detail = TEMPLATE_PREVIEWS[tpl.id] || {
-            id: tpl.id,
-            name: tpl.name,
-            gated: false,
-            bg: '#FFFFFF',
-            borderColor: '#E4DFD5',
-            kicker: 'PRESENTATION',
-            title: tpl.name,
-            meta: 'Slide 01',
-            font: "'Geist', sans-serif",
-            titleColor: '#14130F',
-            kickerColor: '#6B675E',
-            metaColor: '#6B675E',
-          };
+  const initialIndex = Math.max(
+    0,
+    templates.findIndex((t) => t.id === selectedTemplate)
+  );
+  const [activeIndex, setActiveIndex] = useState<number>(initialIndex);
 
-          const isSelected = selectedTemplate === tpl.id;
+  useEffect(() => {
+    const idx = templates.findIndex((t) => t.id === selectedTemplate);
+    if (idx !== -1) {
+      setActiveIndex(idx);
+    }
+  }, [selectedTemplate, templates]);
 
-          return (
-            <div
-              key={tpl.id}
-              className="flex flex-col group text-left"
-            >
-              {/* 16:9 Thumbnail rendered in template's real colors and fonts */}
-              <button
-                type="button"
-                onClick={() => onSelectTemplate(tpl.id)}
-                aria-pressed={isSelected}
-                aria-label={`Select ${tpl.name} template`}
-                className={`w-full aspect-[16/9] rounded-[10px] p-5 sm:p-6 flex flex-col justify-between text-left transition-all duration-200 cursor-pointer overflow-hidden relative border ${
-                  isSelected
-                    ? 'ring-2 ring-[#E8552D] ring-offset-2 ring-offset-[#F6F3EE] border-transparent'
-                    : 'hover:-translate-y-0.5 border-[#E4DFD5]'
-                }`}
-                style={{
-                  backgroundColor: detail.bg,
-                  borderColor: isSelected ? 'transparent' : detail.borderColor,
-                }}
+  const total = templates.length;
+
+  const stepPrev = useCallback(() => {
+    setActiveIndex((prev) => (prev - 1 + total) % total);
+  }, [total]);
+
+  const stepNext = useCallback(() => {
+    setActiveIndex((prev) => (prev + 1) % total);
+  }, [total]);
+
+  const handleLoadThemeInStudio = (id: string) => {
+    setSelectedTemplate(id);
+    const el = document.getElementById('generator');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const getCircularOffset = (index: number) => {
+    let diff = index - activeIndex;
+    if (diff > total / 2) diff -= total;
+    if (diff < -total / 2) diff += total;
+    return diff;
+  };
+
+  const renderSlidePreviewCard = (template: Template, isCenterOrActive: boolean) => {
+    const spec = THEME_VISUAL_SPECS[template.id] || THEME_VISUAL_SPECS.aurora;
+    const isSelected = selectedTemplate === template.id;
+
+    return (
+      /* Crisp White Gallery Frame so every theme looks like a framed physical print */
+      <div
+        className={`bg-white p-3 rounded-2xl border transition-all duration-300 ${
+          isSelected
+            ? 'border-[#2563EB] shadow-[0_20px_50px_rgba(37,99,235,0.14)] ring-2 ring-[#2563EB]/15'
+            : isCenterOrActive
+            ? 'border-slate-200/90 shadow-[0_20px_50px_rgba(21,32,54,0.09)]'
+            : 'border-slate-200/80 shadow-[0_12px_32px_-8px_rgba(21,32,54,0.06)] hover:border-slate-300'
+        }`}
+      >
+        {/* 16:9 Slide Artwork Canvas */}
+        <div
+          className={`relative aspect-[16/9] w-full rounded-xl overflow-hidden p-5 sm:p-6 flex flex-col justify-between ${spec.canvasBg}`}
+        >
+          {/* Subtle architectural hairline inside slide */}
+          <div
+            className="absolute inset-0 opacity-[0.06] pointer-events-none"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
+              backgroundSize: '28px 28px',
+            }}
+          />
+
+          {/* Top Slide Header */}
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: spec.accent }}
+              />
+              <span
+                className={`font-mono text-[10px] tracking-widest uppercase truncate ${spec.textMuted}`}
               >
-                {/* Mini accent bar */}
-                {detail.accentBar && (
-                  <div
-                    className="absolute top-0 left-0 right-0 h-[2px]"
-                    style={{ backgroundColor: detail.accentBar }}
-                  />
-                )}
+                {spec.tag}
+              </span>
+            </div>
 
-                {/* Mini Header / Kicker */}
-                <div className="flex items-center justify-between w-full">
-                  <span
-                    className="text-[9px] sm:text-[10px] font-semibold tracking-[0.18em] uppercase"
-                    style={{ color: detail.kickerColor, fontFamily: detail.font }}
-                  >
-                    {detail.kicker}
-                  </span>
-                  <span
-                    className="text-[9px] font-mono opacity-60"
-                    style={{ color: detail.metaColor }}
-                  >
-                    16:9
-                  </span>
-                </div>
+            {isSelected && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#10B981] text-white font-mono text-[10px] font-semibold shrink-0">
+                <Check className="w-3 h-3" />
+                Active
+              </span>
+            )}
+          </div>
 
-                {/* Mini Title */}
-                <div className="my-auto py-2">
-                  <h3
-                    className="text-[16px] sm:text-[18px] font-medium leading-[1.25] tracking-tight line-clamp-2"
-                    style={{ color: detail.titleColor, fontFamily: detail.font }}
-                  >
-                    {detail.title}
-                  </h3>
-                </div>
-
-                {/* Mini Footer */}
-                <div
-                  className="pt-2 border-t flex items-center justify-between w-full text-[9px] sm:text-[10px]"
-                  style={{
-                    borderColor: `${detail.metaColor}25`,
-                    color: detail.metaColor,
-                    fontFamily: detail.font,
-                  }}
-                >
-                  <span>{detail.meta}</span>
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: detail.accentBar || detail.metaColor }} />
-                </div>
-              </button>
-
-              {/* Template Label and Gated / Selected status below thumbnail */}
-              <div className="mt-3 flex items-center justify-between px-0.5">
-                <span className="text-[13px] font-medium text-[#14130F]">
-                  {tpl.name}
-                </span>
-
-                <div className="flex items-center gap-2">
-                  {isSelected && (
-                    <span className="text-[11px] font-medium text-[#E8552D] flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#E8552D]" />
-                      Selected
-                    </span>
-                  )}
-                  {detail.gated && (
-                    <span className="text-[11px] font-medium text-[#6B675E] bg-[#FFFFFF] border border-[#E4DFD5] px-2 py-0.5 rounded-full leading-none">
-                      Premium
-                    </span>
-                  )}
-                </div>
+          {/* Center Slide Content: Headline + Mini Data Chart */}
+          <div className="relative z-10 grid grid-cols-12 gap-4 items-end my-auto py-2">
+            <div className="col-span-7 space-y-2">
+              <h4
+                className={`text-sm sm:text-base md:text-lg leading-snug line-clamp-2 ${spec.fontClass} ${spec.textPrimary}`}
+              >
+                {spec.headline}
+              </h4>
+              <div className="flex items-center gap-2">
+                <span
+                  className="inline-block h-1 w-8 rounded-full"
+                  style={{ backgroundColor: spec.accent }}
+                />
+                <span
+                  className="inline-block h-1 w-3 rounded-full opacity-50"
+                  style={{ backgroundColor: spec.secondaryAccent }}
+                />
               </div>
             </div>
-          );
-        })}
+
+            {/* Mini Telemetry Bar Card */}
+            <div
+              className={`col-span-5 rounded-xl p-2.5 border ${spec.cardBg} ${spec.border} backdrop-blur-md`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 mb-1.5">
+                <span className={`font-mono text-xs sm:text-sm font-bold ${spec.textPrimary}`}>
+                  {spec.metricValue}
+                </span>
+                <span
+                  className="font-mono text-[9px] font-semibold truncate"
+                  style={{ color: spec.accent }}
+                >
+                  {spec.metricDelta}
+                </span>
+              </div>
+              <div className="flex items-end gap-1.5 h-8 pt-1">
+                {spec.bars.map((height, bIdx) => (
+                  <div
+                    key={bIdx}
+                    className="flex-1 rounded-t transition-all duration-500"
+                    style={{
+                      height: `${height}%`,
+                      backgroundColor:
+                        bIdx === spec.bars.length - 1 ? spec.accent : spec.secondaryAccent,
+                      opacity: bIdx === spec.bars.length - 1 ? 1 : 0.45,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Slide Footer */}
+          <div className="relative z-10 flex items-center justify-between pt-2 border-t border-current/10">
+            <span className={`text-[11px] font-medium ${spec.textMuted}`}>
+              {template.name}
+            </span>
+            <span className={`font-mono text-[10px] ${spec.textMuted}`}>01 / 08</span>
+          </div>
+        </div>
+
+        {/* White Gallery Frame Caption Bar */}
+        <div className="pt-3 px-1 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-[#152036] truncate">
+                {template.name}
+              </h3>
+              {isSelected && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
+              )}
+            </div>
+            <p className="text-xs text-slate-500 truncate">{template.description}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleLoadThemeInStudio(template.id);
+            }}
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              isSelected
+                ? 'bg-[#2563EB] text-white shadow-sm'
+                : 'bg-[#F2F6F5] hover:bg-[#2563EB] text-[#152036] hover:text-white border border-slate-200/80'
+            }`}
+          >
+            <span>{isSelected ? 'Selected' : 'Load Theme'}</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
-    </section>
+    );
+  };
+
+  return (
+    <div className="w-full space-y-8">
+      {/* Top Controls Bar: View Toggle + Coverflow Navigation Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        {/* Segmented Control */}
+        <div className="inline-flex items-center p-1 rounded-full bg-white border border-slate-200/90 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setViewMode('coverflow')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              viewMode === 'coverflow'
+                ? 'bg-[#152036] text-white shadow-sm'
+                : 'text-slate-600 hover:text-[#152036]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>3D Coverflow</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('bento')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              viewMode === 'bento'
+                ? 'bg-[#152036] text-white shadow-sm'
+                : 'text-slate-600 hover:text-[#152036]'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Bento Matrix</span>
+          </button>
+        </div>
+
+        {/* Coverflow Arrow Pills */}
+        {viewMode === 'coverflow' && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-500 mr-2 hidden sm:inline">
+              Theme {activeIndex + 1} of {total}
+            </span>
+            <button
+              type="button"
+              onClick={stepPrev}
+              className="w-10 h-10 rounded-full bg-white border border-slate-200 text-[#152036] hover:border-[#2563EB] hover:text-[#2563EB] shadow-sm flex items-center justify-center transition-all cursor-pointer"
+              aria-label="Previous theme"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={stepNext}
+              className="w-10 h-10 rounded-full bg-white border border-slate-200 text-[#152036] hover:border-[#2563EB] hover:text-[#2563EB] shadow-sm flex items-center justify-center transition-all cursor-pointer"
+              aria-label="Next theme"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* VIEW 1: 3D PERSPECTIVE COVERFLOW */}
+      {viewMode === 'coverflow' ? (
+        <div className="space-y-6">
+          <div
+            className="relative w-full h-[360px] sm:h-[420px] flex items-center justify-center overflow-hidden select-none"
+            style={{ perspective: '1400px' }}
+          >
+            {templates.map((template, idx) => {
+              const offset = getCircularOffset(idx);
+              if (Math.abs(offset) > 2) return null;
+
+              const isCenter = offset === 0;
+              const translateX = offset * 280;
+              const translateZ = isCenter ? 0 : -Math.abs(offset) * 130;
+              const rotateY = offset === 0 ? 0 : offset < 0 ? 32 : -32;
+              const scale = isCenter ? 1.03 : Math.max(0.78, 1 - Math.abs(offset) * 0.12);
+              const opacity = isCenter ? 1 : Math.max(0.35, 1 - Math.abs(offset) * 0.32);
+              const zIndex = 30 - Math.abs(offset) * 10;
+
+              return (
+                <motion.div
+                  key={template.id}
+                  initial={false}
+                  animate={{
+                    x: translateX,
+                    z: translateZ,
+                    rotateY,
+                    scale,
+                    opacity,
+                  }}
+                  transition={{
+                    type: 'spring',
+                    stiffness: 240,
+                    damping: 28,
+                  }}
+                  style={{
+                    zIndex,
+                    transformStyle: 'preserve-3d',
+                  }}
+                  onClick={() => {
+                    if (isCenter) {
+                      handleLoadThemeInStudio(template.id);
+                    } else {
+                      setActiveIndex(idx);
+                      setSelectedTemplate(template.id);
+                    }
+                  }}
+                  className="absolute w-[90%] max-w-[540px] cursor-pointer"
+                >
+                  {renderSlidePreviewCard(template, isCenter)}
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Quick Theme Selector Pills Under Coverflow */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            {templates.map((t, idx) => {
+              const isCurrent = idx === activeIndex;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveIndex(idx);
+                    setSelectedTemplate(t.id);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                    isCurrent
+                      ? 'bg-[#152036] text-white shadow-sm'
+                      : 'bg-white border border-slate-200/90 text-slate-600 hover:border-[#2563EB] hover:text-[#2563EB]'
+                  }`}
+                >
+                  {t.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        /* VIEW 2: BENTO MATRIX */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {templates.map((template) => (
+            <TiltCard key={template.id} maxTilt={5} className="h-full">
+              <div
+                onClick={() => handleLoadThemeInStudio(template.id)}
+                className="cursor-pointer h-full"
+              >
+                {renderSlidePreviewCard(template, selectedTemplate === template.id)}
+              </div>
+            </TiltCard>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };

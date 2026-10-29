@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense, useRef } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense, useRef } from 'react';
 import { generatePresentation, refineSpeakerNotes, rewriteSlideContent } from './api/generate';
 import {
   Sparkles,
@@ -7,6 +7,7 @@ import {
   Download,
   Zap,
   Clock,
+  ChevronLeft,
   ChevronRight,
   Check,
   Loader2,
@@ -16,7 +17,6 @@ import {
   Play,
   Share2,
   Trash2,
-  User,
   X,
   Plus,
   Layers,
@@ -31,7 +31,8 @@ import {
   MessageCircle,
   QrCode,
   Copy,
-  ArrowLeft
+  ArrowLeft,
+  FolderOpen,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -39,8 +40,8 @@ import {
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
-import { Textarea } from "@/components/ui/textarea";
+} from '@/components/ui/dropdown-menu';
+import { Textarea } from '@/components/ui/textarea';
 import {
   DndContext,
   closestCenter,
@@ -48,7 +49,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  type DragEndEvent
+  type DragEndEvent,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -58,31 +59,33 @@ import {
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
-// import { AIImage } from '@/components/AIImage'; // Unused here, handled by SlideRenderer
-import { useSlideStore, type Slide as StoreSlide } from './store/slideStore';
+import { useSlideStore, type Slide as StoreSlide, type Presentation } from './store/slideStore';
 import { SlideRenderer } from './components/SlideRenderer';
+import { TiltCard } from './components/TiltCard';
+import { SavedDecksDrawer } from './components/SavedDecksDrawer';
+import { storageService } from './lib/storageService';
+import { CursorRing } from './components/CursorRing';
 
-// Lazy-loaded views (only fetched when navigated to)
-const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: m.Dashboard })));
-const Profile = lazy(() => import('./components/Profile').then(m => ({ default: m.Profile })));
-const Pricing = lazy(() => import('./components/Pricing').then(m => ({ default: m.Pricing })));
-const SignIn = lazy(() => import('./components/SignIn').then(m => ({ default: m.SignIn })));
-const PresenterMode = lazy(() => import('./components/PresenterMode').then(m => ({ default: m.PresenterMode })));
+// Lazy-loaded views
+const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Profile = lazy(() => import('./components/Profile').then((m) => ({ default: m.Profile })));
+const Pricing = lazy(() => import('./components/Pricing').then((m) => ({ default: m.Pricing })));
+const SignIn = lazy(() => import('./components/SignIn').then((m) => ({ default: m.SignIn })));
+const PresenterMode = lazy(() => import('./components/PresenterMode').then((m) => ({ default: m.PresenterMode })));
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
 
 import { SlideWrapper } from './components/SlideWrapper';
 import { SortableThumbnail } from './components/SortableThumbnail';
-import { MobileNav } from './components/MobileNav';
 import { templates } from './constants';
 import { LandingPage } from './components/LandingPage';
-import { GeneratorSection } from './components/GeneratorSection';
+import { GenerateImageModal } from './components/GenerateImageModal';
 
 const LazyFallback = () => (
-  <div className="min-h-screen bg-background flex items-center justify-center">
-    <div className="flex flex-col items-center gap-4">
-      <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
-      <span className="text-sm text-muted-foreground font-medium">Loading...</span>
+  <div className="min-h-screen bg-[#F2F6F5] text-[#152036] flex items-center justify-center">
+    <div className="flex flex-col items-center gap-3">
+      <Loader2 className="w-7 h-7 animate-spin text-[#2563EB]" />
+      <span className="text-xs text-slate-500 font-medium">Loading SlideAI Studio...</span>
     </div>
   </div>
 );
@@ -106,6 +109,7 @@ function App() {
     moveSlide,
     reset,
     savePresentation,
+    loadPresentation,
     currentPresentationId,
     isPresenterMode,
     setPresenterMode,
@@ -114,11 +118,14 @@ function App() {
     updateSlideContent,
     addSlide,
     deleteSlide,
-    duplicateSlide
+    duplicateSlide,
   } = useSlideStore();
 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
+  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [isSavedDecksOpen, setIsSavedDecksOpen] = useState(false);
+  const [savedDecksCount, setSavedDecksCount] = useState<number>(0);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
@@ -131,12 +138,91 @@ function App() {
   const [exportingSlide, setExportingSlide] = useState<StoreSlide | null>(null);
   const pdfStageRef = useRef<HTMLDivElement>(null);
 
-  // Animation variants for enhanced transitions
+  // Sync saved decks count
+  useEffect(() => {
+    setSavedDecksCount(storageService.getSavedDecks().length);
+  }, [isSavedDecksOpen, slides.length, currentPresentationId]);
+
+  // Restore persistent mock auth session on initial load
+  useEffect(() => {
+    if (!user) {
+      const saved = storageService.getUserSession();
+      if (saved) {
+        setUser({ name: saved.name, email: saved.email });
+      }
+    }
+  }, [user, setUser]);
+
+  // Handle slide change with direction awareness
+  const handleSlideChange = useCallback(
+    (newIndex: number) => {
+      const direction = newIndex > currentSlide ? 'right' : 'left';
+      setSlideDirection(direction);
+      setCurrentSlide(newIndex);
+    },
+    [currentSlide, setCurrentSlide]
+  );
+
+  // Global Keyboard Shortcuts (Arrow navigation, F for Presentation, Cmd+Enter)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable ||
+          target.getAttribute('contenteditable') === 'true')
+      ) {
+        return;
+      }
+
+      if (isPresenterMode) return;
+
+      if (view === 'editor' && slides.length > 0) {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          e.preventDefault();
+          if (currentSlide < slides.length - 1) {
+            handleSlideChange(currentSlide + 1);
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          if (currentSlide > 0) {
+            handleSlideChange(currentSlide - 1);
+          }
+        } else if (
+          e.key === 'f' ||
+          e.key === 'F' ||
+          ((e.metaKey || e.ctrlKey) && e.key === 'Enter')
+        ) {
+          e.preventDefault();
+          setPresenterMode(true);
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [view, slides.length, currentSlide, isPresenterMode, handleSlideChange, setPresenterMode]);
+
+  const handleOpenSavedDeck = (deck: Presentation) => {
+    loadPresentation(deck.id);
+    setSlides(deck.slides);
+    setTopic(deck.topic);
+    setDescription(deck.description || '');
+    setSelectedTemplate(deck.selectedTemplate || 'startup');
+    setCurrentSlide(0);
+    setView('editor');
+  };
+
   const slideVariants = {
     enter: (direction: 'left' | 'right') => ({
-      x: direction === 'right' ? 100 : -100,
+      x: direction === 'right' ? 60 : -60,
       opacity: 0,
-      scale: 0.95,
+      scale: 0.98,
     }),
     center: {
       x: 0,
@@ -144,34 +230,11 @@ function App() {
       scale: 1,
     },
     exit: (direction: 'left' | 'right') => ({
-      x: direction === 'right' ? -100 : 100,
+      x: direction === 'right' ? -60 : 60,
       opacity: 0,
-      scale: 1.05,
+      scale: 1.02,
     }),
   };
-
-  const buttonHoverVariants = {
-    hover: { scale: 1.05, boxShadow: "0 10px 30px rgba(0, 74, 198, 0.3)" },
-    tap: { scale: 0.95 },
-  };
-
-  const glowPulseVariants = {
-    initial: { boxShadow: "0 0 20px rgba(0, 74, 198, 0.3)" },
-    animate: {
-      boxShadow: [
-        "0 0 20px rgba(0, 74, 198, 0.3)",
-        "0 0 40px rgba(0, 74, 198, 0.5)",
-        "0 0 20px rgba(0, 74, 198, 0.3)"
-      ]
-    },
-  };
-
-  const handleSlideChange = (newIndex: number) => {
-    const direction = newIndex > currentSlide ? 'right' : 'left';
-    setSlideDirection(direction);
-    setCurrentSlide(newIndex);
-  };
-
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -179,24 +242,6 @@ function App() {
       coordinateGetter: sortableKeyboardCoordinates,
     })
   );
-
-  const scrollToGenerator = () => {
-    setView('landing');
-    setTimeout(() => {
-      const element = document.getElementById('generator-section');
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 100);
-  };
-
-  const handleCreatePrompt = () => {
-    if (user) {
-      scrollToGenerator();
-    } else {
-      setIsSignInOpen(true);
-    }
-  };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -218,7 +263,6 @@ function App() {
     setGenerationProgress(0);
     setView('landing');
 
-    // Real progress simulation
     const progressInterval = setInterval(() => {
       setGenerationProgress((prev) => {
         if (prev >= 95) {
@@ -234,14 +278,15 @@ function App() {
       clearInterval(progressInterval);
       setGenerationProgress(100);
       setSlides(generatedSlides);
-      setView('editor'); // Switch to editor view
+      setView('editor');
       setCurrentSlide(0);
-      savePresentation(); // Save for the first time
+      savePresentation();
+      setSavedDecksCount(storageService.getSavedDecks().length);
       toast.success(`Presentation generated with ${generatedSlides.length} slides!`);
     } catch (error) {
       clearInterval(progressInterval);
       setGenerationProgress(0);
-      toast.error('Failed to generate presentation. Please check your API key and try again.');
+      toast.error('Failed to generate presentation. Please try again.');
       console.error(error);
     } finally {
       setIsGenerating(false);
@@ -251,16 +296,16 @@ function App() {
   const handleDownload = async () => {
     if (slides.length === 0) return;
     setIsGenerating(true);
-    toast.info('Preparing your presentation for download...');
+    toast.info('Preparing your PowerPoint (.pptx) file...');
     try {
       const { exportPresentationToPptx } = await import('./lib/exportPptx');
       await exportPresentationToPptx(slides, topic, selectedTemplate);
-      toast.success('Presentation downloaded successfully!');
+      toast.success('Presentation downloaded as PPTX!');
     } catch (error) {
-       console.error(error);
-       toast.error('Failed to generate PPTX. Please try again.');
+      console.error(error);
+      toast.error('Failed to generate PPTX. Please try again.');
     } finally {
-       setIsGenerating(false);
+      setIsGenerating(false);
     }
   };
 
@@ -271,7 +316,7 @@ function App() {
     }
     setIsExportingPdf(true);
     setPdfExportProgress({ current: 1, total: slides.length });
-    toast.info('Preparing PDF export...');
+    toast.info('Preparing widescreen PDF export...');
     try {
       const { exportPresentationToPdf } = await import('./lib/exportPdf');
       await exportPresentationToPdf(
@@ -283,7 +328,6 @@ function App() {
         },
         async (slide) => {
           setExportingSlide(slide);
-          // Wait for DOM to render the slide layout and images
           await new Promise((resolve) => setTimeout(resolve, 300));
           return pdfStageRef.current;
         }
@@ -303,24 +347,24 @@ function App() {
     if (!current) return;
 
     setIsGenerating(true);
-    toast.info('AI is refining your script...');
-    
+    toast.info('Refining speaker script...');
+
     try {
       const refined = await refineSpeakerNotes(current.speakerNotes || '', current.title, topic);
       const newSlides = [...slides];
       newSlides[currentSlide] = { ...current, speakerNotes: refined };
       setSlides(newSlides);
-      toast.success('Script refined successfully!');
-    } catch (error) {
+      savePresentation();
+      toast.success('Speaker script refined!');
+    } catch {
       toast.error('Failed to refine script.');
     } finally {
       setIsGenerating(false);
     }
   };
 
-
   const handleShare = (id?: string) => {
-    const targetId = typeof id === 'string' ? id : (currentPresentationId || 'new');
+    const targetId = typeof id === 'string' ? id : currentPresentationId || 'new';
     const url = `${window.location.origin}${window.location.pathname}?id=${targetId}`;
     setShareUrl(url);
     setIsShareModalOpen(true);
@@ -334,6 +378,7 @@ function App() {
   };
 
   const handleSignIn = (userData: { name: string; email: string }) => {
+    storageService.saveUserSession(userData);
     setUser(userData);
     setIsSignInOpen(false);
     toast.success(`Welcome back, ${userData.name}!`);
@@ -344,16 +389,25 @@ function App() {
   };
 
   if (isSignInOpen) {
-    return <Suspense fallback={<LazyFallback />}><SignIn onBack={() => setIsSignInOpen(false)} onSignIn={handleSignIn} /></Suspense>;
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <SignIn onBack={() => setIsSignInOpen(false)} onSignIn={handleSignIn} />
+      </Suspense>
+    );
   }
 
   if (view === 'dashboard' && user) {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-gradient-to-br from-background via-surface to-surface-container-lowest relative overflow-hidden font-sans">
+        <div className="min-h-screen bg-[#F2F6F5] text-[#152036] relative overflow-hidden font-sans">
           <Dashboard onShare={handleShare} />
-          <MobileNav view={view} setView={setView} />
-          {isShareModalOpen && <ShareModal isOpen={isShareModalOpen} onClose={() => setIsShareModalOpen(false)} url={shareUrl} />}
+          {isShareModalOpen && (
+            <ShareModal
+              isOpen={isShareModalOpen}
+              onClose={() => setIsShareModalOpen(false)}
+              url={shareUrl}
+            />
+          )}
           <Toaster />
         </div>
       </Suspense>
@@ -363,9 +417,8 @@ function App() {
   if (view === 'profile' && user) {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-gradient-to-br from-background via-surface to-surface-container-lowest relative overflow-hidden font-sans">
-          <Profile onBack={() => setView('dashboard')} />
-          <MobileNav view={view} setView={setView} />
+        <div className="min-h-screen bg-[#F2F6F5] text-[#152036] relative overflow-hidden font-sans">
+          <Profile onBack={() => setView('landing')} />
           <Toaster />
         </div>
       </Suspense>
@@ -374,455 +427,480 @@ function App() {
 
   if (view === 'editor') {
     return (
-      <div className="min-h-screen bg-surface overflow-hidden flex flex-col pt-20 font-sans">
-        
-        {/* Editorial Navigation Bar */}
-        <div className="fixed top-0 left-0 right-0 h-20 bg-white/70 backdrop-blur-xl z-[60] flex items-center justify-between px-8 border-b border-on-surface/5">
-          <div className="flex items-center gap-6">
-             <button 
-               onClick={resetGenerator}
-               className="w-10 h-10 rounded-xl bg-on-surface/5 flex items-center justify-center hover:bg-on-surface/10 transition-colors text-on-surface/40 hover:text-primary"
-             >
-               <ArrowLeft className="w-5 h-5" />
-             </button>
-             <div className="flex flex-col">
-                <div className="flex items-center gap-2">
-                   <Layout className="w-4 h-4 text-primary opacity-40" />
-                   <span className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface/30">Active Projection</span>
+      <div className="h-screen bg-[#F2F6F5] text-[#152036] overflow-hidden flex flex-col pt-16 font-sans relative">
+        <CursorRing />
+
+        {/* ── Top Daylight Studio Header Bar ── */}
+        <header className="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-xl z-[60] flex items-center justify-between px-4 sm:px-6 border-b border-slate-200/90 shadow-[0_2px_12px_rgba(21,32,54,0.03)]">
+          <div className="flex items-center gap-3.5">
+            <button
+              onClick={resetGenerator}
+              className="w-9 h-9 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 flex items-center justify-center transition-colors text-slate-600 hover:text-[#152036] cursor-pointer"
+              title="Back to Studio Home"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] font-semibold">
+                  SlideAI Studio Editor
+                </span>
+              </div>
+              <span className="text-sm font-semibold text-[#152036] tracking-tight truncate max-w-[220px] sm:max-w-[380px]">
+                {topic || 'Untitled Presentation'}
+              </span>
+            </div>
+          </div>
+
+          {/* Right Header Controls */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                savePresentation();
+                setSavedDecksCount(storageService.getSavedDecks().length);
+                toast.success('Presentation saved to local library');
+              }}
+              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Save presentation to local storage"
+            >
+              <Check className="w-3.5 h-3.5 text-[#10B981]" />
+              <span className="hidden sm:inline">Save</span>
+            </button>
+
+            <button
+              onClick={() => setIsSavedDecksOpen(true)}
+              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Open Saved Presentations & Demos"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-[#2563EB]" />
+              <span className="hidden sm:inline">Saved Decks</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-white text-[#2563EB] text-[10px] font-bold border border-slate-200">
+                {savedDecksCount}
+              </span>
+            </button>
+
+            <button
+              onClick={() => handleShare()}
+              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Share Presentation"
+            >
+              <Share2 className="w-3.5 h-3.5 text-[#2563EB]" />
+              <span className="hidden md:inline">Share</span>
+            </button>
+          </div>
+        </header>
+
+        {isPresenterMode && (
+          <Suspense fallback={<LazyFallback />}>
+            <PresenterMode />
+          </Suspense>
+        )}
+
+        {/* ── Main Daylight Workspace: Left White Filmstrip Rail + Center Alabaster Dot-Grid Stage ── */}
+        <div className="flex flex-1 overflow-hidden relative z-10">
+          {/* Left Crisp White Filmstrip Rail */}
+          <aside className="hidden md:flex w-72 border-r border-slate-200/90 bg-white flex-col p-4 overflow-y-auto shrink-0">
+            <div className="flex items-center justify-between mb-4 px-1">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                <span className="text-xs font-semibold text-[#152036]">
+                  Slide Filmstrip
+                </span>
+              </div>
+              <span className="text-[11px] font-mono font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full">
+                {slides.length} slides
+              </span>
+            </div>
+
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <SortableContext
+                items={slides.map((s) => s.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="flex flex-col gap-2.5">
+                  {slides.map((slide, index) => (
+                    <SortableThumbnail
+                      key={slide.id}
+                      slide={slide}
+                      index={index}
+                      isActive={currentSlide === index}
+                      onClick={() => handleSlideChange(index)}
+                    />
+                  ))}
                 </div>
-                <span className="text-lg font-bold text-on-surface tracking-tight truncate max-w-[300px]">{topic || 'Synthesis Nexus'}</span>
-             </div>
-          </div>
+              </SortableContext>
+            </DndContext>
 
-          <div className="flex items-center gap-4">
-              <button 
-                onClick={() => {
-                  setPresenterMode(true);
-                  if (!document.fullscreenElement) {
-                    document.documentElement.requestFullscreen().catch(() => {});
-                  }
-                }}
-                className="h-12 px-6 rounded-2xl bg-white border border-on-surface/5 text-[10px] font-black uppercase tracking-[0.2em] hover:text-primary transition-all hover:scale-[1.02] flex items-center gap-2 group shadow-sm"
-              >
-                <Play className="w-4 h-4 text-primary transition-transform group-hover:scale-110" />
-                Present
-              </button>
-              
-              <div className="h-8 w-px bg-on-surface/5 mx-2" />
-              
-              <ThemeSwitcher />
-              
-              <button 
-                onClick={handleExportPdf}
-                disabled={isExportingPdf || isGenerating}
-                className="h-12 px-5 rounded-2xl bg-white border border-on-surface/10 text-on-surface text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-[1.02] hover:border-rose-400 hover:text-rose-600 active:scale-[0.98] shadow-sm disabled:opacity-50"
-                title="Export presentation as PDF (jsPDF)"
-              >
-                {isExportingPdf ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-rose-500" />
-                ) : (
-                  <FileText className="w-4 h-4 text-rose-500" />
-                )}
-                Export PDF
-              </button>
+            <button
+              onClick={() => addSlide(currentSlide)}
+              className="mt-4 w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-[#2563EB] bg-[#F8FAFC] hover:bg-blue-50/50 text-xs font-semibold text-slate-600 hover:text-[#2563EB] flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-[#2563EB]" />
+              <span>Add New Slide</span>
+            </button>
+          </aside>
 
-              <button 
-                onClick={handleDownload} 
-                disabled={isGenerating || isExportingPdf}
-                className="signature-glow text-white h-12 px-6 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
-                title="Export presentation as PowerPoint PPTX"
-              >
-                <Download className="w-4 h-4" />
-                Export PPTX
-              </button>
-          </div>
-        </div>
-        
-        {isPresenterMode && <Suspense fallback={<LazyFallback />}><PresenterMode /></Suspense>}
-        
-        <div className="flex flex-1 overflow-hidden">
-          {/* Editor Content Area */}
-          <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center">
-             <div className="max-w-4xl w-full space-y-6">
-                
-                {/* === EDITOR TOOLBAR === */}
-                <motion.div 
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="flex items-center justify-between gap-4 p-4 no-line-card bg-surface-container-low border border-white shadow-xl mb-8"
-                >
-                  {/* Left: Slide Management */}
-                  <div className="flex items-center gap-2">
-                    <button 
-                      onClick={() => addSlide(currentSlide)}
-                      className="h-10 px-4 text-[9px] font-black uppercase tracking-[0.2em] text-on-surface/40 hover:text-primary hover:bg-white transition-all rounded-xl flex items-center gap-2"
-                    >
-                      <Plus className="w-4 h-4" /> Add
-                    </button>
-                    <button 
-                      onClick={() => duplicateSlide(currentSlide)}
-                      className="h-10 px-4 text-[9px] font-black uppercase tracking-[0.2em] text-on-surface/40 hover:text-primary hover:bg-white transition-all rounded-xl flex items-center gap-2"
-                    >
-                      <Copy className="w-4 h-4" /> Duplicate
-                    </button>
-                    <button 
-                      onClick={() => { deleteSlide(currentSlide); toast.success('Synthesis node removed'); }}
-                      disabled={slides.length <= 1}
-                      className="h-10 px-4 text-[9px] font-black uppercase tracking-[0.2em] text-on-surface/20 hover:text-red-500 hover:bg-white transition-all rounded-xl flex items-center gap-2 disabled:opacity-20"
-                    >
-                      <Trash2 className="w-4 h-4" /> Delete
-                    </button>
+          {/* Center Slide Stage on #F2F6F5 Daylight Dot-Grid */}
+          <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-6 pb-32 flex flex-col items-center daylight-dot-grid">
+            <div className="max-w-5xl w-full space-y-5">
+              {/* Compact White Slide Editing Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-sm backdrop-blur-xl">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    onClick={() => addSlide(currentSlide)}
+                    className="h-9 px-3 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#10B981]" />
+                    <span>Add Slide</span>
+                  </button>
+                  <button
+                    onClick={() => duplicateSlide(currentSlide)}
+                    className="h-9 px-3 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span>Duplicate</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      deleteSlide(currentSlide);
+                      toast.success('Slide removed');
+                    }}
+                    disabled={slides.length <= 1}
+                    className="h-9 px-3 text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-30 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
 
-                    <div className="w-px h-6 bg-on-surface/5 mx-2" />
+                  <div className="w-px h-5 bg-slate-200 mx-1" />
 
-                    {/* Layout / Type Selector */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button className="h-10 px-5 text-[9px] font-black uppercase tracking-[0.2em] bg-white border border-on-surface/5 hover:border-primary/20 transition-all rounded-xl flex items-center gap-3 shadow-sm">
-                          <Layers className="w-4 h-4 text-primary opacity-40" />
-                          <span className="capitalize">{slides[currentSlide]?.type || 'Content'}</span>
-                          <ChevronDown className="w-3 h-3 opacity-20" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent className="w-64 bg-white border border-on-surface/10 rounded-2xl p-2 shadow-2xl">
-                        <DropdownMenuLabel className="text-[9px] font-black uppercase tracking-[0.2em] text-on-surface/20 px-4 py-3">Architectural Layout</DropdownMenuLabel>
-                        {[
-                          { type: 'title' as const, icon: <PanelTop className="w-4 h-4" />, label: 'Title Slide' },
-                          { type: 'bullet' as const, icon: <ListChecks className="w-4 h-4" />, label: 'Bullet Points' },
-                          { type: 'content' as const, icon: <Layout className="w-4 h-4" />, label: 'Content Cards' },
-                          { type: 'image' as const, icon: <Image className="w-4 h-4" />, label: 'Image + Text' },
-                          { type: 'chart' as const, icon: <BarChart3 className="w-4 h-4" />, label: 'Chart / Data' },
-                          { type: 'process' as const, icon: <RefreshCw className="w-4 h-4" />, label: 'Process Flow' },
-                          { type: 'timeline' as const, icon: <Clock className="w-4 h-4" />, label: 'Timeline' },
-                          { type: 'comparison' as const, icon: <Columns className="w-4 h-4" />, label: 'Comparison' },
-                          { type: 'perspective' as const, icon: <Sparkles className="w-4 h-4" />, label: '3D Perspective' },
-                          { type: 'quiz' as const, icon: <Zap className="w-4 h-4" />, label: 'Interactive Quiz' },
-                          { type: 'conclusion' as const, icon: <Check className="w-4 h-4" />, label: 'Conclusion' },
-                        ].map(item => (
-                          <DropdownMenuItem 
-                            key={item.type}
-                            className={`cursor-pointer gap-4 px-4 py-3 rounded-xl mb-1 text-[11px] font-bold uppercase tracking-widest ${
-                              slides[currentSlide]?.type === item.type 
-                                ? 'bg-primary/5 text-primary' 
-                                : 'text-on-surface/60 hover:bg-on-surface/5'
-                            }`}
-                            onClick={() => {
-                              const slide = slides[currentSlide];
-                              if (slide) {
-                                updateSlideType(slide.id, item.type);
-                                toast.success(`Layout transitioned to ${item.label}`);
-                              }
-                            }}
-                          >
-                            <span className="opacity-40">{item.icon}</span>
-                            {item.label}
-                            {slides[currentSlide]?.type === item.type && <Check className="w-4 h-4 ml-auto" />}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                  {/* Layout Type Selector */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="h-9 px-3.5 text-xs font-semibold bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-[#152036] rounded-xl flex items-center gap-2 transition-all cursor-pointer">
+                        <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
+                        <span className="capitalize">
+                          Layout: {slides[currentSlide]?.type || 'Content'}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-56 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]">
+                      <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-2">
+                        Slide Layout Type
+                      </DropdownMenuLabel>
+                      {[
+                        { type: 'title' as const, icon: <PanelTop className="w-4 h-4" />, label: 'Title Slide' },
+                        { type: 'bullet' as const, icon: <ListChecks className="w-4 h-4" />, label: 'Bullet Points' },
+                        { type: 'content' as const, icon: <Layout className="w-4 h-4" />, label: 'Content Cards' },
+                        { type: 'image' as const, icon: <Image className="w-4 h-4" />, label: 'Image + Text' },
+                        { type: 'chart' as const, icon: <BarChart3 className="w-4 h-4" />, label: 'Chart / Data' },
+                        { type: 'process' as const, icon: <RefreshCw className="w-4 h-4" />, label: 'Process Flow' },
+                        { type: 'timeline' as const, icon: <Clock className="w-4 h-4" />, label: 'Timeline' },
+                        { type: 'comparison' as const, icon: <Columns className="w-4 h-4" />, label: 'Comparison' },
+                        { type: 'perspective' as const, icon: <Sparkles className="w-4 h-4" />, label: '3D Perspective' },
+                        { type: 'quiz' as const, icon: <Zap className="w-4 h-4" />, label: 'Interactive Quiz' },
+                        { type: 'conclusion' as const, icon: <Check className="w-4 h-4" />, label: 'Conclusion' },
+                      ].map((item) => (
+                        <DropdownMenuItem
+                          key={item.type}
+                          onClick={() => {
+                            if (slides[currentSlide]) {
+                              updateSlideType(slides[currentSlide].id, item.type);
+                              toast.success(`Switched layout to ${item.label}`);
+                            }
+                          }}
+                          className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                            slides[currentSlide]?.type === item.type
+                              ? 'bg-[#2563EB] text-white'
+                              : 'text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {item.icon}
+                          <span>{item.label}</span>
+                          {slides[currentSlide]?.type === item.type && (
+                            <Check className="w-3.5 h-3.5 ml-auto" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
 
-                  {/* Right: AI Magic Rewrite with enhanced animations */}
-                  <motion.button
+                {/* Right: Generate Image, Speaker Notes & AI Rewrite */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsImageModalOpen(true)}
+                    className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] flex items-center gap-1.5 transition-all cursor-pointer"
+                    title="Generate or customize AI visual for this slide"
+                  >
+                    <Image className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span>Generate Image</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowNotes(!showNotes)}
+                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                      showNotes
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-[#F2F6F5] border-slate-200/90 text-slate-600 hover:text-[#152036]'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Speaker Notes</span>
+                  </button>
+
+                  <button
+                    type="button"
                     disabled={isGenerating || !slides[currentSlide]}
                     onClick={async () => {
                       const slide = slides[currentSlide];
                       if (!slide) return;
                       setIsGenerating(true);
-                      toast.info('✨ Synthesis in progress...');
+                      toast.info('Synthesizing slide copy...');
                       try {
                         const result = await rewriteSlideContent(
-                          slide.content, slide.title, slide.type, topic
+                          slide.content,
+                          slide.title,
+                          slide.type,
+                          topic
                         );
                         updateSlideTitle(slide.id, result.title);
                         updateSlideContent(slide.id, result.content);
                         savePresentation();
-                        toast.success('Slide synthesized successfully');
+                        toast.success('Slide synthesized!');
                       } catch {
                         toast.error('Synthesis failed');
                       } finally {
                         setIsGenerating(false);
                       }
                     }}
-                    className="h-12 px-8 rounded-2xl text-[10px] font-black uppercase tracking-[0.3em] bg-gradient-to-r from-[#004ac6] to-violet-600 text-white relative overflow-hidden group/rewrite flex items-center gap-3 disabled:opacity-40 disabled:grayscale"
-                    variants={buttonHoverVariants}
-                    whileHover="hover"
-                    whileTap="tap"
-                    animate={isGenerating ? "animate" : "initial"}
+                    className="h-9 px-4 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-50"
                   >
-                    {/* Animated background effect */}
-                    <motion.div
-                      className="absolute inset-0 bg-gradient-to-r from-primary/20 to-violet-500/20"
-                      initial={{ x: '-100%' }}
-                      animate={{ x: isGenerating ? '100%' : '-100%' }}
-                      transition={{
-                        duration: isGenerating ? 1.5 : 0,
-                        repeat: isGenerating ? Infinity : 0,
-                        ease: "linear"
-                      }}
-                    />
-                    
-                    {/* Glow effect */}
-                    <motion.div
-                      className="absolute inset-0 rounded-2xl"
-                      variants={glowPulseVariants}
-                      animate="animate"
-                      transition={{
-                        duration: 2,
-                        repeat: Infinity,
-                        repeatType: "reverse"
-                      }}
-                    />
-                    
                     {isGenerating ? (
-                      <>
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                        >
-                          <Loader2 className="w-5 h-5" />
-                        </motion.div>
-                        <span className="relative">Processing...</span>
-                      </>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <>
-                        <motion.div
-                          whileHover={{ rotate: 15 }}
-                          transition={{ type: "spring", stiffness: 300 }}
-                        >
-                          <Wand2 className="w-5 h-5" />
-                        </motion.div>
-                        <span className="relative">Nucleus Rewrite</span>
-                      </>
+                      <Wand2 className="w-3.5 h-3.5" />
                     )}
-                    
-                    {/* Particle effect on hover */}
-                    <div className="absolute inset-0 overflow-hidden opacity-0 group-hover/rewrite:opacity-100 transition-opacity">
-                      {[...Array(3)].map((_, i) => (
-                        <motion.div
-                          key={i}
-                          className="absolute w-1 h-1 bg-white rounded-full"
-                          initial={{ y: 10, x: i * 10, opacity: 0 }}
-                          whileHover={{
-                            y: -20,
-                            opacity: [0, 1, 0],
-                            transition: {
-                              duration: 0.8,
-                              delay: i * 0.1,
-                              repeat: Infinity
-                            }
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </motion.button>
-                </motion.div>
+                    <span>AI Rewrite</span>
+                  </button>
+                </div>
+              </div>
 
-                <div id="slide-preview-container" className="relative aspect-video bg-gradient-to-br from-white to-surface/30 rounded-[2.5rem] overflow-hidden border border-on-surface/10 group/preview shadow-[0_40px_100px_rgba(0,0,0,0.05)] backdrop-blur-sm">
-                  <AnimatePresence mode="wait" custom={slideDirection}>
-                    <motion.div
-                      key={slides[currentSlide]?.id || 'empty'}
-                      custom={slideDirection}
-                      variants={slideVariants}
-                      initial="enter"
-                      animate="center"
-                      exit="exit"
-                      transition={{
-                        duration: 0.3,
-                        ease: [0.22, 1, 0.36, 1] as any,
-                        opacity: { duration: 0.2 }
-                      }}
-                      className="w-full h-full"
-                    >
-                      {slides.length > 0 && currentSlide >= 0 && currentSlide < slides.length && slides[currentSlide] && (
-                        <SlideWrapper>
-                          {renderSlideContent(slides[currentSlide])}
-                        </SlideWrapper>
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
-
-                  {/* Slide navigation with enhanced animations */}
-                  <div className="absolute inset-0 flex items-center justify-between px-8 opacity-0 group-hover/preview:opacity-100 transition-all duration-300 pointer-events-none">
-                    <motion.button
-                      whileHover={{ scale: 1.15, rotate: -5 }}
-                      whileTap={{ scale: 0.9 }}
-                      className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white to-white/80 border border-white/20 shadow-[0_20px_60px_rgba(0,74,198,0.2)] backdrop-blur-xl pointer-events-auto transition-all disabled:opacity-20 disabled:cursor-not-allowed flex items-center justify-center text-on-surface/60 hover:text-primary group/nav"
-                      onClick={() => handleSlideChange(Math.max(0, currentSlide - 1))}
-                      disabled={currentSlide === 0}
-                    >
-                      <ChevronRight className="w-8 h-8 rotate-180 group-hover/nav:scale-110 transition-transform" />
-                      <motion.div
-                        className="absolute inset-0 rounded-2xl bg-gradient-to-r from-primary/5 to-transparent opacity-0 group-hover/nav:opacity-100 transition-opacity"
-                        initial={false}
-                      />
-                    </motion.button>
-                    <motion.button
-                      whileHover={{ scale: 1.15, rotate: 5 }}
-                      whileTap={{ scale: 0.9 }}
-                      className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white to-white/80 border border-white/20 shadow-[0_20px_60px_rgba(0,74,198,0.2)] backdrop-blur-xl pointer-events-auto transition-all disabled:opacity-20 disabled:cursor-not-allowed flex items-center justify-center text-on-surface/60 hover:text-primary group/nav"
-                      onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))}
-                      disabled={currentSlide === slides.length - 1}
-                    >
-                      <ChevronRight className="w-8 h-8 group-hover/nav:scale-110 transition-transform" />
-                      <motion.div
-                        className="absolute inset-0 rounded-2xl bg-gradient-to-l from-primary/5 to-transparent opacity-0 group-hover/nav:opacity-100 transition-opacity"
-                        initial={false}
-                      />
-                    </motion.button>
-                  </div>
-
-                  {/* Enhanced slide counter badge */}
-                  <motion.div
-                    className="absolute bottom-6 left-6 bg-gradient-to-r from-white/95 to-white/85 border border-white/20 px-5 py-2 rounded-full text-[9px] font-black uppercase tracking-[0.2em] text-primary shadow-[0_10px_30px_rgba(0,74,198,0.15)] backdrop-blur-xl pointer-events-none flex items-center gap-3"
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: 0.2 }}
+              {/* ── Active 16:9 Slide Stage Framed in Crisp Gallery Shadow ── */}
+              <TiltCard maxTilt={2} scale={1.003} glare={false} className="w-full rounded-3xl">
+                <div className="bg-white p-2.5 sm:p-3.5 rounded-3xl border border-slate-200/90 shadow-[0_25px_70px_rgba(21,32,54,0.09)]">
+                  <div
+                    id="slide-preview-container"
+                    className="relative aspect-video bg-white rounded-2xl overflow-hidden border border-slate-200/70 group/preview"
                   >
-                    <motion.div
-                      className="w-2 h-2 rounded-full bg-gradient-to-r from-primary to-violet-500"
-                      animate={{
-                        scale: [1, 1.5, 1],
-                        opacity: [0.7, 1, 0.7]
-                      }}
-                      transition={{
-                        duration: 2,
-                        repeat: Infinity,
-                        ease: "easeInOut"
-                      }}
-                    />
-                    <span className="text-xs">Active Node {currentSlide + 1} of {slides.length}</span>
-                    <motion.div
-                      className="w-16 h-1 bg-white/30 rounded-full overflow-hidden"
-                      initial={{ width: 0 }}
-                      animate={{ width: 16 }}
-                      transition={{ delay: 0.5 }}
-                    >
+                    <AnimatePresence mode="wait" custom={slideDirection}>
                       <motion.div
-                        className="h-full bg-gradient-to-r from-primary to-violet-500"
-                        initial={{ x: '-100%' }}
-                        animate={{ x: '0%' }}
+                        key={slides[currentSlide]?.id || 'empty'}
+                        custom={slideDirection}
+                        variants={slideVariants}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
                         transition={{
-                          duration: 1.5,
-                          repeat: Infinity,
-                          ease: "linear"
+                          duration: 0.25,
+                          ease: [0.22, 1, 0.36, 1] as any,
                         }}
-                      />
-                    </motion.div>
-                  </motion.div>
-                </div>
+                        className="w-full h-full"
+                      >
+                        {slides.length > 0 &&
+                          currentSlide >= 0 &&
+                          currentSlide < slides.length &&
+                          slides[currentSlide] && (
+                            <SlideWrapper>
+                              {renderSlideContent(slides[currentSlide])}
+                            </SlideWrapper>
+                          )}
+                      </motion.div>
+                    </AnimatePresence>
 
-                <div className="flex items-center justify-end gap-3">
-                  <button 
-                    onClick={() => setShowNotes(!showNotes)}
-                    className={`h-10 px-5 rounded-xl text-[9px] font-black uppercase tracking-[0.2em] transition-all flex items-center gap-2 ${showNotes ? 'bg-primary text-white shadow-lg' : 'bg-white border border-on-surface/5 text-on-surface/40 hover:text-primary'}`}
-                  >
-                    <FileText className="w-4 h-4" /> Script Notes
-                  </button>
-                  <button 
-                    onClick={() => handleShare()}
-                    className="h-10 px-5 rounded-xl text-[9px] font-black uppercase tracking-[0.2em] bg-white border border-on-surface/5 text-on-surface/40 hover:text-primary transition-all flex items-center gap-2"
-                  >
-                    <Share2 className="w-4 h-4" /> Broadcast
-                  </button>
-                </div>
-
-                {showNotes && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, ease: "circOut" }}
-                    className="relative mt-8 group"
-                  >
-                    <div className="no-line-card bg-surface-container-low border border-white p-10 shadow-2xl overflow-hidden">
-                      <div className="flex items-center gap-4 mb-8">
-                        <div className="w-12 h-12 rounded-2xl bg-primary/5 flex items-center justify-center border border-primary/20">
-                           <FileText className="w-6 h-6 text-primary" />
-                        </div>
-                        <div>
-                           <h4 className="font-black text-[10px] uppercase tracking-[0.3em] text-primary mb-1">Synthesis Insights</h4>
-                           <div className="flex items-center gap-2">
-                              <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                              <span className="text-[9px] font-black text-on-surface/30 uppercase tracking-widest leading-none">Neural Scripting Engine</span>
-                           </div>
-                        </div>
-                      </div>
-
-                      <div className="relative">
-                        <Quote className="absolute -top-3 -left-3 w-10 h-10 text-primary/10" />
-                        <Textarea
-                          value={slides[currentSlide]?.speakerNotes || ''}
-                          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
-                            const newSlides = [...slides];
-                            newSlides[currentSlide] = {
-                              ...newSlides[currentSlide],
-                              speakerNotes: e.target.value
-                            };
-                            setSlides(newSlides);
-                          }}
-                          placeholder="Initialize speaker synthesis..."
-                          className="w-full min-h-[160px] bg-white border border-on-surface/5 rounded-[1.5rem] text-lg leading-relaxed text-on-surface/80 font-medium italic tracking-tight p-8 focus-visible:ring-1 focus-visible:ring-primary/20 focus-visible:ring-offset-0 resize-none shadow-sm"
-                        />
-                      </div>
-
-                      <div className="mt-8 pt-8 border-t border-on-surface/5 flex items-center justify-between">
-                         <div className="flex -space-x-3">
-                            {[1,2,3].map(i => (
-                              <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-surface flex items-center justify-center overflow-hidden">
-                                <User className="w-4 h-4 text-on-surface/20" />
-                              </div>
-                            ))}
-                         </div>
-                         <div className="flex items-center gap-3">
-                           <button 
-                             onClick={() => {
-                               navigator.clipboard.writeText(slides[currentSlide]?.speakerNotes || '');
-                               toast.success('Script copied to clipboard!');
-                             }}
-                             className="h-10 px-5 text-[9px] font-black uppercase tracking-[0.2em] text-on-surface/30 hover:text-primary transition-all flex items-center gap-2 bg-on-surface/5 rounded-xl"
-                           >
-                             <Copy className="w-4 h-4" /> Copy Protocol
-                           </button>
-                           <button 
-                             onClick={handleRefineScript}
-                             disabled={isGenerating}
-                             className="h-10 px-5 text-[9px] font-black uppercase tracking-[0.2em] text-white bg-primary signature-glow transition-all rounded-xl flex items-center gap-2 hover:scale-[1.05] disabled:opacity-40"
-                           >
-                             Refine Script <Sparkles className="w-3.5 h-3.5" />
-                           </button>
-                         </div>
-                      </div>
+                    {/* Subtle Keyboard Shortcut Hint on Hover */}
+                    <div className="absolute top-4 right-4 opacity-0 group-hover/preview:opacity-95 transition-opacity pointer-events-none bg-white/90 border border-slate-200 backdrop-blur-md text-[#152036] text-[10px] font-mono px-3 py-1 rounded-full shadow-sm flex items-center gap-2">
+                      <span className="text-[#2563EB] font-semibold">← / →</span> Navigate
+                      <span className="text-slate-300">·</span>
+                      <span className="text-[#10B981] font-semibold">F</span> Fullscreen
                     </div>
-                  </motion.div>
-                )}
-             </div>
-          </div>
+                  </div>
+                </div>
+              </TiltCard>
 
-          {/* Sidebar / Thumbnails */}
-          <div className="w-80 border-l border-on-surface/5 bg-surface flex flex-col p-6 overflow-y-auto relative z-10">
-             <div className="flex items-center justify-between mb-8 px-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-on-surface/40">Architectural Nodes</span>
-                <span className="text-[9px] font-black text-primary bg-primary/5 px-3 py-1 rounded-full border border-primary/10 tracking-widest">{slides.length} NODES</span>
-             </div>
-             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                <SortableContext items={slides.map(s => s.id)} strategy={verticalListSortingStrategy}>
-                   <div className="flex flex-col gap-4">
-                      {slides.map((slide, index) => (
-                        <SortableThumbnail
-                          key={slide.id}
-                          slide={slide}
-                          index={index}
-                          isActive={currentSlide === index}
-                          onClick={() => setCurrentSlide(index)}
-                        />
-                      ))}
-                   </div>
-                </SortableContext>
-             </DndContext>
+              {/* Speaker Notes Panel */}
+              {showNotes && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-md"
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2.5">
+                      <Quote className="w-4 h-4 text-[#2563EB]" />
+                      <span className="text-xs font-semibold text-[#152036]">
+                        Presenter Teleprompter Notes
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard
+                            ?.writeText(slides[currentSlide]?.speakerNotes || '')
+                            .catch(() => {});
+                          toast.success('Notes copied to clipboard');
+                        }}
+                        className="h-8 px-3 rounded-lg bg-[#F2F6F5] border border-slate-200 text-xs font-medium text-slate-600 hover:text-[#152036] flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" /> Copy
+                      </button>
+                      <button
+                        onClick={handleRefineScript}
+                        disabled={isGenerating}
+                        className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles className="w-3 h-3" /> AI Polish Script
+                      </button>
+                    </div>
+                  </div>
+                  <Textarea
+                    value={slides[currentSlide]?.speakerNotes || ''}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+                      const newSlides = [...slides];
+                      newSlides[currentSlide] = {
+                        ...newSlides[currentSlide],
+                        speakerNotes: e.target.value,
+                      };
+                      setSlides(newSlides);
+                    }}
+                    placeholder="Add talking points or speaker cues for this slide..."
+                    className="w-full min-h-[110px] bg-[#F8FAFC] border border-slate-200 rounded-xl text-sm leading-relaxed text-[#152036] p-4 focus-visible:ring-1 focus-visible:ring-[#2563EB] resize-none"
+                  />
+                </motion.div>
+              )}
+            </div>
           </div>
         </div>
-        {/* Offscreen / Background Stage for PDF Rendering */}
+
+        {/* ── FLOATING DAYLIGHT FROSTED BOTTOM TOOLBAR ── */}
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] max-w-[96vw]">
+          <div className="bg-white/95 border border-slate-200/90 backdrop-blur-xl shadow-[0_16px_40px_rgba(21,32,54,0.12)] rounded-2xl px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-2.5 overflow-x-auto scrollbar-none">
+            {/* 1. Prev / Next Slide Navigation */}
+            <div className="flex items-center gap-1 bg-[#F2F6F5] border border-slate-200/80 rounded-xl p-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleSlideChange(Math.max(0, currentSlide - 1))}
+                disabled={currentSlide === 0}
+                className="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-[#152036] disabled:opacity-30 transition-colors cursor-pointer"
+                title="Previous Slide (←)"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="px-2 text-xs font-mono text-[#2563EB] font-semibold whitespace-nowrap">
+                {String(currentSlide + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))}
+                disabled={currentSlide === slides.length - 1}
+                className="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-[#152036] disabled:opacity-30 transition-colors cursor-pointer"
+                title="Next Slide (→)"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="h-5 w-px bg-slate-200 shrink-0" />
+
+            {/* 2. AI Image Studio */}
+            <button
+              type="button"
+              onClick={() => setIsImageModalOpen(true)}
+              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] inline-flex items-center gap-2 whitespace-nowrap transition-all shrink-0 cursor-pointer"
+              title="Open AI Image Studio"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span className="hidden sm:inline">AI Image Studio</span>
+            </button>
+
+            {/* 3. Theme Switcher */}
+            <div className="shrink-0">
+              <ThemeSwitcher />
+            </div>
+
+            {/* 4. Speaker Notes Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowNotes(!showNotes)}
+              className={`h-9 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                showNotes
+                  ? 'bg-blue-50 border-blue-200 text-[#2563EB]'
+                  : 'bg-[#F2F6F5] hover:bg-slate-200/70 border-slate-200/90 text-[#152036]'
+              }`}
+              title="Toggle Speaker Notes"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span className="hidden lg:inline">Notes</span>
+            </button>
+
+            {/* 5. Present */}
+            <button
+              type="button"
+              onClick={() => {
+                setPresenterMode(true);
+                if (!document.fullscreenElement) {
+                  document.documentElement.requestFullscreen().catch(() => {});
+                }
+              }}
+              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] hover:text-emerald-700 inline-flex items-center gap-2 whitespace-nowrap transition-all shrink-0 cursor-pointer"
+              title="Launch Fullscreen Presenter Mode (F)"
+            >
+              <Play className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+              <span className="hidden sm:inline">Present</span>
+            </button>
+
+            <div className="h-5 w-px bg-slate-200 shrink-0" />
+
+            {/* 6. Export PDF */}
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={isExportingPdf || isGenerating}
+              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 disabled:opacity-50 cursor-pointer"
+              title="Export Presentation as Widescreen PDF"
+            >
+              {isExportingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB] shrink-0" />
+              ) : (
+                <FileText className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              )}
+              <span>Export PDF</span>
+            </button>
+
+            {/* 7. Export PPTX */}
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={isGenerating || isExportingPdf}
+              className="h-9 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 shadow-sm disabled:opacity-50 cursor-pointer"
+              title="Export Presentation as PowerPoint (.pptx)"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span>Export PPTX</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Offscreen Stage for PDF Rendering */}
         {isExportingPdf && exportingSlide && (
           <div
             ref={pdfStageRef}
@@ -834,7 +912,7 @@ function App() {
               height: '675px',
               zIndex: 9998,
               overflow: 'hidden',
-              backgroundColor: '#000000',
+              backgroundColor: '#FFFFFF',
             }}
           >
             <div style={{ width: '1200px', height: '675px', position: 'relative' }}>
@@ -845,35 +923,54 @@ function App() {
 
         {/* PDF Export Progress Modal */}
         {isExportingPdf && (
-          <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md flex flex-col items-center justify-center p-6 text-white">
-            <div className="max-w-md w-full p-8 rounded-3xl bg-zinc-900 border border-white/10 shadow-2xl flex flex-col items-center text-center space-y-5">
-              <div className="w-16 h-16 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center shadow-lg shadow-rose-500/10">
-                <FileText className="w-8 h-8" />
+          <div className="fixed inset-0 z-[9999] bg-[#152036]/30 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-[#152036]">
+            <div className="max-w-md w-full p-8 rounded-3xl bg-white border border-slate-200 shadow-2xl flex flex-col items-center text-center space-y-5">
+              <div className="w-14 h-14 rounded-2xl bg-blue-50 text-[#2563EB] border border-blue-100 flex items-center justify-center">
+                <FileText className="w-7 h-7" />
               </div>
               <div>
-                <h3 className="text-xl font-bold tracking-tight">Exporting Presentation to PDF</h3>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Rendering slide {pdfExportProgress.current} of {pdfExportProgress.total} with jsPDF
+                <h3 className="text-lg font-bold tracking-tight text-[#152036]">
+                  Exporting Widescreen PDF
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Rendering slide {pdfExportProgress.current} of {pdfExportProgress.total}
                 </p>
               </div>
-              <div className="w-full bg-zinc-800 rounded-full h-3 overflow-hidden p-0.5 border border-white/5">
+              <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
                 <div
-                  className="bg-gradient-to-r from-rose-500 via-pink-500 to-violet-500 h-full rounded-full transition-all duration-300"
+                  className="bg-[#2563EB] h-full rounded-full transition-all duration-300"
                   style={{
-                    width: `${(pdfExportProgress.current / Math.max(1, pdfExportProgress.total)) * 100}%`,
+                    width: `${
+                      (pdfExportProgress.current / Math.max(1, pdfExportProgress.total)) * 100
+                    }%`,
                   }}
                 />
-              </div>
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
-                <span>Generating widescreen 16:9 pages...</span>
               </div>
             </div>
           </div>
         )}
 
-        <MobileNav view={view} setView={setView} />
-        {isShareModalOpen && <ShareModal isOpen={isShareModalOpen} onClose={() => setIsShareModalOpen(false)} url={shareUrl} />}
+        {isShareModalOpen && (
+          <ShareModal
+            isOpen={isShareModalOpen}
+            onClose={() => setIsShareModalOpen(false)}
+            url={shareUrl}
+          />
+        )}
+        {isImageModalOpen && (
+          <GenerateImageModal
+            isOpen={isImageModalOpen}
+            onClose={() => setIsImageModalOpen(false)}
+            activeSlide={slides[currentSlide]}
+          />
+        )}
+        <SavedDecksDrawer
+          isOpen={isSavedDecksOpen}
+          onClose={() => setIsSavedDecksOpen(false)}
+          onOpenDeck={handleOpenSavedDeck}
+          onCreateNew={resetGenerator}
+          currentDeckId={currentPresentationId}
+        />
         <Toaster />
       </div>
     );
@@ -882,85 +979,96 @@ function App() {
   if (view === 'pricing') {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-[#F6F3EE] text-[#14130F] relative font-sans">
+        <div className="min-h-screen bg-[#F2F6F5] text-[#152036] relative font-sans">
           <Pricing onBack={() => setView('landing')} onSignUp={() => setIsSignInOpen(true)} />
-          <MobileNav view={view} setView={setView} />
           <Toaster />
         </div>
       </Suspense>
     );
   }
 
-  // Default Landing View
+  // Default Landing View (Daylight Dimensional Minimalism)
   return (
-    <div className="min-h-screen bg-[#F6F3EE] text-[#14130F] font-sans relative">
-      <LandingPage 
-        onGetStarted={handleCreatePrompt} 
-        onSignIn={() => setIsSignInOpen(true)}
-        user={user}
-        setView={setView}
+    <div className="min-h-screen bg-[#F2F6F5] text-[#152036] font-sans relative">
+      <CursorRing />
+      <LandingPage
+        topic={topic}
+        setTopic={setTopic}
+        description={description}
+        setDescription={setDescription}
         selectedTemplate={selectedTemplate}
         setSelectedTemplate={setSelectedTemplate}
         templates={templates}
-      >
-        <GeneratorSection 
-          topic={topic}
-          setTopic={setTopic}
-          description={description}
-          setDescription={setDescription}
-          selectedTemplate={selectedTemplate}
-          setSelectedTemplate={setSelectedTemplate}
-          templates={templates}
-          handleGenerate={handleGenerate}
-          isGenerating={isGenerating}
-          generationProgress={generationProgress}
-        />
-      </LandingPage>
+        handleGenerate={handleGenerate}
+        isGenerating={isGenerating}
+        generationProgress={generationProgress}
+        setCurrentView={(nextView) => {
+          if (nextView === 'signin') {
+            setIsSignInOpen(true);
+          } else {
+            setView(nextView);
+          }
+        }}
+        onOpenSavedDecks={() => setIsSavedDecksOpen(true)}
+        onLoadDemoDeck={handleOpenSavedDeck}
+        savedDecksCount={savedDecksCount}
+        currentUser={user}
+      />
 
-      {/* Global Overlays & Modals */}
       {isShareModalOpen && (
-        <ShareModal 
-          isOpen={isShareModalOpen} 
-          onClose={() => setIsShareModalOpen(false)} 
-          url={shareUrl} 
+        <ShareModal
+          isOpen={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          url={shareUrl}
         />
       )}
-      
-      <MobileNav view={view} setView={setView} />
+
+      <SavedDecksDrawer
+        isOpen={isSavedDecksOpen}
+        onClose={() => setIsSavedDecksOpen(false)}
+        onOpenDeck={handleOpenSavedDeck}
+        onCreateNew={resetGenerator}
+        currentDeckId={currentPresentationId}
+      />
+
       <Toaster />
     </div>
   );
 }
 
-// Fixed ShareModal outside of App
-function ShareModal({ isOpen, onClose, url }: { isOpen: boolean; onClose: () => void; url: string }) {
+function ShareModal({
+  isOpen,
+  onClose,
+  url,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  url: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    toast.success('System link copied');
+    toast.success('Presentation link copied');
   };
 
   const shareLinks = [
-    { 
-      icon: <Twitter className="w-5 h-5 text-[#1DA1F2]" />, 
-      label: 'Twitter', 
-      color: 'bg-[#1DA1F2]/5', 
-      href: `https://twitter.com/intent/tweet?text=Synthesized with SlideAI&url=${encodeURIComponent(url)}` 
+    {
+      icon: <Twitter className="w-5 h-5 text-[#00A3FF]" />,
+      label: 'Twitter',
+      href: `https://twitter.com/intent/tweet?text=Created with SlideAI Studio&url=${encodeURIComponent(url)}`,
     },
-    { 
-      icon: <Linkedin className="w-5 h-5 text-[#0077B5]" />, 
-      label: 'LinkedIn', 
-      color: 'bg-[#0077B5]/5', 
-      href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}` 
+    {
+      icon: <Linkedin className="w-5 h-5 text-[#2563EB]" />,
+      label: 'LinkedIn',
+      href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
     },
-    { 
-      icon: <MessageCircle className="w-5 h-5 text-[#25D366]" />, 
-      label: 'WhatsApp', 
-      color: 'bg-[#25D366]/5', 
-      href: `https://wa.me/?text=${encodeURIComponent('Check my SlideAI synthesis: ' + url)}` 
+    {
+      icon: <MessageCircle className="w-5 h-5 text-[#10B981]" />,
+      label: 'WhatsApp',
+      href: `https://wa.me/?text=${encodeURIComponent('View my SlideAI deck: ' + url)}`,
     },
   ];
 
@@ -973,80 +1081,77 @@ function ShareModal({ isOpen, onClose, url }: { isOpen: boolean; onClose: () => 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-on-surface/5 backdrop-blur-md"
+            className="absolute inset-0 bg-[#152036]/25 backdrop-blur-sm"
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 30 }}
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 30 }}
-            className="relative w-full max-w-xl bg-surface border border-white rounded-[3rem] p-12 shadow-[0_50px_100px_rgba(0,0,0,0.1)] overflow-hidden font-sans"
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="relative w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-8 shadow-[0_25px_70px_rgba(21,32,54,0.14)] overflow-hidden font-sans text-[#152036]"
           >
-            <div className="grain-overlay opacity-[0.03]" />
-            
-            {/* Header */}
-            <div className="flex items-center justify-between mb-10 relative z-10">
-              <div className="flex items-center gap-6">
-                <div className="w-16 h-16 rounded-2xl bg-primary/5 flex items-center justify-center border border-primary/10">
-                  <Share2 className="w-8 h-8 text-primary" />
+            <div className="flex items-center justify-between mb-6 relative z-10">
+              <div className="flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-blue-50 flex items-center justify-center border border-blue-100">
+                  <Share2 className="w-5 h-5 text-[#2563EB]" />
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-3xl font-bold tracking-tight text-on-surface">Universal Share</h3>
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface/20">Collective Synthesis Node</p>
+                <div>
+                  <h3 className="text-lg font-bold tracking-tight text-[#152036]">
+                    Share Presentation
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Direct Workspace Link
+                  </p>
                 </div>
               </div>
-              <button onClick={onClose} className="w-12 h-12 rounded-full hover:bg-on-surface/5 flex items-center justify-center text-on-surface/20 hover:text-on-surface transition-all">
-                <X className="w-6 h-6" />
+              <button
+                onClick={onClose}
+                className="w-8 h-8 rounded-full bg-[#F2F6F5] border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#152036] transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-10 relative z-10">
-              {/* Link Logic Area */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between px-2">
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface/40">Projection Access Key</p>
-                  <span className="text-[9px] items-center gap-2 flex text-primary bg-primary/5 px-4 py-1.5 rounded-full border border-primary/10 uppercase font-black tracking-widest">
-                    <Check className="w-3 h-3" /> Live Protocol
-                  </span>
+            <div className="space-y-6 relative z-10">
+              <div className="flex gap-2.5">
+                <div className="flex-1 bg-[#F8FAFC] border border-slate-200 rounded-xl px-4 py-3 text-xs font-mono text-slate-600 truncate">
+                  {url}
                 </div>
-                <div className="flex gap-4">
-                  <div className="flex-1 bg-on-surface/5 border border-on-surface/5 rounded-2xl px-6 py-5 text-sm text-on-surface/60 font-medium truncate">
-                    {url}
-                  </div>
-                  <button 
-                    onClick={handleCopy}
-                    className={`h-16 rounded-2xl px-8 font-black text-[10px] uppercase tracking-[0.2em] transition-all shadow-xl ${copied ? 'bg-emerald-500 text-white' : 'bg-primary text-white signature-glow'}`}
-                  >
-                    {copied ? 'Copied' : 'Transfer'}
-                  </button>
-                </div>
+                <button
+                  onClick={handleCopy}
+                  className={`px-5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
+                    copied
+                      ? 'bg-[#10B981] text-white'
+                      : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
+                  }`}
+                >
+                  {copied ? 'Copied' : 'Copy Link'}
+                </button>
               </div>
 
-              {/* Social Channels */}
-              <div className="grid grid-cols-3 gap-6">
+              <div className="grid grid-cols-3 gap-3">
                 {shareLinks.map((share) => (
-                  <a 
-                    key={share.label} 
-                    href={share.href} 
-                    target="_blank" 
+                  <a
+                    key={share.label}
+                    href={share.href}
+                    target="_blank"
                     rel="noopener noreferrer"
-                    className="flex flex-col items-center gap-3 group animate-reveal"
+                    className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-[#F8FAFC] hover:bg-blue-50/50 border border-slate-200 hover:border-blue-200 transition-all"
                   >
-                    <div className={`w-16 h-16 rounded-[1.5rem] ${share.color} flex items-center justify-center transition-all group-hover:scale-110 group-hover:rotate-3 shadow-lg border border-on-surface/5`}>
-                      {share.icon}
-                    </div>
-                    <span className="text-[9px] font-black text-on-surface/30 uppercase tracking-[0.2em] group-hover:text-primary transition-colors">{share.label}</span>
+                    {share.icon}
+                    <span className="text-xs font-semibold text-[#152036]">{share.label}</span>
                   </a>
                 ))}
               </div>
 
-              {/* Visual ID / QR Node */}
-              <div className="bg-surface-container-low border border-white rounded-[2rem] p-8 flex items-center gap-8 group">
-                <div className="w-24 h-24 bg-white rounded-2xl p-3 flex items-center justify-center shrink-0 shadow-xl border border-on-surface/5 transition-transform group-hover:scale-105">
-                  <QrCode className="w-full h-full text-on-surface" />
+              <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 flex items-center gap-4">
+                <div className="w-12 h-12 bg-white rounded-xl p-2 border border-slate-200 flex items-center justify-center shrink-0">
+                  <QrCode className="w-full h-full text-[#152036]" />
                 </div>
-                <div className="space-y-2">
-                  <h4 className="text-xl font-bold tracking-tight text-on-surface">Identity Badge</h4>
-                  <p className="text-sm text-on-surface/40 font-medium leading-relaxed">Broadcast your synthesis via high-fidelity visual nodes for instant mobile access.</p>
+                <div>
+                  <h4 className="text-xs font-semibold text-[#152036]">Instant Mobile Handoff</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                    Scan to open this presentation deck on mobile or secondary display.
+                  </p>
                 </div>
               </div>
             </div>

@@ -12,14 +12,13 @@ export function SlideWrapper({ children }: SlideWrapperProps) {
     const updateScale = () => {
       if (!containerRef.current) return;
       const { clientWidth, clientHeight } = containerRef.current;
-      const baseWidth = 1200; // Standard base width for scaling
-      const baseHeight = 675; // 16:9 aspect ratio
-      
+      if (clientWidth === 0 || clientHeight === 0) return;
+      const baseWidth = 1200;
+      const baseHeight = 675;
+
       const scaleX = clientWidth / baseWidth;
       const scaleY = clientHeight / baseHeight;
-      const newScale = Math.min(scaleX, scaleY);
-      
-      setScale(newScale);
+      setScale(Math.min(scaleX, scaleY));
     };
 
     const resizeObserver = new ResizeObserver(updateScale);
@@ -32,15 +31,17 @@ export function SlideWrapper({ children }: SlideWrapperProps) {
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full h-full relative overflow-hidden flex items-center justify-center p-4">
-      <div 
-        className="bg-background shadow-2xl overflow-hidden"
-        style={{ 
-          width: '1200px', 
-          height: '675px', 
-          transform: `scale(${scale * 0.95})`, // 0.95 to add a small margin
+    <div ref={containerRef} className="w-full h-full relative overflow-hidden">
+      <div
+        className="overflow-hidden"
+        style={{
+          width: '1200px',
+          height: '675px',
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: `translate(-50%, -50%) scale(${scale})`,
           transformOrigin: 'center center',
-          flexShrink: 0
         }}
       >
         {children}

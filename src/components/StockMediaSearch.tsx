@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
-import { Search, Image as ImageIcon, X, Check, Star } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Search, Image as ImageIcon, X, Check, Sparkles } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
+import { generateProceduralSlideImage } from '@/lib/proceduralImageGenerator';
+import { useSlideStore } from '@/store/slideStore';
 
 interface StockMediaSearchProps {
   onSelect: (url: string, type: 'image' | 'icon') => void;
@@ -9,111 +11,187 @@ interface StockMediaSearchProps {
 }
 
 const COMMON_CATEGORIES = [
-  'Technology', 'Business', 'Abstract', 'Nature', 'Architecture', 'Teamwork', 'Innovation'
+  'All',
+  'Architecture',
+  'Technology',
+  'Data & AI',
+  'Executive',
+  'Editorial',
 ];
 
-// Curated high-quality Unsplash IDs for common presentation topics
-const CURATED_IMAGES = [
-  { id: '1518770660439-4636190af475', title: 'Circuit Board', category: 'Technology' },
-  { id: '1488590528505-98d2b595844a', title: 'Laptop', category: 'Technology' },
-  { id: '1451187580459-43490279c0fa', title: 'Earth from Space', category: 'Technology' },
-  { id: '1550751827-4bd374c3f58b', title: 'Cyber Security', category: 'Technology' },
-  { id: '1486406146926-c627a92ad1ab', title: 'Skyscraper', category: 'Business' },
-  { id: '1454165833222-d1d2265f7705', title: 'Meeting', category: 'Business' },
-  { id: '1507679799987-c7377f5da5b2', title: 'Networking', category: 'Business' },
-  { id: '1522202176988-66273c2fd55f', title: 'Collaboration', category: 'Teamwork' },
-  { id: '1504384308090-c894fdcc538d', title: 'Workspace', category: 'Business' },
-  { id: '1557683316-973673baf926', title: 'Gradient Abstract', category: 'Abstract' },
-  { id: '1579546929518-9e396f3cc809', title: 'Mesh Gradient', category: 'Abstract' },
-  { id: '1464822759023-fed622ff2c3b', title: 'Mountains', category: 'Nature' },
-  { id: '1470770841072-f978cf4d019e', title: 'Landscape', category: 'Nature' },
+const CURATED_VISUALS = [
+  {
+    id: 'sys-cloud-arch',
+    title: 'Cloud Microservice Topology',
+    category: 'Architecture',
+    prompt: '3D isometric cloud system architecture diagram with interconnected microservice nodes and data conduits',
+    style: 'System Architecture Diagram',
+  },
+  {
+    id: 'neural-core-mesh',
+    title: 'Autonomous AI Neural Mesh',
+    category: 'Data & AI',
+    prompt: '3D isometric render of autonomous AI neural nodes and real-time verification pipelines',
+    style: '3D Isometric Render',
+  },
+  {
+    id: 'telemetry-growth-art',
+    title: 'Enterprise ARR & Telemetry Trajectory',
+    category: 'Data & AI',
+    prompt: 'Abstract 3D data visualization of enterprise revenue growth and glowing bezier splines',
+    style: 'Abstract Data Art',
+  },
+  {
+    id: 'editorial-daylight-studio',
+    title: 'Daylight Architectural Glass Studio',
+    category: 'Editorial',
+    prompt: 'Minimalist daylight architectural glass office workspace with clean geometric proportions',
+    style: 'Editorial Photography',
+  },
+  {
+    id: 'zero-trust-security',
+    title: 'Zero-Trust Security Perimeter',
+    category: 'Technology',
+    prompt: '3D system architecture diagram of zero-trust cryptographic shield and distributed cloud clusters',
+    style: 'System Architecture Diagram',
+  },
+  {
+    id: 'global-exec-scale',
+    title: 'Global Enterprise Infrastructure',
+    category: 'Executive',
+    prompt: '3D isometric global enterprise network architecture across North America, EMEA, and APAC',
+    style: '3D Isometric Render',
+  },
 ];
 
 export function StockMediaSearch({ onSelect, onClose, initialQuery = '' }: StockMediaSearchProps) {
+  const { selectedTemplate } = useSlideStore();
   const [activeTab, setActiveTab] = useState<'images' | 'icons'>('images');
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [filteredImages, setFilteredImages] = useState(CURATED_IMAGES);
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
 
-  // For icons, we'll list common ones
   const commonIcons = [
-    'Rocket', 'Target', 'Zap', 'Shield', 'Globe', 'Cpu', 'Brain', 'Users', 
-    'LineChart', 'BarChart', 'PieChart', 'Clock', 'Mail', 'Smartphone',
-    'Database', 'Cloud', 'Layers', 'Code', 'Terminal', 'Briefcase'
+    'Rocket',
+    'Target',
+    'Zap',
+    'Shield',
+    'Globe',
+    'Cpu',
+    'Brain',
+    'Users',
+    'LineChart',
+    'BarChart',
+    'PieChart',
+    'Clock',
+    'Mail',
+    'Smartphone',
+    'Database',
+    'Cloud',
+    'Layers',
+    'Code',
+    'Terminal',
+    'Briefcase',
   ];
 
-  useEffect(() => {
-    if (activeTab === 'images') {
-      const filtered = CURATED_IMAGES.filter(img => 
-        img.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        img.category.toLowerCase().includes(searchQuery.toLowerCase())
+  const visualItems = useMemo(() => {
+    return CURATED_VISUALS.map((item) => ({
+      ...item,
+      url: generateProceduralSlideImage(item.prompt, selectedTemplate, item.style),
+    })).filter((item) => {
+      const matchesCat =
+        selectedCategory === 'All' ||
+        item.category.toLowerCase() === selectedCategory.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return matchesCat;
+      return (
+        matchesCat &&
+        (item.title.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.prompt.toLowerCase().includes(q))
       );
-      setFilteredImages(filtered);
-    }
-  }, [searchQuery, activeTab]);
+    });
+  }, [selectedTemplate, selectedCategory, searchQuery]);
 
   const handleSelect = (url: string) => {
     setSelectedItem(url);
     onSelect(url, activeTab === 'images' ? 'image' : 'icon');
-    setTimeout(onClose, 300);
+    setTimeout(onClose, 180);
   };
 
-  const getUnsplashUrl = (id: string) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&q=80&w=800`;
-
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={onClose} />
-      
-      {/* Modal */}
-      <div className="relative w-full max-w-4xl bg-[#0f1117] border border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 font-sans">
+      <div className="absolute inset-0 bg-[#152036]/35 backdrop-blur-sm" onClick={onClose} />
+
+      <div className="relative w-full max-w-4xl bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] text-[#152036]">
         {/* Header */}
-        <div className="p-6 border-b border-white/5 flex items-center justify-between bg-white/5">
+        <div className="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between bg-[#F8FAFC]">
           <div className="flex items-center gap-4">
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <Star className="w-5 h-5 text-violet-400 fill-violet-400" />
-              Stock Media
+            <h2 className="text-base font-bold text-[#152036] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#2563EB]" />
+              <span>Visual &amp; Icon Library</span>
             </h2>
-            <div className="flex bg-black/40 p-1 rounded-xl border border-white/5 ml-4">
-              <button 
+            <div className="flex bg-[#F2F6F5] p-1 rounded-xl border border-slate-200/80">
+              <button
+                type="button"
                 onClick={() => setActiveTab('images')}
-                className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === 'images' ? 'bg-violet-600 text-white shadow-lg' : 'text-zinc-400 hover:text-white'}`}
+                className={`px-3.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'images'
+                    ? 'bg-white text-[#2563EB] shadow-sm'
+                    : 'text-slate-600 hover:text-[#152036]'
+                }`}
               >
-                Images
+                16:9 Visuals
               </button>
-              <button 
+              <button
+                type="button"
                 onClick={() => setActiveTab('icons')}
-                className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === 'icons' ? 'bg-violet-600 text-white shadow-lg' : 'text-zinc-400 hover:text-white'}`}
+                className={`px-3.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === 'icons'
+                    ? 'bg-white text-[#2563EB] shadow-sm'
+                    : 'text-slate-600 hover:text-[#152036]'
+                }`}
               >
-                Icons
+                Vector Icons
               </button>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors text-zinc-400 hover:text-white">
-            <X className="w-6 h-6" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#152036] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Search Bar */}
-        <div className="p-6 bg-white/[0.02]">
-          <div className="relative group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500 group-focus-within:text-violet-400 transition-colors" />
-            <input 
+        <div className="px-6 py-4 bg-white border-b border-slate-100">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
               type="text"
-              placeholder={`Search ${activeTab === 'images' ? 'stock images...' : 'icons...'}`}
+              placeholder={
+                activeTab === 'images' ? 'Filter visual scenes...' : 'Search vector icons...'
+              }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500/50 transition-all"
+              className="w-full bg-[#F8FAFC] border border-slate-200 rounded-xl py-2.5 pl-10 pr-4 text-xs text-[#152036] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
-          
+
           {activeTab === 'images' && (
-            <div className="flex flex-wrap gap-2 mt-4">
-              {COMMON_CATEGORIES.map(cat => (
+            <div className="flex flex-wrap gap-1.5 mt-3">
+              {COMMON_CATEGORIES.map((cat) => (
                 <button
                   key={cat}
-                  onClick={() => setSearchQuery(cat)}
-                  className="px-3 py-1 rounded-full bg-white/5 border border-white/5 text-xs text-zinc-400 hover:bg-white/10 hover:text-white transition-all"
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    selectedCategory === cat
+                      ? 'bg-[#152036] text-white'
+                      : 'bg-[#F2F6F5] text-slate-600 hover:text-[#152036]'
+                  }`}
                 >
                   {cat}
                 </button>
@@ -122,54 +200,68 @@ export function StockMediaSearch({ onSelect, onClose, initialQuery = '' }: Stock
           )}
         </div>
 
-        {/* Content Area */}
-        <div className="flex-grow overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
+        {/* Grid */}
+        <div className="flex-1 overflow-y-auto p-6 bg-[#F2F6F5]/50">
           {activeTab === 'images' ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {filteredImages.map((img: any) => (
-                <div 
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {visualItems.map((img) => (
+                <div
                   key={img.id}
-                  onClick={() => handleSelect(getUnsplashUrl(img.id))}
-                  className={`group relative aspect-video rounded-2xl overflow-hidden cursor-pointer border-2 transition-all ${selectedItem === getUnsplashUrl(img.id) ? 'border-violet-500 scale-[0.98]' : 'border-transparent hover:border-white/20'}`}
+                  onClick={() => handleSelect(img.url)}
+                  className={`group relative aspect-video rounded-2xl overflow-hidden cursor-pointer border-2 bg-white shadow-sm transition-all ${
+                    selectedItem === img.url
+                      ? 'border-[#2563EB] scale-[0.99]'
+                      : 'border-white hover:border-[#2563EB]/50'
+                  }`}
                 >
-                  <img 
-                    src={getUnsplashUrl(img.id)} 
-                    alt={img.title} 
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  <img
+                    src={img.url}
+                    alt={img.title}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#152036]/85 via-transparent to-transparent flex flex-col justify-end p-3.5">
                     <span className="text-white text-xs font-bold">{img.title}</span>
-                    <span className="text-zinc-400 text-[10px]">{img.category}</span>
+                    <span className="text-sky-300 text-[10px] font-mono">{img.category}</span>
                   </div>
-                  {selectedItem === getUnsplashUrl(img.id) && (
-                    <div className="absolute inset-0 bg-violet-600/40 flex items-center justify-center">
-                      <Check className="w-10 h-10 text-white" />
+                  {selectedItem === img.url && (
+                    <div className="absolute inset-0 bg-[#2563EB]/30 flex items-center justify-center">
+                      <Check className="w-8 h-8 text-white" />
                     </div>
                   )}
                 </div>
               ))}
-              {filteredImages.length === 0 && (
-                <div className="col-span-full py-20 flex flex-col items-center justify-center text-zinc-500">
-                  <ImageIcon className="w-12 h-12 mb-4 opacity-20" />
-                  <p>No images matching your search</p>
+              {visualItems.length === 0 && (
+                <div className="col-span-full py-16 flex flex-col items-center justify-center text-slate-400">
+                  <ImageIcon className="w-10 h-10 mb-2 opacity-40" />
+                  <p className="text-xs font-medium">No visuals match your filter</p>
                 </div>
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-4">
+            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
               {commonIcons
-                .filter(name => name.toLowerCase().includes(searchQuery.toLowerCase()))
-                .map(name => {
+                .filter((name) => name.toLowerCase().includes(searchQuery.toLowerCase()))
+                .map((name) => {
                   const IconComp = (LucideIcons as any)[name];
                   if (!IconComp) return null;
                   return (
-                    <div 
+                    <div
                       key={name}
                       onClick={() => handleSelect(name)}
-                      className={`aspect-square rounded-2xl bg-white/5 border transition-all cursor-pointer flex flex-col items-center justify-center p-4 group ${selectedItem === name ? 'border-violet-500 bg-violet-500/20' : 'border-white/5 hover:border-white/20 hover:bg-white/10'}`}
+                      className={`aspect-square rounded-2xl bg-white border transition-all cursor-pointer flex flex-col items-center justify-center p-3 group ${
+                        selectedItem === name
+                          ? 'border-[#2563EB] bg-blue-50'
+                          : 'border-slate-200 hover:border-[#2563EB]'
+                      }`}
                     >
-                      <IconComp className={`w-8 h-8 ${selectedItem === name ? 'text-white' : 'text-zinc-400 group-hover:text-white'} transition-colors`} />
-                      <span className="mt-2 text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors uppercase font-bold tracking-tighter truncate w-full text-center">
+                      <IconComp
+                        className={`w-6 h-6 ${
+                          selectedItem === name
+                            ? 'text-[#2563EB]'
+                            : 'text-slate-600 group-hover:text-[#2563EB]'
+                        }`}
+                      />
+                      <span className="mt-1.5 text-[10px] text-slate-500 font-semibold truncate w-full text-center">
                         {name}
                       </span>
                     </div>
@@ -177,22 +269,6 @@ export function StockMediaSearch({ onSelect, onClose, initialQuery = '' }: Stock
                 })}
             </div>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-6 border-t border-white/5 bg-white/5 flex justify-end gap-3">
-          <button 
-            onClick={onClose}
-            className="px-6 py-2 rounded-xl text-zinc-400 hover:text-white transition-colors text-sm font-medium"
-          >
-            Cancel
-          </button>
-          <button 
-            disabled={!selectedItem}
-            className={`px-8 py-2 rounded-xl text-sm font-bold transition-all ${selectedItem ? 'bg-violet-600 text-white shadow-lg hover:bg-violet-500 hover:scale-105 active:scale-95' : 'bg-zinc-800 text-zinc-600 cursor-not-allowed'}`}
-          >
-            Confirm
-          </button>
         </div>
       </div>
     </div>

@@ -2,11 +2,12 @@ import pptxgen from "pptxgenjs";
 import type { Slide as StoreSlide } from "../store/slideStore";
 
 // Helper to parse HTML from EditableText to PPTX runs
-export const parseHTMLToPptx = (html: string, baseOptions: any = {}) => {
-  if (!html) return [{ text: "", options: baseOptions }];
+export const parseHTMLToPptx = (html: any, baseOptions: any = {}) => {
+  const safeStr = typeof html === 'string' ? html : (html?.caption || html?.prompt || '');
+  if (!safeStr) return [{ text: "", options: baseOptions }];
   
   const div = document.createElement('div');
-  div.innerHTML = html;
+  div.innerHTML = safeStr;
   
   const runs: any[] = [];
   
@@ -238,7 +239,7 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
               fill: { color: accentColor }, rectRadius: 0.04
             });
 
-            const subtitleText = slide.content.join("  •  ");
+            const subtitleText = slide.content.map(c => typeof c === 'string' ? c : (c?.caption || '')).join("  •  ");
             const subtitleRuns = parseHTMLToPptx(subtitleText, {
               fontSize: 18, color: subtextColor, fontFace: "Times New Roman"
             });
@@ -639,7 +640,7 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
               charSpacing: selectedTemplate === 'royale' ? 6 : 0
             });
 
-            const concRuns = parseHTMLToPptx(slide.content.join("  |  "), {
+            const concRuns = parseHTMLToPptx(slide.content.map(c => typeof c === 'string' ? c : (c?.caption || '')).join("  |  "), {
               fontSize: 16, color: subtextColor, fontFace: "Times New Roman"
             });
             pptSlide.addText(concRuns, {
@@ -663,7 +664,7 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
           }
 
           default: {
-            const defaultRuns = parseHTMLToPptx(slide.content.join("\n"), {
+            const defaultRuns = parseHTMLToPptx(slide.content.map(c => typeof c === 'string' ? c : (c?.caption || '')).join("\n"), {
               fontSize: 18, color: textColor, fontFace: "Times New Roman"
             });
             pptSlide.addText(defaultRuns, {

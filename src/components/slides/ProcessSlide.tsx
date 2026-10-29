@@ -1,5 +1,8 @@
+import { ArrowRight } from 'lucide-react';
 import { type Slide, useSlideStore } from '@/store/slideStore';
+import { isImageBlock } from '@/types';
 import { EditableText } from '../EditableText';
+import { InlineImageBlock } from '../InlineImageBlock';
 import { BackgroundDecor } from './BackgroundDecor';
 import { themes } from './SlideTheme';
 
@@ -8,39 +11,111 @@ interface SlideProps {
 }
 
 export function ProcessSlide({ slide }: SlideProps) {
-  const { selectedTemplate, updateSlideTitle, updateSlideContentItem } = useSlideStore();
+  const {
+    selectedTemplate,
+    updateSlideTitle,
+    updateSlideContentItem,
+    removeSlideContentItem,
+    updateSlideImageBlockCaption,
+  } = useSlideStore();
   const theme = themes[selectedTemplate] || themes.aurora;
   const fontStyle = { fontFamily: theme.font };
 
+  const count = slide.content.length;
+  const gridColsClass =
+    count === 4
+      ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+      : count <= 3
+      ? 'grid-cols-1 md:grid-cols-3'
+      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+
   return (
-    <div className="p-10 h-full flex flex-col relative overflow-hidden" style={fontStyle}>
+    <div className="p-9 h-full flex flex-col relative overflow-hidden" style={fontStyle}>
       <BackgroundDecor selectedTemplate={selectedTemplate} slideId={slide.id} />
-      <EditableText
-        as="h3"
-        initialValue={slide.title}
-        onSave={(val) => updateSlideTitle(slide.id, val)}
-        className={`text-4xl md:text-5xl font-black mb-6 tracking-tight text-center relative z-10 ${theme.titleColor} ${selectedTemplate === 'royale' ? 'uppercase tracking-[6px]' : ''}`}
-      />
-      <div className="flex-grow overflow-y-auto scrollbar-none flex flex-col gap-8 max-w-4xl mx-auto w-full relative z-10 py-4 px-2">
-        {slide.content.map((step, i) => (
-          <div key={i} className="flex items-center gap-8 group relative">
-            {i < slide.content.length - 1 && (
-               <div className={`absolute left-8 top-16 w-1 h-[calc(100%+1rem)] bg-gradient-to-b ${theme.color} opacity-40 group-hover:opacity-100 transition-opacity duration-500 rounded-full`} />
-            )}
-            <div className={`w-16 h-16 rounded-full bg-gradient-to-br ${theme.color} flex items-center justify-center text-2xl font-black shrink-0 shadow-xl group-hover:scale-110 transition-transform duration-300 z-10 text-white border-4 border-background ring-2 ring-transparent group-hover:ring-white/20 ${selectedTemplate === 'royale' ? 'font-dm-mono border-[#d4a843]' : ''}`}>
-              {i + 1}
-            </div>
-            <div className={`${selectedTemplate === 'aurora' ? 'glass-aurora' : selectedTemplate === 'royale' ? 'obsidian-card' : 'glass'} flex-grow p-6 rounded-2xl flex items-center border border-white/5 group-hover:border-white/20 transition-all duration-300 shadow-lg relative overflow-hidden hover:bg-white/10`}>
-              <div className={`absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b ${theme.color} opacity-60 group-hover:opacity-100 transition-opacity duration-300`} />
-              <EditableText
-                as="span"
-                initialValue={step}
-                onSave={(val) => updateSlideContentItem(slide.id, i, val)}
-                className={`text-xl font-bold w-full ml-3 leading-relaxed ${theme.bodyColor}`}
-              />
-            </div>
-          </div>
-        ))}
+
+      <div className="relative z-10 mb-6 shrink-0">
+        <EditableText
+          as="h3"
+          initialValue={slide.title}
+          onSave={(val) => updateSlideTitle(slide.id, val)}
+          className={`text-3xl md:text-5xl font-black tracking-tight text-center break-words ${theme.titleColor}`}
+        />
+      </div>
+
+      {/* Responsive Equal-Column Grid Container — Zero Horizontal Clipping or Badge Collision */}
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none flex items-center justify-center relative z-10 px-1 py-1">
+        <div className={`grid ${gridColsClass} gap-5 w-full max-w-6xl items-stretch`}>
+          {slide.content.map((step, i) => {
+            if (isImageBlock(step)) {
+              return (
+                <div key={i} className="min-w-0 flex flex-col">
+                  <InlineImageBlock
+                    block={step}
+                    slideId={slide.id}
+                    index={i}
+                    theme={theme}
+                    onDelete={() => removeSlideContentItem(slide.id, i)}
+                    onCaptionChange={(caption) =>
+                      updateSlideImageBlockCaption(slide.id, i, caption)
+                    }
+                  />
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={i}
+                className={`${theme.cardClass} p-5 rounded-3xl flex flex-col justify-between transition-all duration-300 shadow-lg relative overflow-hidden min-w-0 group`}
+              >
+                {/* Dedicated Step Header Row — Prevents step numbers/icons from colliding with titles */}
+                <div
+                  className={`flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b shrink-0 ${
+                    theme.isDark ? 'border-white/15' : 'border-slate-300/80'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-2xl bg-gradient-to-br ${theme.accentGradient} flex items-center justify-center text-sm font-mono font-black shrink-0 shadow-md text-white tabular-nums`}
+                    >
+                      {String(i + 1).padStart(2, '0')}
+                    </div>
+                    <span
+                      className={`text-xs font-mono font-bold uppercase tracking-wider truncate ${theme.mutedColor}`}
+                    >
+                      Phase {String(i + 1).padStart(2, '0')}
+                    </span>
+                  </div>
+
+                  {i < slide.content.length - 1 && (
+                    <div
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                        theme.isDark ? 'bg-white/10 text-white/80' : 'bg-slate-200/80 text-slate-700'
+                      }`}
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Step Content Body */}
+                <div className="min-w-0 flex-1 flex flex-col justify-center">
+                  <EditableText
+                    as="p"
+                    initialValue={typeof step === 'string' ? step : ''}
+                    onSave={(val) => updateSlideContentItem(slide.id, i, val)}
+                    className={`text-base md:text-lg font-semibold w-full leading-relaxed break-words ${theme.bodyColor}`}
+                  />
+                </div>
+
+                {/* Bottom Accent Progress Bar */}
+                <div
+                  className={`mt-4 h-1 w-12 group-hover:w-full transition-all duration-300 rounded-full bg-gradient-to-r ${theme.accentGradient} opacity-75 shrink-0`}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

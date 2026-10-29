@@ -161,10 +161,8 @@ export function EditableText({ initialValue, onSave, className = '', as = 'p' }:
         onBlur={handleBlur}
         onMouseUp={handleMouseUp}
         onKeyDown={handleKeyDown}
-        className={`outline-none cursor-text hover:bg-white/5 rounded px-1 -mx-1 transition-colors focus:bg-white/5 border border-transparent focus:border-violet-500/30 min-h-[1em] ${className}`}
-      >
-        {/* React will use dangerouslySetInnerHTML logic under the hood via ref or we can just leave it empty if we use useEffect */}
-      </Tag>
+        className={`outline-none cursor-text rounded transition-colors focus:ring-2 focus:ring-[#2563EB]/40 min-h-[1em] break-words ${className}`}
+      />
     </>
   );
 }

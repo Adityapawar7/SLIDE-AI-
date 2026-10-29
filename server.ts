@@ -16,7 +16,14 @@ async function startServer() {
   const getAi = () => {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return null;
-    return new GoogleGenAI();
+    return new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
   };
 
   const generateFallbackSlides = (topic: string, description: string) => {
@@ -245,7 +252,7 @@ CRITICAL RULES:
 7. Return ONLY valid JSON.`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-3-flash-preview',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -258,8 +265,7 @@ CRITICAL RULES:
         return res.json({ slides: parsed.slides });
       }
       return res.json({ slides: generateFallbackSlides(topic, description || '') });
-    } catch (err) {
-      console.error('Gemini generate presentation error:', err);
+    } catch {
       return res.json({ slides: generateFallbackSlides(topic, description || '') });
     }
   });
@@ -281,13 +287,12 @@ Keep the refined version to a similar length (2-4 sentences).
 Return ONLY the refined text, no conversational filler or markdown.`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-3-flash-preview',
         contents: prompt,
       });
 
       return res.json({ refinedNotes: (response.text || currentNotes || '').trim() });
-    } catch (err) {
-      console.error('Refine notes error:', err);
+    } catch {
       return res.json({ refinedNotes: currentNotes || '' });
     }
   });
@@ -318,7 +323,7 @@ Return ONLY valid JSON in this exact format:
 }`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-3-flash-preview',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -330,10 +335,170 @@ Return ONLY valid JSON in this exact format:
         title: parsed.title || slideTitle,
         content: Array.isArray(parsed.content) ? parsed.content : currentContent
       });
-    } catch (err) {
-      console.error('Rewrite slide error:', err);
+    } catch {
       return res.json({ title: slideTitle, content: currentContent || [] });
     }
+  });
+
+  const generateFallbackImageSvg = (prompt: string, aspectRatio: string = '16:9', style: string = 'photorealistic'): string => {
+    let width = 1280;
+    let height = 720;
+    if (aspectRatio === '1:1') { width = 1000; height = 1000; }
+    else if (aspectRatio === '4:3') { width = 1024; height = 768; }
+    else if (aspectRatio === '3:4') { width = 768; height = 1024; }
+    else if (aspectRatio === '9:16') { width = 720; height = 1280; }
+
+    const cleanPrompt = prompt.replace(/[<>&"]/g, ' ').slice(0, 80);
+    const primaryGradients: Record<string, [string, string, string]> = {
+      photorealistic: ['#0f172a', '#1e293b', '#2563eb'],
+      '3d_render': ['#0b1021', '#131c38', '#00a3ff'],
+      minimalist: ['#f2f6f5', '#e2e8f0', '#2563eb'],
+      cyberpunk: ['#090514', '#1e1b4b', '#00a3ff'],
+      editorial: ['#f2f6f5', '#e2e8f0', '#152036'],
+      watercolor: ['#064e3b', '#0f766e', '#38bdf8']
+    };
+    const [c1, c2, c3] = primaryGradients[style] || primaryGradients.photorealistic;
+    const isDark = style !== 'minimalist' && style !== 'editorial';
+    const textColor = isDark ? '#ffffff' : '#152036';
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+      <defs>
+        <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="${c1}" />
+          <stop offset="60%" stop-color="${c2}" />
+          <stop offset="100%" stop-color="${c3}" />
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#bgGrad)" />
+      <circle cx="${width * 0.72}" cy="${height * 0.32}" r="${Math.min(width, height) * 0.34}" fill="${c3}" opacity="0.22" />
+      <polygon points="${width * 0.5},${height * 0.24} ${width * 0.72},${height * 0.42} ${width * 0.5},${height * 0.60} ${width * 0.28},${height * 0.42}" fill="rgba(37,99,235,0.24)" stroke="#00A3FF" stroke-width="2" />
+      <text x="${width * 0.1}" y="${height * 0.84}" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="${textColor}">${cleanPrompt}</text>
+    </svg>`;
+
+    const base64Svg = Buffer.from(svg).toString('base64');
+    return `data:image/svg+xml;base64,${base64Svg}`;
+  };
+
+  app.post('/api/generate-image', async (req, res) => {
+    const { prompt, aspectRatio = '16:9', style = 'photorealistic', imageToEdit, caption } = req.body || {};
+    if (!prompt || typeof prompt !== 'string') {
+      return res.status(400).json({ error: 'Prompt is required' });
+    }
+
+    const ai = getAi();
+
+    const styleDescriptors: Record<string, string> = {
+      photorealistic: 'photorealistic 8k studio photography, sharp crisp focus, natural lighting, professional cinematography',
+      '3d_render': 'hyper-realistic 3D isometric render, octane render, volumetric lighting, ray tracing, clean architectural aesthetic',
+      '3D Isometric Render': 'hyper-realistic 3D isometric render, octane render, volumetric lighting, ray tracing, clean architectural aesthetic',
+      'Editorial Photography': 'high-end editorial photography, natural architectural daylight, crisp studio depth of field, 8k',
+      'System Architecture Diagram': 'isometric 3D cloud system architecture diagram, glowing interconnected microservice nodes, clean telemetry conduits, high contrast',
+      'Abstract Data Art': 'abstract 3D data visualization sculpture, luminous bezier splines, glass telemetry prisms, modern minimal aesthetic',
+      minimalist: 'minimalist modern vector illustration, clean lines, elegant aesthetic, editorial graphic design',
+      cyberpunk: 'futuristic cyberpunk aesthetic, glowing cyan and cobalt accents, deep shadows, cinematic atmosphere',
+      editorial: 'high-end editorial design, sophisticated composition, architectural minimalism',
+      watercolor: 'artistic watercolor illustration, organic textures, soft gradients, expressive brushstrokes'
+    };
+
+    const styleAddition = styleDescriptors[style] || styleDescriptors.photorealistic;
+    const finalPrompt = `${prompt.trim()}, ${styleAddition}`;
+    const validAspectRatios = ['1:1', '3:4', '4:3', '9:16', '16:9'];
+    const chosenAspectRatio = validAspectRatios.includes(aspectRatio) ? aspectRatio : '16:9';
+
+    if (ai) {
+      // 1. If user supplied an existing image to edit/refine using text prompts
+      if (imageToEdit && typeof imageToEdit === 'string' && imageToEdit.startsWith('data:image/png')) {
+        try {
+          const matches = imageToEdit.match(/^data:([A-Za-z\-+/]+);base64,(.+)$/);
+          const mimeType = matches ? matches[1] : 'image/png';
+          const base64Data = matches ? matches[2] : imageToEdit;
+
+          const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash-image',
+            contents: {
+              parts: [
+                {
+                  inlineData: {
+                    data: base64Data,
+                    mimeType,
+                  },
+                },
+                {
+                  text: `Edit this image based on the following instruction: ${prompt}. Style guidelines: ${styleAddition}`,
+                },
+              ],
+            },
+            config: {
+              imageConfig: {
+                aspectRatio: chosenAspectRatio as any,
+              },
+            },
+          });
+
+          if (response.candidates?.[0]?.content?.parts) {
+            for (const part of response.candidates[0].content.parts) {
+              if (part.inlineData?.data) {
+                const outMime = part.inlineData.mimeType || 'image/png';
+                const imageUrl = `data:${outMime};base64,${part.inlineData.data}`;
+                return res.json({
+                  url: imageUrl,
+                  prompt,
+                  caption: caption || prompt,
+                  style,
+                  aspectRatio: chosenAspectRatio,
+                  model: 'gemini-2.5-flash-image'
+                });
+              }
+            }
+          }
+        } catch {
+          // Proceed to fresh generation
+        }
+      }
+
+      // 2. Tier 1: Gemini Native Image Generation with gemini-2.5-flash-image
+      try {
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash-image',
+          contents: finalPrompt,
+          config: {
+            imageConfig: {
+              aspectRatio: chosenAspectRatio as any,
+            },
+          },
+        });
+
+        if (response.candidates?.[0]?.content?.parts) {
+          for (const part of response.candidates[0].content.parts) {
+            if (part.inlineData?.data) {
+              const outMime = part.inlineData.mimeType || 'image/png';
+              const imageUrl = `data:${outMime};base64,${part.inlineData.data}`;
+              return res.json({
+                url: imageUrl,
+                prompt,
+                caption: caption || prompt,
+                style,
+                aspectRatio: chosenAspectRatio,
+                model: 'gemini-2.5-flash-image'
+              });
+            }
+          }
+        }
+      } catch {
+        // Fallback to procedural client-side canvas generator
+      }
+    }
+
+    // 3. Signal client to use Tier 3 Procedural 3D Canvas Generator
+    const fallbackDataUrl = generateFallbackImageSvg(prompt, chosenAspectRatio, style);
+    return res.json({
+      url: fallbackDataUrl,
+      prompt,
+      caption: caption || prompt,
+      style,
+      aspectRatio: chosenAspectRatio,
+      isFallback: true
+    });
   });
 
   if (process.env.NODE_ENV === 'production') {

@@ -103,8 +103,9 @@ function drawVectorFallbackSlide(
 
   let yOffset = 210;
   if (Array.isArray(slide.content)) {
-    slide.content.forEach((line) => {
-      const cleanLine = stripHtml(line);
+    slide.content.forEach((line: any) => {
+      const text = typeof line === 'string' ? line : (line?.caption || line?.prompt || '[Image]');
+      const cleanLine = stripHtml(text);
       if (cleanLine.trim() && yOffset < 580) {
         pdf.circle(90, yOffset - 6, 4, 'F');
         const lines = pdf.splitTextToSize(cleanLine, 1000);

@@ -1,93 +1,173 @@
 export interface Theme {
   color: string;
+  accentGradient: string;
+  cardClass: string;
   font: string;
   pattern: string;
   accent: string;
   titleColor: string;
   bodyColor: string;
+  mutedColor: string;
+  borderColor: string;
+  badgeBg: string;
+  badgeText: string;
+  surfaceBg: string;
+  hoverBg: string;
   isDark: boolean;
 }
 
 export const themes: Record<string, Theme> = {
-  aurora: { 
-    color: 'from-[#0d0221] via-[#1a0533] to-[#0a1628]', 
-    font: "'Times New Roman', serif", 
+  aurora: {
+    color: 'from-[#0B041D] via-[#15082E] to-[#091526]',
+    accentGradient: 'from-[#7B2FF7] to-[#00A3FF]',
+    cardClass: 'glass-aurora',
+    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
     pattern: 'pattern-grain',
-    accent: '#7b2ff7',
+    accent: '#00A3FF',
     titleColor: 'text-white',
-    bodyColor: 'text-white/80',
-    isDark: true
+    bodyColor: 'text-slate-100',
+    mutedColor: 'text-slate-300',
+    borderColor: 'border-white/20',
+    badgeBg: 'bg-white/12 border-white/20',
+    badgeText: 'text-white',
+    surfaceBg: 'bg-slate-900/75',
+    hoverBg: 'hover:bg-white/15',
+    isDark: true,
   },
-  royale: { 
-    color: 'from-[#08080a] to-[#08080a]', 
-    font: "'Times New Roman', serif", 
+  royale: {
+    color: 'from-[#08080A] via-[#121217] to-[#0A0908]',
+    accentGradient: 'from-[#D4A843] to-[#9A7020]',
+    cardClass: 'obsidian-card',
+    font: "'Playfair Display', Georgia, serif",
     pattern: 'none',
-    accent: '#d4a843',
-    titleColor: 'text-[#e8d9b0]',
-    bodyColor: 'text-[#e8d9b0]/90',
-    isDark: true
+    accent: '#D4A843',
+    titleColor: 'text-[#FAF3E0]',
+    bodyColor: 'text-[#F0E4C8]',
+    mutedColor: 'text-[#D0C098]',
+    borderColor: 'border-[#D4A843]/35',
+    badgeBg: 'bg-[#D4A843]/15 border-[#D4A843]/40',
+    badgeText: 'text-[#FAF3E0]',
+    surfaceBg: 'bg-[#14141A]/90',
+    hoverBg: 'hover:bg-[#D4A843]/20',
+    isDark: true,
   },
-  editorial: { 
-    color: 'from-[#f5f0e8] to-[#f5f0e0]', 
-    font: "'Times New Roman', serif", 
+  editorial: {
+    color: 'from-[#F7F4EE] via-[#F2EDE2] to-[#EAE3D5]',
+    accentGradient: 'from-[#9A3412] to-[#1C1917]',
+    cardClass: 'glass-light-slide',
+    font: "'Playfair Display', Georgia, serif",
     pattern: 'pattern-academic',
-    accent: '#1a1a1a',
-    titleColor: 'text-[#1a1a1a]',
-    bodyColor: 'text-[#2d2d2d]',
-    isDark: false
+    accent: '#9A3412',
+    titleColor: 'text-[#151515]',
+    bodyColor: 'text-[#262626]',
+    mutedColor: 'text-[#57534E]',
+    borderColor: 'border-[#1C1917]/15',
+    badgeBg: 'bg-[#1C1917]/8 border-[#1C1917]/20',
+    badgeText: 'text-[#151515]',
+    surfaceBg: 'bg-white/92',
+    hoverBg: 'hover:bg-[#1C1917]/8',
+    isDark: false,
   },
-  ocean: { 
-    color: 'from-[#000810] via-[#001833] to-[#000810]', 
-    font: "'Times New Roman', serif", 
+  ocean: {
+    color: 'from-[#020B16] via-[#041C38] to-[#020B16]',
+    accentGradient: 'from-[#00B4D8] to-[#2563EB]',
+    cardClass: 'glass',
+    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
     pattern: 'none',
-    accent: '#00ffc8',
-    titleColor: 'text-[#00ffc8]',
-    bodyColor: 'text-white/90',
-    isDark: true
+    accent: '#00FFC8',
+    titleColor: 'text-white',
+    bodyColor: 'text-slate-100',
+    mutedColor: 'text-cyan-200/80',
+    borderColor: 'border-cyan-400/25',
+    badgeBg: 'bg-cyan-500/15 border-cyan-400/30',
+    badgeText: 'text-cyan-100',
+    surfaceBg: 'bg-[#041830]/85',
+    hoverBg: 'hover:bg-cyan-500/20',
+    isDark: true,
   },
-  paper: { 
-    color: 'from-[#f4ede4] to-[#e8e0d0]', 
-    font: "'Times New Roman', serif", 
+  paper: {
+    color: 'from-[#F6F0E6] via-[#EFE7DA] to-[#E6DCCA]',
+    accentGradient: 'from-[#7C3F1D] to-[#3D2B1F]',
+    cardClass: 'glass-light-slide',
+    font: "'Playfair Display', Georgia, serif",
     pattern: 'none',
-    accent: '#3d2b1f',
-    titleColor: 'text-[#3d2b1f]',
-    bodyColor: 'text-[#4a3728]',
-    isDark: false
+    accent: '#7C3F1D',
+    titleColor: 'text-[#231710]',
+    bodyColor: 'text-[#36251B]',
+    mutedColor: 'text-[#614838]',
+    borderColor: 'border-[#3D2B1F]/18',
+    badgeBg: 'bg-[#3D2B1F]/10 border-[#3D2B1F]/25',
+    badgeText: 'text-[#231710]',
+    surfaceBg: 'bg-[#FFFDF9]/92',
+    hoverBg: 'hover:bg-[#3D2B1F]/10',
+    isDark: false,
   },
-  holo: { 
-    color: 'from-[#030308] to-[#030308]', 
-    font: "'Times New Roman', serif", 
+  holo: {
+    color: 'from-[#06060F] via-[#110926] to-[#050814]',
+    accentGradient: 'from-[#FF0080] to-[#7928CA]',
+    cardClass: 'glass',
+    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
     pattern: 'pattern-holographic',
-    accent: '#ff0080',
+    accent: '#FF0080',
     titleColor: 'text-white',
-    bodyColor: 'text-white/90',
-    isDark: true
+    bodyColor: 'text-slate-100',
+    mutedColor: 'text-pink-200/80',
+    borderColor: 'border-white/20',
+    badgeBg: 'bg-white/12 border-white/25',
+    badgeText: 'text-white',
+    surfaceBg: 'bg-slate-900/80',
+    hoverBg: 'hover:bg-white/15',
+    isDark: true,
   },
-  cinema: { 
-    color: 'from-[#050005] to-[#050005]', 
-    font: "'Times New Roman', serif", 
+  cinema: {
+    color: 'from-[#090204] via-[#1A040B] to-[#070106]',
+    accentGradient: 'from-[#DC143C] to-[#9F1239]',
+    cardClass: 'glass',
+    font: "'Playfair Display', Georgia, serif",
     pattern: 'none',
-    accent: '#dc143c',
+    accent: '#DC143C',
     titleColor: 'text-white',
-    bodyColor: 'text-white/80',
-    isDark: true
+    bodyColor: 'text-slate-100',
+    mutedColor: 'text-rose-200/80',
+    borderColor: 'border-rose-500/30',
+    badgeBg: 'bg-rose-500/15 border-rose-400/30',
+    badgeText: 'text-rose-100',
+    surfaceBg: 'bg-[#160409]/85',
+    hoverBg: 'hover:bg-rose-500/20',
+    isDark: true,
   },
-  arctic: { 
-    color: 'from-[#f8fafc] to-[#f1f5f9]', 
-    font: "'Times New Roman', serif", 
+  arctic: {
+    color: 'from-[#F8FAFC] via-[#F1F5F9] to-[#EFF6FF]',
+    accentGradient: 'from-[#0055CC] to-[#00A3FF]',
+    cardClass: 'glass-light-slide',
+    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
     pattern: 'pattern-grid-blue',
-    accent: '#0055cc',
-    titleColor: 'text-[#0a1628]',
-    bodyColor: 'text-[#1e293b]',
-    isDark: false
+    accent: '#0055CC',
+    titleColor: 'text-[#0F172A]',
+    bodyColor: 'text-[#1E293B]',
+    mutedColor: 'text-[#475569]',
+    borderColor: 'border-slate-300/90',
+    badgeBg: 'bg-blue-50 border-blue-200',
+    badgeText: 'text-[#0055CC]',
+    surfaceBg: 'bg-white/95',
+    hoverBg: 'hover:bg-blue-50/80',
+    isDark: false,
   },
-  dusk: { 
-    color: 'from-[#1a0d00] via-[#2d1200] to-[#1a0c20]', 
-    font: "'Times New Roman', serif", 
+  dusk: {
+    color: 'from-[#180C02] via-[#281104] to-[#160B1D]',
+    accentGradient: 'from-[#E8720C] to-[#B45309]',
+    cardClass: 'glass',
+    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
     pattern: 'none',
-    accent: '#e8720c',
+    accent: '#E8720C',
     titleColor: 'text-white',
-    bodyColor: 'text-white/90',
-    isDark: true
-  }
+    bodyColor: 'text-amber-50',
+    mutedColor: 'text-amber-200/80',
+    borderColor: 'border-amber-500/30',
+    badgeBg: 'bg-amber-500/15 border-amber-400/30',
+    badgeText: 'text-amber-100',
+    surfaceBg: 'bg-[#211005]/85',
+    hoverBg: 'hover:bg-amber-500/20',
+    isDark: true,
+  },
 };
