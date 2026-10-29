@@ -1,6 +1,7 @@
 import { Check, ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import { TiltCard } from './TiltCard';
 import { CursorRing } from './CursorRing';
+import { Logo } from './Logo';
 
 interface PricingProps {
   onBack: () => void;
@@ -80,10 +81,8 @@ export function Pricing({ onBack, onSignUp }: PricingProps) {
             <span>Back to Studio</span>
           </button>
 
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-[#152036] text-white flex items-center justify-center font-bold text-[10px]">
-              S
-            </div>
+          <div className="flex items-center gap-2.5">
+            <Logo size="sm" />
             <span className="font-sans font-bold text-sm text-[#152036]">SlideAI Pricing</span>
           </div>
 

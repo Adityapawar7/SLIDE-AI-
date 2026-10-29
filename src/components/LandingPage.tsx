@@ -3,6 +3,7 @@ import { GeneratorSection } from './GeneratorSection';
 import { TemplateGallery } from './TemplateGallery';
 import { FormaParticleCanvas } from './FormaParticleCanvas';
 import { TiltCard } from './TiltCard';
+import { Logo } from './Logo';
 import { type Template } from '@/constants';
 import { DEMO_DECKS } from '@/lib/storageService';
 import type { Presentation } from '@/store/slideStore';
@@ -283,9 +284,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 text-left group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-full bg-[#152036] text-white flex items-center justify-center font-bold text-xs tracking-tight shadow-sm group-hover:bg-[#2563EB] transition-colors">
-              S
-            </div>
+            <Logo size="md" className="group-hover:scale-105 transition-transform duration-200" />
             <span className="font-sans font-bold text-base tracking-tight text-[#152036]">
               SlideAI
             </span>
@@ -626,9 +625,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <footer className="relative z-10 border-t border-slate-200/80 bg-white py-12 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-full bg-[#152036] text-white flex items-center justify-center font-bold text-[10px]">
-              S
-            </div>
+            <Logo size="sm" />
             <span className="font-semibold text-[#152036]">SlideAI Studio</span>
             <span>·</span>
             <span>Dimensional Minimalism Edition</span>

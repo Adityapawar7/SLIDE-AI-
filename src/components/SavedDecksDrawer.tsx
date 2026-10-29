@@ -18,6 +18,7 @@ import {
 import { storageService, DEMO_DECKS } from '@/lib/storageService';
 import type { Presentation } from '@/store/slideStore';
 import { toast } from 'sonner';
+import { Logo } from './Logo';
 
 interface SavedDecksDrawerProps {
   isOpen: boolean;
@@ -168,12 +169,11 @@ export const SavedDecksDrawer: React.FC<SavedDecksDrawerProps> = ({
         <div className="p-6 border-b border-slate-200/80 space-y-4 bg-[#F8FAFC]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-[#2563EB] flex items-center justify-center">
-                <FolderOpen className="w-4 h-4" />
-              </div>
+              <Logo size="lg" />
               <div>
-                <h2 className="font-sans font-semibold text-lg text-[#152036] tracking-tight">
-                  Saved Presentations
+                <h2 className="font-sans font-semibold text-lg text-[#152036] tracking-tight flex items-center gap-1.5">
+                  <span>Saved Presentations</span>
+                  <FolderOpen className="w-4 h-4 text-[#2563EB]" />
                 </h2>
                 <p className="text-xs text-slate-500">
                   Stored locally in your browser · {decks.length} total decks

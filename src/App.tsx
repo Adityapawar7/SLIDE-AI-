@@ -80,11 +80,13 @@ import { SortableThumbnail } from './components/SortableThumbnail';
 import { templates } from './constants';
 import { LandingPage } from './components/LandingPage';
 import { GenerateImageModal } from './components/GenerateImageModal';
+import { Logo } from './components/Logo';
 
 const LazyFallback = () => (
   <div className="min-h-screen bg-[#F2F6F5] text-[#152036] flex items-center justify-center">
     <div className="flex flex-col items-center gap-3">
-      <Loader2 className="w-7 h-7 animate-spin text-[#2563EB]" />
+      <Logo size="lg" />
+      <Loader2 className="w-6 h-6 animate-spin text-[#2563EB]" />
       <span className="text-xs text-slate-500 font-medium">Loading SlideAI Studio...</span>
     </div>
   </div>
@@ -432,13 +434,21 @@ function App() {
 
         {/* ── Top Daylight Studio Header Bar ── */}
         <header className="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-xl z-[60] flex items-center justify-between px-4 sm:px-6 border-b border-slate-200/90 shadow-[0_2px_12px_rgba(21,32,54,0.03)]">
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3">
             <button
               onClick={resetGenerator}
               className="w-9 h-9 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 flex items-center justify-center transition-colors text-slate-600 hover:text-[#152036] cursor-pointer"
               title="Back to Studio Home"
             >
               <ArrowLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={resetGenerator}
+              className="flex items-center gap-2.5 text-left cursor-pointer group"
+              title="SlideAI Studio Home"
+            >
+              <Logo size="md" className="group-hover:scale-105 transition-transform duration-200" />
             </button>
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
@@ -447,7 +457,7 @@ function App() {
                   SlideAI Studio Editor
                 </span>
               </div>
-              <span className="text-sm font-semibold text-[#152036] tracking-tight truncate max-w-[220px] sm:max-w-[380px]">
+              <span className="text-sm font-semibold text-[#152036] tracking-tight truncate max-w-[200px] sm:max-w-[360px]">
                 {topic || 'Untitled Presentation'}
               </span>
             </div>

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import { jwtDecode } from 'jwt-decode';
 import { CursorRing } from './CursorRing';
+import { Logo } from './Logo';
 
 interface SignInProps {
   onBack: () => void;
@@ -76,8 +77,8 @@ export function SignIn({ onBack, onSignIn }: SignInProps) {
         >
           {/* Brand Header */}
           <div className="text-center space-y-2 mb-8">
-            <div className="w-11 h-11 rounded-2xl bg-[#152036] text-white flex items-center justify-center font-bold text-base mx-auto shadow-sm">
-              S
+            <div className="flex justify-center">
+              <Logo size="xl" />
             </div>
             <h1 className="font-sans font-semibold text-2xl text-[#152036] tracking-tight pt-2">
               {isLogin ? 'Welcome back to SlideAI' : 'Create your studio account'}
