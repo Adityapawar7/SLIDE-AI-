@@ -37,6 +37,7 @@ export function ChartSlide({ slide }: SlideProps) {
         <ChartEditor
           slideId={slide.id}
           data={slide.chartData || []}
+          chartType={slide.chartType}
           gradientClass={theme.accentGradient}
         />
       </div>

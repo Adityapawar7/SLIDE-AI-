@@ -1,10 +1,59 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SlideContentItem, SlideImageBlock } from '../types';
-import { storageService, type AccountPlan } from '../lib/storageService';
+import {
+  storageService,
+  type AccountPlan,
+  type BrandKit,
+} from '../lib/storageService';
 import { generateProceduralSlideImage } from '../lib/proceduralImageGenerator';
 
 export type { SlideContentItem, SlideImageBlock };
+
+export type AIModelEngine =
+  | 'gemini-2.5-flash'
+  | 'gemini-2.5-pro'
+  | 'claude-3.7-sonnet'
+  | 'deepseek-r1';
+
+export type SlideChartType = 'bar' | 'line' | 'area' | 'pie';
+
+export const AI_ENGINE_OPTIONS: {
+  id: AIModelEngine;
+  name: string;
+  badge: string;
+  provider: string;
+  description: string;
+}[] = [
+  {
+    id: 'gemini-2.5-flash',
+    name: 'Gemini 2.5 Flash (Ultra-Fast)',
+    badge: 'Gemini 2.5 Flash',
+    provider: 'Google DeepMind',
+    description: 'Sub-second executive slide structuring & visual layout synthesis',
+  },
+  {
+    id: 'gemini-2.5-pro',
+    name: 'Gemini 2.5 Pro (Deep Reasoning)',
+    badge: 'Gemini 2.5 Pro',
+    provider: 'Google DeepMind',
+    description: 'Multi-layered strategic reasoning, board-level thesis & deep architecture',
+  },
+  {
+    id: 'claude-3.7-sonnet',
+    name: 'Claude 3.7 Sonnet (Executive Narrative)',
+    badge: 'Claude 3.7 Sonnet',
+    provider: 'Anthropic',
+    description: 'High-conviction editorial prose, persuasive storytelling & crisp typography',
+  },
+  {
+    id: 'deepseek-r1',
+    name: 'DeepSeek R1 (Analytical & Telemetry)',
+    badge: 'DeepSeek R1',
+    provider: 'DeepSeek',
+    description: 'Quantitative KPIs, financial modeling, and data-dense telemetry benchmarks',
+  },
+];
 
 function ensureSlideVisuals(
   slides: Slide[],
@@ -23,11 +72,13 @@ function ensureSlideVisuals(
 
     if (
       slide.type === 'image' &&
+      !slide.icon &&
       (!slide.image ||
         slide.image.startsWith('data:image/svg+xml') ||
-        slide.image.includes('unsplash.com') ||
         slide.image.includes('pollinations.ai') ||
-        (forceRefreshProcedural && slide.image.startsWith('data:image/png')))
+        (forceRefreshProcedural &&
+          slide.image.startsWith('data:image/png') &&
+          !slide.image.includes('unsplash.com')))
     ) {
       return {
         ...slide,
@@ -43,15 +94,40 @@ export interface Slide {
   id: number;
   title: string;
   content: SlideContentItem[];
-  type: 'title' | 'content' | 'bullet' | 'quote' | 'image' | 'chart' | 'timeline' | 'comparison' | 'process' | 'conclusion' | 'quiz' | 'perspective';
-  originalType?: 'title' | 'content' | 'bullet' | 'quote' | 'image' | 'chart' | 'timeline' | 'comparison' | 'process' | 'conclusion' | 'quiz' | 'perspective';
+  type:
+    | 'title'
+    | 'content'
+    | 'bullet'
+    | 'quote'
+    | 'image'
+    | 'chart'
+    | 'timeline'
+    | 'comparison'
+    | 'process'
+    | 'conclusion'
+    | 'quiz'
+    | 'perspective';
+  originalType?:
+    | 'title'
+    | 'content'
+    | 'bullet'
+    | 'quote'
+    | 'image'
+    | 'chart'
+    | 'timeline'
+    | 'comparison'
+    | 'process'
+    | 'conclusion'
+    | 'quiz'
+    | 'perspective';
   layout: string;
   imagePrompt?: string;
   stockKeywords?: string;
-  image?: string; // For user uploaded images or primary slide image
-  icon?: string; // For Lucide icons
+  image?: string;
+  icon?: string;
   speakerNotes?: string;
-  chartData?: { label: string, value: number }[];
+  chartData?: { label: string; value: number }[];
+  chartType?: SlideChartType;
   correctAnswer?: number;
 }
 
@@ -61,6 +137,7 @@ export interface Presentation {
   description: string;
   slides: Slide[];
   selectedTemplate: string;
+  aiEngine?: AIModelEngine;
   createdAt: number;
   updatedAt: number;
 }
@@ -81,14 +158,16 @@ interface SlideState {
   user: User | null;
   presentations: Presentation[];
   currentPresentationId: string | null;
-  
+
   slides: Slide[];
   currentSlide: number;
   topic: string;
   description: string;
   selectedTemplate: string;
+  selectedModel: AIModelEngine;
+  brandKit: BrandKit;
   isPresenterMode: boolean;
-  
+
   setView: (view: 'landing' | 'editor' | 'dashboard' | 'profile' | 'pricing') => void;
   setUser: (user: User | null) => void;
   setSlides: (slides: Slide[]) => void;
@@ -96,26 +175,33 @@ interface SlideState {
   setTopic: (topic: string) => void;
   setDescription: (desc: string) => void;
   setSelectedTemplate: (template: string) => void;
+  setSelectedModel: (model: AIModelEngine) => void;
+  setBrandKit: (kit: Partial<BrandKit>) => void;
+  applyBrandKitToAllSlides: () => void;
   setPresenterMode: (isPresenter: boolean) => void;
-  
+
   // Dashboard & Persistence Actions
   savePresentation: () => void;
   loadPresentation: (id: string) => void;
   deletePresentation: (id: string) => void;
   createNewPresentation: () => void;
   logout: () => void;
-  
+
   updateSlideTitle: (id: number, title: string) => void;
   updateSlideContent: (id: number, content: SlideContentItem[]) => void;
   updateSlideContentItem: (id: number, index: number, item: SlideContentItem) => void;
+  updateSlideNotes: (id: number, speakerNotes: string) => void;
   insertSlideImageBlock: (id: number, imageBlock: SlideImageBlock, index?: number) => void;
   removeSlideContentItem: (id: number, index: number) => void;
   updateSlideImageBlockCaption: (id: number, index: number, caption: string) => void;
   updateSlideImage: (id: number, imageBase64: string) => void;
   updateSlideIcon: (id: number, icon: string) => void;
   updateSlideImagePrompt: (id: number, prompt: string) => void;
-  updateChartData: (id: number, data: { label: string, value: number }[]) => void;
+  updateChartData: (id: number, data: { label: string; value: number }[]) => void;
+  updateChartType: (id: number, chartType: SlideChartType) => void;
   updateSlideType: (id: number, type: Slide['type']) => void;
+  morphSlideLayout: (id: number, targetType: Slide['type']) => void;
+  splitSlideIntoTwo: (index: number) => void;
   addSlide: (afterIndex: number) => void;
   deleteSlide: (index: number) => void;
   duplicateSlide: (index: number) => void;
@@ -130,19 +216,22 @@ export const useSlideStore = create<SlideState>()(
       user: storageService.getUserSession(),
       presentations: storageService.getSavedDecks(),
       currentPresentationId: null,
-      
+
       slides: [],
       currentSlide: 0,
       topic: '',
       description: '',
       selectedTemplate: 'editorial',
+      selectedModel: 'gemini-2.5-flash',
+      brandKit: storageService.getBrandKit(),
       isPresenterMode: false,
-      
+
       setView: (view) => set({ view }),
       setUser: (user) =>
         set((state) => ({
           user,
           presentations: storageService.getSavedDecks(),
+          brandKit: storageService.getBrandKit(),
           selectedTemplate: user?.defaultTheme || state.selectedTemplate || 'editorial',
         })),
       setSlides: (slides) =>
@@ -161,23 +250,52 @@ export const useSlideStore = create<SlideState>()(
           get().savePresentation();
         }
       },
+      setSelectedModel: (selectedModel) => set({ selectedModel }),
+      setBrandKit: (kitUpdates) => {
+        const updated = storageService.saveBrandKit(kitUpdates);
+        set({ brandKit: updated });
+      },
+      applyBrandKitToAllSlides: () => {
+        const currentKit = get().brandKit;
+        const enabledKit = storageService.saveBrandKit({ ...currentKit, enabled: true });
+        set((state) => ({
+          brandKit: enabledKit,
+          slides: state.slides.map((slide) => ({
+            ...slide,
+          })),
+        }));
+        if (get().slides.length > 0) {
+          get().savePresentation();
+        }
+      },
       setPresenterMode: (isPresenterMode) => set({ isPresenterMode }),
-      
+
       savePresentation: () => {
-        const { slides, topic, description, selectedTemplate, currentPresentationId, presentations } = get();
+        const {
+          slides,
+          topic,
+          description,
+          selectedTemplate,
+          selectedModel,
+          currentPresentationId,
+          presentations,
+        } = get();
         if (slides.length === 0) return;
 
         const now = Date.now();
-        const id = currentPresentationId || `deck-${now}-${Math.random().toString(36).substring(2, 7)}`;
-        
+        const id =
+          currentPresentationId ||
+          `deck-${now}-${Math.random().toString(36).substring(2, 7)}`;
+
         const newPresentation: Presentation = {
           id,
           topic: topic || 'Untitled Presentation',
           description: description || '',
           slides: ensureSlideVisuals(slides, selectedTemplate || 'editorial'),
           selectedTemplate: selectedTemplate || 'editorial',
-          createdAt: presentations.find(p => p.id === id)?.createdAt || now,
-          updatedAt: now
+          aiEngine: selectedModel,
+          createdAt: presentations.find((p) => p.id === id)?.createdAt || now,
+          updatedAt: now,
         };
 
         storageService.saveDeck(newPresentation);
@@ -185,13 +303,15 @@ export const useSlideStore = create<SlideState>()(
 
         set({
           presentations: allDecks,
-          currentPresentationId: id
+          currentPresentationId: id,
         });
       },
 
       loadPresentation: (id: string) => {
         const allDecks = storageService.getSavedDecks();
-        const presentation = allDecks.find(p => p.id === id) || get().presentations.find(p => p.id === id);
+        const presentation =
+          allDecks.find((p) => p.id === id) ||
+          get().presentations.find((p) => p.id === id);
         if (presentation) {
           set({
             currentPresentationId: id,
@@ -199,8 +319,9 @@ export const useSlideStore = create<SlideState>()(
             topic: presentation.topic,
             description: presentation.description,
             selectedTemplate: presentation.selectedTemplate,
+            selectedModel: presentation.aiEngine || get().selectedModel || 'gemini-2.5-flash',
             currentSlide: 0,
-            presentations: allDecks
+            presentations: allDecks,
           });
         }
       },
@@ -210,7 +331,8 @@ export const useSlideStore = create<SlideState>()(
         const allDecks = storageService.getSavedDecks();
         set((state) => ({
           presentations: allDecks,
-          currentPresentationId: state.currentPresentationId === id ? null : state.currentPresentationId
+          currentPresentationId:
+            state.currentPresentationId === id ? null : state.currentPresentationId,
         }));
       },
 
@@ -221,7 +343,7 @@ export const useSlideStore = create<SlideState>()(
           topic: '',
           description: '',
           selectedTemplate: 'editorial',
-          currentSlide: 0
+          currentSlide: 0,
         });
       },
 
@@ -233,41 +355,58 @@ export const useSlideStore = create<SlideState>()(
           view: 'landing',
         });
       },
-      
+
       updateSlideTitle: (id, title) => {
         set((state) => ({
-          slides: state.slides.map(slide => slide.id === id ? { ...slide, title } : slide)
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, title } : slide
+          ),
         }));
         get().savePresentation();
       },
-      
+
       updateSlideContent: (id, content) => {
         set((state) => ({
-          slides: state.slides.map(slide => slide.id === id ? { ...slide, content } : slide)
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, content } : slide
+          ),
         }));
         get().savePresentation();
       },
 
       updateSlideContentItem: (id, index, item) => {
         set((state) => ({
-          slides: state.slides.map(slide => {
+          slides: state.slides.map((slide) => {
             if (slide.id === id) {
               const newContent = [...slide.content];
               newContent[index] = item;
               return { ...slide, content: newContent };
             }
             return slide;
-          })
+          }),
+        }));
+        get().savePresentation();
+      },
+
+      updateSlideNotes: (id, speakerNotes) => {
+        set((state) => ({
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, speakerNotes } : slide
+          ),
         }));
         get().savePresentation();
       },
 
       insertSlideImageBlock: (id, imageBlock, index) => {
         set((state) => ({
-          slides: state.slides.map(slide => {
+          slides: state.slides.map((slide) => {
             if (slide.id === id) {
               const newContent = [...slide.content];
-              if (typeof index === 'number' && index >= 0 && index <= newContent.length) {
+              if (
+                typeof index === 'number' &&
+                index >= 0 &&
+                index <= newContent.length
+              ) {
                 newContent.splice(index, 0, imageBlock);
               } else {
                 newContent.push(imageBlock);
@@ -275,27 +414,30 @@ export const useSlideStore = create<SlideState>()(
               return { ...slide, content: newContent };
             }
             return slide;
-          })
+          }),
         }));
         get().savePresentation();
       },
 
       removeSlideContentItem: (id, index) => {
         set((state) => ({
-          slides: state.slides.map(slide => {
+          slides: state.slides.map((slide) => {
             if (slide.id === id) {
-              const newContent = state.slides.find(s => s.id === id)?.content.filter((_, i) => i !== index) || [];
+              const newContent =
+                state.slides
+                  .find((s) => s.id === id)
+                  ?.content.filter((_, i) => i !== index) || [];
               return { ...slide, content: newContent };
             }
             return slide;
-          })
+          }),
         }));
         get().savePresentation();
       },
 
       updateSlideImageBlockCaption: (id, index, caption) => {
         set((state) => ({
-          slides: state.slides.map(slide => {
+          slides: state.slides.map((slide) => {
             if (slide.id === id) {
               const newContent = [...slide.content];
               const target = newContent[index];
@@ -305,46 +447,204 @@ export const useSlideStore = create<SlideState>()(
               return { ...slide, content: newContent };
             }
             return slide;
-          })
+          }),
         }));
         get().savePresentation();
       },
-      
+
       updateSlideImage: (id, imageBase64) => {
         set((state) => ({
-          slides: state.slides.map(slide => slide.id === id ? { ...slide, image: imageBase64, icon: undefined } : slide)
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, image: imageBase64, icon: undefined } : slide
+          ),
         }));
         get().savePresentation();
       },
 
       updateSlideIcon: (id, icon) => {
         set((state) => ({
-          slides: state.slides.map(slide => slide.id === id ? { ...slide, icon, image: undefined } : slide)
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, icon } : slide
+          ),
         }));
         get().savePresentation();
       },
 
       updateSlideImagePrompt: (id, prompt) => {
         set((state) => ({
-          slides: state.slides.map(slide => slide.id === id ? { ...slide, imagePrompt: prompt } : slide)
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, imagePrompt: prompt } : slide
+          ),
         }));
         get().savePresentation();
       },
-      
+
       updateChartData: (id, chartData) => {
         set((state) => ({
-          slides: state.slides.map(slide => slide.id === id ? { ...slide, chartData } : slide)
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, chartData } : slide
+          ),
+        }));
+        get().savePresentation();
+      },
+
+      updateChartType: (id, chartType) => {
+        set((state) => ({
+          slides: state.slides.map((slide) =>
+            slide.id === id ? { ...slide, chartType } : slide
+          ),
         }));
         get().savePresentation();
       },
 
       updateSlideType: (id, type) => {
-        set((state) => ({
-          slides: ensureSlideVisuals(
-            state.slides.map(slide => slide.id === id ? { ...slide, type, originalType: undefined } : slide),
-            state.selectedTemplate
-          )
-        }));
+        get().morphSlideLayout(id, type);
+      },
+
+      // Feature 7: Instant Slide Layout Morphing without losing any headline, bullet, or metric content
+      morphSlideLayout: (id, targetType) => {
+        set((state) => {
+          const updatedSlides = state.slides.map((slide) => {
+            if (slide.id !== id) return slide;
+
+            const existingStrings = (slide.content || [])
+              .map((c) => (typeof c === 'string' ? c : c?.caption || c?.prompt || ''))
+              .filter(Boolean);
+
+            const paddedContent =
+              existingStrings.length > 0
+                ? [...existingStrings]
+                : [
+                    `Core architecture and strategic driver for ${slide.title || state.topic || 'this initiative'}`,
+                    'Measurable velocity gains and automated governance across teams',
+                    'Predictable execution milestones backed by real-time telemetry',
+                  ];
+
+            // Ensure Quiz has 1 question + 4 options
+            if (targetType === 'quiz') {
+              const question = paddedContent[0]?.endsWith('?')
+                ? paddedContent[0]
+                : `Which strategic lever drives the highest impact for ${slide.title || 'this initiative'}?`;
+              const opts = [
+                paddedContent[1] || 'Standardizing core architecture & real-time telemetry',
+                paddedContent[2] || 'Accelerating cross-functional execution velocity',
+                paddedContent[3] || 'Deferring governance reviews to post-rollout',
+                paddedContent[4] || 'Maintaining fragmented legacy workflows',
+              ];
+              return {
+                ...slide,
+                type: targetType,
+                content: [question, ...opts],
+                correctAnswer: slide.correctAnswer || 1,
+              };
+            }
+
+            // Ensure Comparison has at least 2 strong contrasting items
+            if (targetType === 'comparison' && paddedContent.length < 2) {
+              paddedContent.push(
+                'Modern Architecture: Unified real-time orchestration, automated telemetry, and 3.8x faster delivery.'
+              );
+            }
+
+            // Ensure Perspective / Process has at least 3 items
+            if (
+              (targetType === 'perspective' ||
+                targetType === 'process' ||
+                targetType === 'timeline') &&
+              paddedContent.length < 3
+            ) {
+              while (paddedContent.length < 3) {
+                paddedContent.push(
+                  `Phase 0${paddedContent.length + 1}: Scale execution & validate telemetry benchmarks across production cohorts.`
+                );
+              }
+            }
+
+            // Ensure Quote has quote + attribution
+            if (targetType === 'quote') {
+              const quoteLine = paddedContent[0]?.startsWith('"')
+                ? paddedContent[0]
+                : `"${paddedContent[0]}"`;
+              const authorLine =
+                paddedContent[1] || `${state.topic || 'Executive Briefing'} · Strategic Thesis`;
+              return {
+                ...slide,
+                type: targetType,
+                content: [quoteLine, authorLine, ...paddedContent.slice(2)],
+              };
+            }
+
+            // Ensure Chart always preserves or synthesizes chartData from existing metrics
+            const chartData =
+              Array.isArray(slide.chartData) && slide.chartData.length >= 2
+                ? slide.chartData
+                : [
+                    { label: 'Q1 Baseline', value: 42 },
+                    { label: 'Q2 Automation', value: 78 },
+                    { label: 'Q3 Expansion', value: 124 },
+                    { label: 'Q4 Target', value: 186 },
+                  ];
+
+            return {
+              ...slide,
+              type: targetType,
+              content: slide.content && slide.content.length > 0 ? slide.content : paddedContent,
+              chartData,
+              chartType: slide.chartType || 'bar',
+            };
+          });
+
+          return {
+            slides: ensureSlideVisuals(updatedSlides, state.selectedTemplate),
+          };
+        });
+        get().savePresentation();
+      },
+
+      // Feature 5: Split active slide into 2 focused slides
+      splitSlideIntoTwo: (index) => {
+        set((state) => {
+          const target = state.slides[index];
+          if (!target) return state;
+
+          const items = Array.isArray(target.content) ? target.content : [];
+          const mid = Math.max(1, Math.ceil(items.length / 2));
+          const firstHalf =
+            items.slice(0, mid).length > 0
+              ? items.slice(0, mid)
+              : ['Core strategic driver & foundational architecture'];
+          const secondHalf =
+            items.slice(mid).length > 0
+              ? items.slice(mid)
+              : [
+                  'Implementation roadmap & measurable operational telemetry',
+                  'Cross-functional alignment and next-quarter execution targets',
+                ];
+
+          const updatedFirst: Slide = {
+            ...target,
+            title: `${target.title} (Part I: Strategy)`,
+            content: firstHalf,
+          };
+
+          const newSecond: Slide = {
+            ...target,
+            id: Date.now(),
+            title: `${target.title.replace(/\s*\(Part I.*\)$/i, '')} (Part II: Execution)`,
+            type: target.type === 'title' ? 'content' : target.type,
+            content: secondHalf,
+            speakerNotes: `Continuation of ${target.title}, focusing on execution milestones and measurable impact.`,
+          };
+
+          const newSlides = [...state.slides];
+          newSlides[index] = updatedFirst;
+          newSlides.splice(index + 1, 0, newSecond);
+
+          return {
+            slides: ensureSlideVisuals(newSlides, state.selectedTemplate),
+            currentSlide: index + 1,
+          };
+        });
         get().savePresentation();
       },
 
@@ -387,7 +687,7 @@ export const useSlideStore = create<SlideState>()(
         });
         get().savePresentation();
       },
-      
+
       moveSlide: (oldIndex, newIndex) => {
         set((state) => {
           const newSlides = [...state.slides];
@@ -397,18 +697,26 @@ export const useSlideStore = create<SlideState>()(
         });
         get().savePresentation();
       },
-      
-      reset: () => set({ currentPresentationId: null, slides: [], currentSlide: 0, topic: '', description: '', selectedTemplate: 'editorial' }),
+
+      reset: () =>
+        set({
+          currentPresentationId: null,
+          slides: [],
+          currentSlide: 0,
+          topic: '',
+          description: '',
+          selectedTemplate: 'editorial',
+        }),
     }),
     {
       name: 'slideai-storage-v3',
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
         if (state) {
-          // Always sync active user session and user-scoped decks from storageService
           const activeSession = storageService.getUserSession();
           state.user = activeSession;
           state.presentations = storageService.getSavedDecks();
+          state.brandKit = storageService.getBrandKit();
           if (Array.isArray(state.slides) && state.slides.length > 0) {
             state.slides = ensureSlideVisuals(state.slides, state.selectedTemplate, true);
           }

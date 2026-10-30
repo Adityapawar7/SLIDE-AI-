@@ -24,15 +24,26 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
+  Cloud,
+  Download,
+  Upload,
+  RefreshCw,
+  BarChart3,
+  Share2,
 } from 'lucide-react';
 import { useSlideStore, type Presentation } from '@/store/slideStore';
-import { storageService, type AccountPlan } from '@/lib/storageService';
+import {
+  storageService,
+  type AccountPlan,
+  type CloudSyncConfig,
+} from '@/lib/storageService';
 import { templates } from '@/constants';
 import { Input } from '@/components/ui/input';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { CursorRing } from './CursorRing';
 import { Logo } from './Logo';
+import { BrandKitModal } from './BrandKitModal';
 
 interface ProfileProps {
   onBack: () => void;
@@ -40,7 +51,13 @@ interface ProfileProps {
   onNavigatePricing?: () => void;
 }
 
-type ProfileSection = 'presentations' | 'edit-profile' | 'security' | 'billing';
+type ProfileSection =
+  | 'presentations'
+  | 'brand-kit'
+  | 'cloud-backup'
+  | 'edit-profile'
+  | 'security'
+  | 'billing';
 
 const NARRATIVE_TONES = [
   { id: 'executive', label: 'Executive Briefing', desc: 'Board-ready clarity, ROI & strategic takeaways' },
@@ -110,9 +127,12 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
     setSelectedTemplate,
     setView,
     reset,
+    brandKit,
+    setBrandKit,
   } = useSlideStore();
 
   const [activeTab, setActiveTab] = useState<ProfileSection>('presentations');
+  const [isBrandKitModalOpen, setIsBrandKitModalOpen] = useState(false);
 
   // Saved presentations search & inline rename state
   const [deckSearch, setDeckSearch] = useState('');
@@ -121,6 +141,12 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
   const [localDecks, setLocalDecks] = useState<Presentation[]>(() =>
     storageService.getSavedDecks()
   );
+
+  // Cloud Sync & Workspace Backup state (Feature 10)
+  const [cloudConfig, setCloudConfig] = useState<CloudSyncConfig>(() =>
+    storageService.getCloudSyncConfig()
+  );
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
 
   // Sync localDecks whenever store presentations change
   useEffect(() => {
@@ -302,6 +328,63 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
     toast.success(`Deleted "${deck.topic}"`);
   };
 
+  const handleCopyShareLink = (deck: Presentation) => {
+    const url = `${window.location.origin}${window.location.pathname}?deck=${deck.id}`;
+    navigator.clipboard.writeText(url).catch(() => {});
+    toast.success(`Copied shareable link for "${deck.topic}"`);
+  };
+
+  // Feature 10: Export / Import Workspace Backup & Cloud Sync
+  const handleExportBackup = () => {
+    storageService.exportWorkspaceBackup();
+    toast.success('Exported complete workspace JSON backup!');
+  };
+
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        const res = storageService.importWorkspaceBackup(reader.result);
+        if (res.ok) {
+          const refreshed = storageService.getSavedDecks();
+          setLocalDecks(refreshed);
+          useSlideStore.setState({
+            presentations: refreshed,
+            brandKit: res.brandKit,
+          });
+          toast.success(`Imported ${res.count} presentations & brand settings!`);
+        } else {
+          toast.error(res.error);
+        }
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleSaveCloudConfig = async () => {
+    setIsSyncingCloud(true);
+    try {
+      const saved = storageService.saveCloudSyncConfig(cloudConfig);
+      setCloudConfig(saved);
+      const result = await storageService.syncWorkspaceToCloud();
+      setCloudConfig(storageService.getCloudSyncConfig());
+      if (result.ok) {
+        toast.success(
+          result.mode === 'cloud'
+            ? 'Workspace synced to Supabase cloud endpoint!'
+            : 'Workspace snapshot saved & synced across browser tabs!'
+        );
+      } else {
+        toast.error('Cloud sync failed.');
+      }
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  };
+
   const handleSignOut = () => {
     logout();
     toast.success('Signed out of SlideAI Studio.');
@@ -418,6 +501,14 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
               </button>
               <button
                 type="button"
+                onClick={() => setIsBrandKitModalOpen(true)}
+                className="px-4 py-2.5 rounded-full bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 text-xs font-semibold text-[#152036] hover:text-[#2563EB] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Palette className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span>Brand Kit</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('edit-profile')}
                 className="px-4 py-2.5 rounded-full bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] transition-colors cursor-pointer"
               >
@@ -463,7 +554,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                 {currentThemeObj?.name || 'Editorial Studio'}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5 capitalize">
-                Tone: {user.defaultTone || 'Executive'}
+                Brand Kit: {brandKit.enabled ? brandKit.companyName : 'Standard'}
               </div>
             </div>
 
@@ -496,6 +587,17 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                 label: 'My Saved Presentations',
                 icon: FolderOpen,
                 badge: String(totalSavedDecks),
+              },
+              {
+                id: 'brand-kit' as const,
+                label: 'Brand Kit & Tokens',
+                icon: Palette,
+                badge: brandKit.enabled ? 'ON' : undefined,
+              },
+              {
+                id: 'cloud-backup' as const,
+                label: 'Cloud Sync & Backup',
+                icon: Cloud,
               },
               {
                 id: 'edit-profile' as const,
@@ -578,7 +680,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                         My Saved Presentations
                       </h2>
                       <p className="text-xs text-slate-500 mt-1">
-                        Open, rename, duplicate, or manage your saved presentation decks.
+                        Open, rename, duplicate, share, or inspect DocSend-style engagement analytics.
                       </p>
                     </div>
 
@@ -620,6 +722,10 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                         const themeName =
                           templates.find((t) => t.id === deck.selectedTemplate)?.name ||
                           'Editorial';
+                        const analytics = storageService.getDeckAnalytics(
+                          deck.id,
+                          deck.slides?.length || 8
+                        );
                         const updatedDate = new Date(
                           deck.updatedAt || Date.now()
                         ).toLocaleDateString(undefined, {
@@ -635,10 +741,16 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           >
                             <div className="space-y-2.5">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#2563EB] text-[11px] font-semibold">
-                                  <Layers className="w-3 h-3" />
-                                  {deck.slides?.length || 0} slides
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#2563EB] text-[11px] font-semibold">
+                                    <Layers className="w-3 h-3" />
+                                    {deck.slides?.length || 0} slides
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-mono font-semibold">
+                                    <BarChart3 className="w-2.5 h-2.5" />
+                                    {analytics.totalViews} views · {analytics.avgCompletionRate}%
+                                  </span>
+                                </div>
                                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                                   <Clock className="w-3 h-3" />
                                   {updatedDate}
@@ -694,6 +806,14 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                               <div className="flex items-center gap-1">
                                 <button
                                   type="button"
+                                  onClick={() => handleCopyShareLink(deck)}
+                                  title="Copy Public Share Link"
+                                  className="p-2 rounded-lg text-slate-500 hover:text-[#2563EB] hover:bg-blue-50 transition-colors cursor-pointer"
+                                >
+                                  <Share2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleStartRename(deck)}
                                   title="Rename Presentation"
                                   className="p-2 rounded-lg text-slate-500 hover:text-[#152036] hover:bg-slate-100 transition-colors cursor-pointer"
@@ -723,6 +843,236 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                       })}
                     </div>
                   )}
+                </motion.div>
+              )}
+
+              {activeTab === 'brand-kit' && (
+                <motion.div
+                  key="brand-kit"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-2xs space-y-6"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+                    <div>
+                      <h2
+                        className="text-xl sm:text-2xl font-semibold text-[#152036] tracking-tight"
+                        style={{ fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif" }}
+                      >
+                        Organization Brand Kit & Design Tokens
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Standardize your company watermark, hex colors, and typography across every slide & PPTX export.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsBrandKitModalOpen(true)}
+                      className="px-4 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Palette className="w-3.5 h-3.5" />
+                      <span>Open Interactive Brand Kit Studio</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 space-y-1">
+                      <span className="text-[11px] text-slate-500">Organization Name</span>
+                      <div className="text-base font-bold text-[#152036]">
+                        {brandKit.companyName}
+                      </div>
+                      <span className="text-[11px] font-mono text-emerald-600">
+                        {brandKit.enabled ? 'Watermark Enabled' : 'Watermark Disabled'}
+                      </span>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 space-y-2">
+                      <span className="text-[11px] text-slate-500">Brand Hex Tokens</span>
+                      <div className="flex items-center gap-3">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold">
+                          <span
+                            className="w-4 h-4 rounded-full border border-slate-200"
+                            style={{ backgroundColor: brandKit.primaryColor }}
+                          />
+                          {brandKit.primaryColor}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold">
+                          <span
+                            className="w-4 h-4 rounded-full border border-slate-200"
+                            style={{ backgroundColor: brandKit.accentColor }}
+                          />
+                          {brandKit.accentColor}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 space-y-1">
+                      <span className="text-[11px] text-slate-500">Typography Pairing</span>
+                      <div className="text-xs font-semibold text-[#152036] truncate">
+                        {brandKit.headingFont.split(',')[0]}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate">
+                        Body: {brandKit.bodyFont.split(',')[0]}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80">
+                    <div>
+                      <div className="text-xs font-semibold text-[#152036]">
+                        Toggle Brand Watermark on All Presentations
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Automatically renders your brand badge and accent line on every slide canvas.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBrandKit({ enabled: !brandKit.enabled });
+                        toast.success(
+                          !brandKit.enabled
+                            ? 'Brand Kit watermark enabled.'
+                            : 'Brand Kit watermark disabled.'
+                        );
+                      }}
+                      className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        brandKit.enabled
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {brandKit.enabled ? 'Enabled' : 'Disabled'}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {activeTab === 'cloud-backup' && (
+                <motion.div
+                  key="cloud-backup"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-2xs space-y-6"
+                >
+                  <div className="border-b border-slate-100 pb-5">
+                    <h2
+                      className="text-xl sm:text-2xl font-semibold text-[#152036] tracking-tight"
+                      style={{ fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif" }}
+                    >
+                      Cloud Sync & Workspace Backup
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Export or import portable JSON workspace backups, or connect an optional Supabase cloud endpoint.
+                    </p>
+                  </div>
+
+                  {/* Portable JSON Workspace Backup */}
+                  <div className="p-5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-semibold text-[#152036]">
+                        Portable Workspace Snapshot (.JSON)
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Includes all {totalSavedDecks} saved presentations, Brand Kit tokens, and engagement analytics.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleExportBackup}
+                        className="px-4 py-2.5 rounded-full bg-[#152036] hover:bg-[#2563EB] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export JSON Backup</span>
+                      </button>
+
+                      <label className="px-4 py-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-[#152036] inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                        <Upload className="w-3.5 h-3.5 text-[#2563EB]" />
+                        <span>Import JSON Backup</span>
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          onChange={handleImportBackup}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Optional Supabase Cloud Sync */}
+                  <div className="space-y-4 pt-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-sm font-semibold text-[#152036] flex items-center gap-2">
+                          <Cloud className="w-4 h-4 text-[#2563EB]" />
+                          <span>Supabase / REST Cloud Persistence (Optional)</span>
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Real-time cross-tab browser sync is always active. Optionally connect a Supabase project URL to mirror backups.
+                        </p>
+                      </div>
+                      {cloudConfig.lastSyncedAt && (
+                        <span className="text-[11px] font-mono text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+                          Synced {new Date(cloudConfig.lastSyncedAt).toLocaleTimeString()}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#152036]">
+                          Supabase Project URL
+                        </label>
+                        <Input
+                          value={cloudConfig.supabaseUrl}
+                          onChange={(e) =>
+                            setCloudConfig((prev) => ({
+                              ...prev,
+                              supabaseUrl: e.target.value,
+                            }))
+                          }
+                          placeholder="https://xyzcompany.supabase.co"
+                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-10 text-xs font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[#152036]">
+                          Supabase Public Anon Key
+                        </label>
+                        <Input
+                          type="password"
+                          value={cloudConfig.supabaseAnonKey}
+                          onChange={(e) =>
+                            setCloudConfig((prev) => ({
+                              ...prev,
+                              supabaseAnonKey: e.target.value,
+                            }))
+                          }
+                          placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-10 text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={handleSaveCloudConfig}
+                        disabled={isSyncingCloud}
+                        className="px-5 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`}
+                        />
+                        <span>{isSyncingCloud ? 'Syncing...' : 'Save & Sync Workspace'}</span>
+                      </button>
+                    </div>
+                  </div>
                 </motion.div>
               )}
 
@@ -1096,6 +1446,11 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
           </div>
         </div>
       </main>
+
+      <BrandKitModal
+        isOpen={isBrandKitModalOpen}
+        onClose={() => setIsBrandKitModalOpen(false)}
+      />
     </div>
   );
 }

@@ -30,6 +30,7 @@ interface LandingPageProps {
   handleGenerate: (options?: {
     slideCount?: number;
     tone?: string;
+    model?: any;
     descriptionOverride?: string;
   }) => void;
   isGenerating: boolean;

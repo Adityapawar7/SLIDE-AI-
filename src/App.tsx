@@ -4,6 +4,8 @@ import {
   synthesizeBespokePresentation,
   refineSpeakerNotes,
   rewriteSlideContent,
+  runSlideCopilotTransform,
+  type SlideCopilotAction,
 } from './api/generate';
 import {
   Sparkles,
@@ -38,6 +40,14 @@ import {
   Copy,
   ArrowLeft,
   FolderOpen,
+  Palette,
+  Cpu,
+  Split,
+  TrendingUp,
+  HelpCircle,
+  Minimize2,
+  Eye,
+  Activity,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -64,12 +74,20 @@ import {
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import { ThemeSwitcher } from './components/ThemeSwitcher';
-import { useSlideStore, type Slide as StoreSlide, type Presentation } from './store/slideStore';
+import {
+  useSlideStore,
+  AI_ENGINE_OPTIONS,
+  type AIModelEngine,
+  type Slide as StoreSlide,
+  type Presentation,
+} from './store/slideStore';
 import { SlideRenderer } from './components/SlideRenderer';
 import { TiltCard } from './components/TiltCard';
 import { SavedDecksDrawer } from './components/SavedDecksDrawer';
 import { storageService, type AccountPlan } from './lib/storageService';
 import { CursorRing } from './components/CursorRing';
+import { BrandKitModal } from './components/BrandKitModal';
+import { MediaLibraryDrawer } from './components/MediaLibraryDrawer';
 
 // Lazy-loaded views
 const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -108,6 +126,9 @@ function App() {
     topic,
     description,
     selectedTemplate,
+    selectedModel,
+    setSelectedModel,
+    brandKit,
     setSlides,
     setCurrentSlide,
     setTopic,
@@ -120,9 +141,11 @@ function App() {
     currentPresentationId,
     isPresenterMode,
     setPresenterMode,
-    updateSlideType,
     updateSlideTitle,
     updateSlideContent,
+    updateSlideNotes,
+    morphSlideLayout,
+    splitSlideIntoTwo,
     addSlide,
     deleteSlide,
     duplicateSlide,
@@ -130,11 +153,15 @@ function App() {
 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
+  const [shareDeckId, setShareDeckId] = useState<string>('');
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [isBrandKitModalOpen, setIsBrandKitModalOpen] = useState(false);
+  const [isMediaLibraryOpen, setIsMediaLibraryOpen] = useState(false);
   const [isSavedDecksOpen, setIsSavedDecksOpen] = useState(false);
   const [savedDecksCount, setSavedDecksCount] = useState<number>(0);
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [copilotBusyAction, setCopilotBusyAction] = useState<string | null>(null);
   const [generationProgress, setGenerationProgress] = useState(0);
   const [showNotes, setShowNotes] = useState(false);
   const [isSignInOpen, setIsSignInOpen] = useState(false);
@@ -160,6 +187,40 @@ function App() {
       }
     }
   }, [user, setUser]);
+
+  // Feature 9: Inspect URL query params (?deck=... or ?id=...) to load shared presentation & record view telemetry
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sharedId = params.get('deck') || params.get('id');
+    if (sharedId) {
+      const found = storageService.getSavedDecks().find((d) => d.id === sharedId);
+      if (found) {
+        storageService.recordDeckView(found.id, found.slides?.length || 8);
+        loadPresentation(found.id);
+        setSlides(found.slides);
+        setTopic(found.topic);
+        setDescription(found.description || '');
+        setSelectedTemplate(found.selectedTemplate || 'startup');
+        setCurrentSlide(0);
+        setView('editor');
+        toast.success(`Opened shared presentation: "${found.topic}"`);
+      }
+    }
+  }, [loadPresentation, setCurrentSlide, setDescription, setSelectedTemplate, setSlides, setTopic, setView]);
+
+  // Feature 10: Real-time cross-tab StorageEvent listener
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const refreshedDecks = storageService.getSavedDecks();
+      setSavedDecksCount(refreshedDecks.length);
+      useSlideStore.setState({
+        presentations: refreshedDecks,
+        brandKit: storageService.getBrandKit(),
+      });
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   // Handle slide change with direction awareness
   const handleSlideChange = useCallback(
@@ -217,6 +278,7 @@ function App() {
   }, [view, slides.length, currentSlide, isPresenterMode, handleSlideChange, setPresenterMode]);
 
   const handleOpenSavedDeck = (deck: Presentation) => {
+    storageService.recordDeckView(deck.id, deck.slides?.length || 8);
     loadPresentation(deck.id);
     setSlides(deck.slides);
     setTopic(deck.topic);
@@ -265,6 +327,7 @@ function App() {
     slideCount?: number;
     tone?: string;
     descriptionOverride?: string;
+    model?: AIModelEngine;
   }) => {
     if (!topic.trim()) {
       toast.error('Please enter a presentation topic');
@@ -275,6 +338,7 @@ function App() {
       options?.descriptionOverride !== undefined ? options.descriptionOverride : description;
     const targetSlideCount = options?.slideCount || 8;
     const targetTone = options?.tone || 'executive';
+    const targetModel = options?.model || selectedModel;
 
     const startTime = performance.now();
     const totalDurationMs = 2150;
@@ -287,14 +351,12 @@ function App() {
     const progressInterval = window.setInterval(() => {
       const elapsed = performance.now() - startTime;
       const linearRatio = Math.min(1, elapsed / totalDurationMs);
-      // Smooth cubic ease-out curve for natural studio progression
       const easedRatio = 1 - Math.pow(1 - linearRatio, 1.85);
       const nextProgress = Math.min(99, Math.round(easedRatio * 99));
       setGenerationProgress(nextProgress);
     }, 40);
 
     try {
-      // Hard safety ceiling so generation never hangs on Vercel under any network condition
       const hardTimeoutFallback = new Promise<any[]>((resolve) => {
         window.setTimeout(() => {
           resolve(
@@ -302,7 +364,8 @@ function App() {
               topic,
               effectiveDescription,
               targetSlideCount,
-              targetTone
+              targetTone,
+              targetModel
             )
           );
         }, 2500);
@@ -312,6 +375,7 @@ function App() {
         generatePresentation(topic, effectiveDescription, selectedTemplate, {
           slideCount: targetSlideCount,
           tone: targetTone,
+          model: targetModel,
         }),
         hardTimeoutFallback,
       ]);
@@ -330,16 +394,20 @@ function App() {
       setView('editor');
       savePresentation();
       setSavedDecksCount(storageService.getSavedDecks().length);
-      toast.success(`Presentation ready with ${generatedSlides.length} custom slides!`);
+      const engineLabel =
+        AI_ENGINE_OPTIONS.find((m) => m.id === targetModel)?.name || 'SlideAI Engine';
+      toast.success(
+        `Presentation ready (${generatedSlides.length} slides via ${engineLabel})!`
+      );
     } catch (error) {
       window.clearInterval(progressInterval);
       console.error(error);
-      // Guaranteed instant recovery so the user is never stranded on the loading state
       const fallbackSlides = synthesizeBespokePresentation(
         topic,
         effectiveDescription,
         targetSlideCount,
-        targetTone
+        targetTone,
+        targetModel
       );
       setGenerationProgress(100);
       setSlides(fallbackSlides);
@@ -351,6 +419,37 @@ function App() {
     } finally {
       window.clearInterval(progressInterval);
       setIsGenerating(false);
+    }
+  };
+
+  // Feature 5: Slide-Level AI Copilot Toolbar execution
+  const handleCopilotAction = async (action: SlideCopilotAction | 'split') => {
+    const activeSlide = slides[currentSlide];
+    if (!activeSlide || copilotBusyAction) return;
+
+    if (action === 'split') {
+      splitSlideIntoTwo(activeSlide.id);
+      toast.success('Split slide into 2 focused continuation slides!');
+      return;
+    }
+
+    setCopilotBusyAction(action);
+    try {
+      const result = runSlideCopilotTransform(action, activeSlide, topic);
+      updateSlideTitle(activeSlide.id, result.title);
+      updateSlideContent(activeSlide.id, result.content);
+      if (result.speakerNotes) {
+        updateSlideNotes(activeSlide.id, result.speakerNotes);
+      }
+      if (action === 'qa_notes') {
+        setShowNotes(true);
+      }
+      toast.success(result.summaryToast);
+      savePresentation();
+    } catch {
+      toast.error('Copilot action failed.');
+    } finally {
+      setCopilotBusyAction(null);
     }
   };
 
@@ -426,12 +525,20 @@ function App() {
   };
 
   const handleShare = (id?: string) => {
-    const targetId = typeof id === 'string' ? id : currentPresentationId || 'new';
-    const url = `${window.location.origin}${window.location.pathname}?id=${targetId}`;
+    if (!currentPresentationId) {
+      savePresentation();
+    }
+    const latestId =
+      typeof id === 'string'
+        ? id
+        : useSlideStore.getState().currentPresentationId || 'demo-ai-infrastructure';
+    const url = `${window.location.origin}${window.location.pathname}?deck=${latestId}`;
+    setShareDeckId(latestId);
     setShareUrl(url);
+    storageService.recordDeckView(latestId, slides.length || 8);
     setIsShareModalOpen(true);
-    navigator.clipboard.writeText(url);
-    toast.success('Share link copied to clipboard!');
+    navigator.clipboard.writeText(url).catch(() => {});
+    toast.success('Public share link copied & engagement analytics updated!');
   };
 
   const resetGenerator = () => {
@@ -476,6 +583,9 @@ function App() {
     return <SlideRenderer slide={slide} />;
   };
 
+  const activeEngineMeta =
+    AI_ENGINE_OPTIONS.find((m) => m.id === selectedModel) || AI_ENGINE_OPTIONS[0];
+
   if (isSignInOpen) {
     return (
       <Suspense fallback={<LazyFallback />}>
@@ -494,6 +604,8 @@ function App() {
               isOpen={isShareModalOpen}
               onClose={() => setIsShareModalOpen(false)}
               url={shareUrl}
+              deckId={shareDeckId || currentPresentationId || 'demo-ai-infrastructure'}
+              slideCount={slides.length || 8}
             />
           )}
           <Toaster />
@@ -547,7 +659,7 @@ function App() {
                   SlideAI Studio Editor
                 </span>
               </div>
-              <span className="text-sm font-semibold text-[#152036] tracking-tight truncate max-w-[200px] sm:max-w-[360px]">
+              <span className="text-sm font-semibold text-[#152036] tracking-tight truncate max-w-[160px] sm:max-w-[300px]">
                 {topic || 'Untitled Presentation'}
               </span>
             </div>
@@ -555,13 +667,88 @@ function App() {
 
           {/* Right Header Controls */}
           <div className="flex items-center gap-2">
+            {/* Feature 2: Active AI Engine Selector Badge in Editor */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="hidden lg:flex h-9 px-3 rounded-xl bg-[#FAF8F5] hover:bg-blue-50/60 border border-slate-200/90 text-xs font-semibold text-[#152036] items-center gap-1.5 transition-all cursor-pointer"
+                  title="Active AI Synthesis Engine"
+                >
+                  <Cpu className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <span>{activeEngineMeta.name}</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-blue-50 text-[#2563EB] text-[10px] font-mono">
+                    {activeEngineMeta.badge}
+                  </span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-64 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]">
+                <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-1.5">
+                  Multi-Model AI Engine
+                </DropdownMenuLabel>
+                {AI_ENGINE_OPTIONS.map((eng) => (
+                  <DropdownMenuItem
+                    key={eng.id}
+                    onClick={() => {
+                      setSelectedModel(eng.id);
+                      toast.success(`Switched active AI engine to ${eng.name}`);
+                    }}
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer ${
+                      selectedModel === eng.id
+                        ? 'bg-[#2563EB] text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-semibold">{eng.name}</div>
+                      <div
+                        className={`text-[10px] ${
+                          selectedModel === eng.id ? 'text-blue-100' : 'text-slate-400'
+                        }`}
+                      >
+                        {eng.provider} · {eng.badge}
+                      </div>
+                    </div>
+                    {selectedModel === eng.id && <Check className="w-3.5 h-3.5" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Feature 4: Brand Kit Modal Trigger */}
+            <button
+              type="button"
+              onClick={() => setIsBrandKitModalOpen(true)}
+              className={`h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                brandKit.enabled
+                  ? 'bg-blue-50 border-blue-200 text-[#2563EB]'
+                  : 'bg-[#F2F6F5] hover:bg-slate-200/70 border-slate-200/90 text-[#152036]'
+              }`}
+              title="Configure Brand Kit & Design Tokens"
+            >
+              <Palette className="w-3.5 h-3.5 text-[#2563EB]" />
+              <span className="hidden md:inline">Brand Kit</span>
+            </button>
+
+            {/* Feature 8: Stock Photos & Vector Icons Drawer Trigger */}
+            <button
+              type="button"
+              onClick={() => setIsMediaLibraryOpen(true)}
+              className="h-9 px-3 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Open Curated Stock Photography & Vector Icon Library"
+            >
+              <Image className="w-3.5 h-3.5 text-[#2563EB]" />
+              <span className="hidden md:inline">Media & Icons</span>
+            </button>
+
             <button
               onClick={() => {
                 savePresentation();
                 setSavedDecksCount(storageService.getSavedDecks().length);
                 toast.success('Presentation saved to local library');
               }}
-              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
+              className="h-9 px-3 rounded-xl bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
               title="Save presentation to local storage"
             >
               <Check className="w-3.5 h-3.5 text-[#10B981]" />
@@ -570,11 +757,11 @@ function App() {
 
             <button
               onClick={() => setIsSavedDecksOpen(true)}
-              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
+              className="h-9 px-3 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
               title="Open Saved Presentations & Demos"
             >
               <FolderOpen className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span className="hidden sm:inline">Saved Decks</span>
+              <span className="hidden xl:inline">Decks</span>
               <span className="px-1.5 py-0.2 rounded-full bg-white text-[#2563EB] text-[10px] font-bold border border-slate-200">
                 {savedDecksCount}
               </span>
@@ -582,11 +769,11 @@ function App() {
 
             <button
               onClick={() => handleShare()}
-              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Share Presentation"
+              className="h-9 px-3.5 rounded-xl bg-[#152036] hover:bg-[#2563EB] text-xs font-semibold text-white flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Share Presentation & View DocSend Analytics"
             >
-              <Share2 className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span className="hidden md:inline">Share</span>
+              <Share2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Share & Analytics</span>
             </button>
           </div>
         </header>
@@ -646,21 +833,21 @@ function App() {
           </aside>
 
           {/* Center Slide Stage on #F2F6F5 Daylight Dot-Grid */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-6 pb-32 flex flex-col items-center daylight-dot-grid">
-            <div className="max-w-5xl w-full space-y-5">
-              {/* Compact White Slide Editing Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-sm backdrop-blur-xl">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-5 pb-32 flex flex-col items-center daylight-dot-grid">
+            <div className="max-w-5xl w-full space-y-3.5">
+              {/* Row 1: Primary Slide Editing & Smart Layout Morphing Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-xs backdrop-blur-xl">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     onClick={() => addSlide(currentSlide)}
-                    className="h-9 px-3 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8 px-2.5 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5 text-[#10B981]" />
-                    <span>Add Slide</span>
+                    <span>Add</span>
                   </button>
                   <button
                     onClick={() => duplicateSlide(currentSlide)}
-                    className="h-9 px-3 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8 px-2.5 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5 text-[#2563EB]" />
                     <span>Duplicate</span>
@@ -671,7 +858,7 @@ function App() {
                       toast.success('Slide removed');
                     }}
                     disabled={slides.length <= 1}
-                    className="h-9 px-3 text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-30 cursor-pointer"
+                    className="h-8 px-2.5 text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-30 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>
@@ -679,40 +866,41 @@ function App() {
 
                   <div className="w-px h-5 bg-slate-200 mx-1" />
 
-                  {/* Layout Type Selector */}
+                  {/* Feature 7: Instant Slide Layout Morphing Dropdown + Quick Pills */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button className="h-9 px-3.5 text-xs font-semibold bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-[#152036] rounded-xl flex items-center gap-2 transition-all cursor-pointer">
+                      <button className="h-8 px-3 text-xs font-semibold bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-[#152036] rounded-xl flex items-center gap-1.5 transition-all cursor-pointer">
                         <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
                         <span className="capitalize">
-                          Layout: {slides[currentSlide]?.type || 'Content'}
+                          Morph Layout: {slides[currentSlide]?.type || 'Content'}
                         </span>
-                        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                        <ChevronDown className="w-3 h-3 text-slate-400" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-56 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]">
-                      <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-2">
-                        Slide Layout Type
+                    <DropdownMenuContent className="w-60 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]">
+                      <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-1.5">
+                        Smart Layout Morphing (Preserves Data)
                       </DropdownMenuLabel>
                       {[
-                        { type: 'title' as const, icon: <PanelTop className="w-4 h-4" />, label: 'Title Slide' },
-                        { type: 'bullet' as const, icon: <ListChecks className="w-4 h-4" />, label: 'Bullet Points' },
+                        { type: 'title' as const, icon: <PanelTop className="w-4 h-4" />, label: 'Title Cover' },
+                        { type: 'bullet' as const, icon: <ListChecks className="w-4 h-4" />, label: 'Executive Bullets' },
                         { type: 'content' as const, icon: <Layout className="w-4 h-4" />, label: 'Content Cards' },
-                        { type: 'image' as const, icon: <Image className="w-4 h-4" />, label: 'Image + Text' },
-                        { type: 'chart' as const, icon: <BarChart3 className="w-4 h-4" />, label: 'Chart / Data' },
-                        { type: 'process' as const, icon: <RefreshCw className="w-4 h-4" />, label: 'Process Flow' },
-                        { type: 'timeline' as const, icon: <Clock className="w-4 h-4" />, label: 'Timeline' },
-                        { type: 'comparison' as const, icon: <Columns className="w-4 h-4" />, label: 'Comparison' },
-                        { type: 'perspective' as const, icon: <Sparkles className="w-4 h-4" />, label: '3D Perspective' },
-                        { type: 'quiz' as const, icon: <Zap className="w-4 h-4" />, label: 'Interactive Quiz' },
-                        { type: 'conclusion' as const, icon: <Check className="w-4 h-4" />, label: 'Conclusion' },
+                        { type: 'image' as const, icon: <Image className="w-4 h-4" />, label: 'Split Visual + Copy' },
+                        { type: 'chart' as const, icon: <BarChart3 className="w-4 h-4" />, label: 'Live Telemetry Chart' },
+                        { type: 'comparison' as const, icon: <Columns className="w-4 h-4" />, label: 'Comparison Matrix' },
+                        { type: 'process' as const, icon: <RefreshCw className="w-4 h-4" />, label: 'Process Roadmap' },
+                        { type: 'timeline' as const, icon: <Clock className="w-4 h-4" />, label: 'Milestone Timeline' },
+                        { type: 'perspective' as const, icon: <Sparkles className="w-4 h-4" />, label: '3D Perspective Stage' },
+                        { type: 'quote' as const, icon: <Quote className="w-4 h-4" />, label: 'Executive Pull-Quote' },
+                        { type: 'quiz' as const, icon: <Zap className="w-4 h-4" />, label: 'Interactive Knowledge Check' },
+                        { type: 'conclusion' as const, icon: <Check className="w-4 h-4" />, label: 'Strategic Summary' },
                       ].map((item) => (
                         <DropdownMenuItem
                           key={item.type}
                           onClick={() => {
                             if (slides[currentSlide]) {
-                              updateSlideType(slides[currentSlide].id, item.type);
-                              toast.success(`Switched layout to ${item.label}`);
+                              morphSlideLayout(slides[currentSlide].id, item.type);
+                              toast.success(`Morphed slide to ${item.label} without losing content`);
                             }
                           }}
                           className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
@@ -732,29 +920,39 @@ function App() {
                   </DropdownMenu>
                 </div>
 
-                {/* Right: Generate Image, Speaker Notes & AI Rewrite */}
-                <div className="flex items-center gap-2">
+                {/* Right: Media Library, AI Image Studio, Speaker Notes & AI Rewrite */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsMediaLibraryOpen(true)}
+                    className="h-8 px-3 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] flex items-center gap-1.5 transition-all cursor-pointer"
+                    title="Browse Unsplash Photos & Vector Icons"
+                  >
+                    <Image className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span className="hidden sm:inline">Photos & Icons</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setIsImageModalOpen(true)}
-                    className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] flex items-center gap-1.5 transition-all cursor-pointer"
-                    title="Generate or customize AI visual for this slide"
+                    className="h-8 px-3 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] flex items-center gap-1.5 transition-all cursor-pointer"
+                    title="Generate custom AI visual for this slide"
                   >
-                    <Image className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span>Generate Image</span>
+                    <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span className="hidden sm:inline">AI Visual</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setShowNotes(!showNotes)}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                    className={`h-8 px-3 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${
                       showNotes
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                         : 'bg-[#F2F6F5] border-slate-200/90 text-slate-600 hover:text-[#152036]'
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>Speaker Notes</span>
+                    <span className="hidden lg:inline">Notes</span>
                   </button>
 
                   <button
@@ -782,7 +980,7 @@ function App() {
                         setIsGenerating(false);
                       }
                     }}
-                    className="h-9 px-4 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-50"
+                    className="h-8 px-3.5 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
                   >
                     {isGenerating ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -791,6 +989,95 @@ function App() {
                     )}
                     <span>AI Rewrite</span>
                   </button>
+                </div>
+              </div>
+
+              {/* Row 2: Feature 5 Slide-Level AI Copilot Action Bar + Feature 7 Instant Morph Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#FAF8F5]/95 border border-slate-200/80 shadow-2xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#2563EB] px-2 py-0.5 rounded-md bg-blue-50 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" />
+                    AI Copilot
+                  </span>
+
+                  {[
+                    {
+                      id: 'investor' as const,
+                      label: 'Rewrite for Investor',
+                      icon: TrendingUp,
+                    },
+                    {
+                      id: 'condense' as const,
+                      label: 'Tighten & Condense',
+                      icon: Minimize2,
+                    },
+                    {
+                      id: 'metrics' as const,
+                      label: 'Strengthen Hook + Metrics',
+                      icon: BarChart3,
+                    },
+                    {
+                      id: 'split' as const,
+                      label: 'Split into 2 Slides',
+                      icon: Split,
+                    },
+                    {
+                      id: 'qa_notes' as const,
+                      label: 'Investor Q&A in Notes',
+                      icon: HelpCircle,
+                    },
+                  ].map((btn) => {
+                    const Icon = btn.icon;
+                    const isBusy = copilotBusyAction === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        disabled={Boolean(copilotBusyAction)}
+                        onClick={() => handleCopilotAction(btn.id)}
+                        className="h-7 px-2.5 rounded-lg bg-white hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-[11px] font-semibold text-[#152036] hover:text-[#2563EB] inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="w-3 h-3 animate-spin text-[#2563EB]" />
+                        ) : (
+                          <Icon className="w-3 h-3 text-[#2563EB]" />
+                        )}
+                        <span>{btn.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Quick 1-Click Layout Morph Pills */}
+                <div className="hidden xl:flex items-center gap-1">
+                  {[
+                    { type: 'image' as const, label: 'Visual' },
+                    { type: 'chart' as const, label: 'Chart' },
+                    { type: 'comparison' as const, label: 'Compare' },
+                    { type: 'process' as const, label: 'Process' },
+                    { type: 'quote' as const, label: 'Quote' },
+                  ].map((pill) => {
+                    const isCurrent = slides[currentSlide]?.type === pill.type;
+                    return (
+                      <button
+                        key={pill.type}
+                        type="button"
+                        onClick={() => {
+                          if (slides[currentSlide]) {
+                            morphSlideLayout(slides[currentSlide].id, pill.type);
+                            toast.success(`Morphed slide to ${pill.label} layout`);
+                          }
+                        }}
+                        className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'bg-[#152036] text-white'
+                            : 'text-slate-500 hover:bg-slate-200/70 hover:text-[#152036]'
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -847,10 +1134,17 @@ function App() {
                     <div className="flex items-center gap-2.5">
                       <Quote className="w-4 h-4 text-[#2563EB]" />
                       <span className="text-xs font-semibold text-[#152036]">
-                        Presenter Teleprompter Notes
+                        Presenter Teleprompter & Investor Q&A Script
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopilotAction('qa_notes')}
+                        className="h-8 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-[#2563EB] flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" /> Generate Investor Q&A
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -882,8 +1176,8 @@ function App() {
                       };
                       setSlides(newSlides);
                     }}
-                    placeholder="Add talking points or speaker cues for this slide..."
-                    className="w-full min-h-[110px] bg-[#F8FAFC] border border-slate-200 rounded-xl text-sm leading-relaxed text-[#152036] p-4 focus-visible:ring-1 focus-visible:ring-[#2563EB] resize-none"
+                    placeholder="Add talking points, teleprompter cues, or investor Q&A prep for this slide..."
+                    className="w-full min-h-[120px] bg-[#F8FAFC] border border-slate-200 rounded-xl text-sm leading-relaxed text-[#152036] p-4 focus-visible:ring-1 focus-visible:ring-[#2563EB] resize-none"
                   />
                 </motion.div>
               )}
@@ -952,7 +1246,7 @@ function App() {
               <span className="hidden lg:inline">Notes</span>
             </button>
 
-            {/* 5. Present */}
+            {/* 5. Present (Voice & Teleprompter Mode) */}
             <button
               type="button"
               onClick={() => {
@@ -962,7 +1256,7 @@ function App() {
                 }
               }}
               className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] hover:text-emerald-700 inline-flex items-center gap-2 whitespace-nowrap transition-all shrink-0 cursor-pointer"
-              title="Launch Fullscreen Presenter Mode (F)"
+              title="Launch Voice & Teleprompter Presenter Mode (F)"
             >
               <Play className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
               <span className="hidden sm:inline">Present</span>
@@ -1059,6 +1353,8 @@ function App() {
             isOpen={isShareModalOpen}
             onClose={() => setIsShareModalOpen(false)}
             url={shareUrl}
+            deckId={shareDeckId || currentPresentationId || 'demo-ai-infrastructure'}
+            slideCount={slides.length || 8}
           />
         )}
         {isImageModalOpen && (
@@ -1068,6 +1364,14 @@ function App() {
             activeSlide={slides[currentSlide]}
           />
         )}
+        <BrandKitModal
+          isOpen={isBrandKitModalOpen}
+          onClose={() => setIsBrandKitModalOpen(false)}
+        />
+        <MediaLibraryDrawer
+          isOpen={isMediaLibraryOpen}
+          onClose={() => setIsMediaLibraryOpen(false)}
+        />
         <SavedDecksDrawer
           isOpen={isSavedDecksOpen}
           onClose={() => setIsSavedDecksOpen(false)}
@@ -1130,6 +1434,8 @@ function App() {
           isOpen={isShareModalOpen}
           onClose={() => setIsShareModalOpen(false)}
           url={shareUrl}
+          deckId={shareDeckId || currentPresentationId || 'demo-ai-infrastructure'}
+          slideCount={slides.length || 8}
         />
       )}
 
@@ -1150,24 +1456,32 @@ function ShareModal({
   isOpen,
   onClose,
   url,
+  deckId,
+  slideCount,
 }: {
   isOpen: boolean;
   onClose: () => void;
   url: string;
+  deckId: string;
+  slideCount: number;
 }) {
   const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<'analytics' | 'share'>('analytics');
+
+  const analytics = storageService.getDeckAnalytics(deckId, slideCount);
+  const maxSlideSeconds = Math.max(1, ...analytics.slideTimeSeconds);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    toast.success('Presentation link copied');
+    toast.success('Public share link copied');
   };
 
   const shareLinks = [
     {
       icon: <Twitter className="w-5 h-5 text-[#00A3FF]" />,
-      label: 'Twitter',
+      label: 'Twitter / X',
       href: `https://twitter.com/intent/tweet?text=Created with SlideAI Studio&url=${encodeURIComponent(url)}`,
     },
     {
@@ -1191,25 +1505,28 @@ function ShareModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-[#152036]/25 backdrop-blur-sm"
+            className="absolute inset-0 bg-[#152036]/30 backdrop-blur-sm"
           />
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="relative w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-8 shadow-[0_25px_70px_rgba(21,32,54,0.14)] overflow-hidden font-sans text-[#152036]"
+            className="relative w-full max-w-2xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(21,32,54,0.16)] overflow-y-auto max-h-[90vh] font-sans text-[#152036]"
           >
-            <div className="flex items-center justify-between mb-6 relative z-10">
+            <div className="flex items-center justify-between mb-5 relative z-10">
               <div className="flex items-center gap-3.5">
                 <div className="w-11 h-11 rounded-2xl bg-blue-50 flex items-center justify-center border border-blue-100">
                   <Share2 className="w-5 h-5 text-[#2563EB]" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold tracking-tight text-[#152036]">
-                    Share Presentation
+                  <h3
+                    className="text-xl font-semibold tracking-tight text-[#152036]"
+                    style={{ fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif" }}
+                  >
+                    Public Share Link & DocSend Engagement Analytics
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Direct Workspace Link
+                    Shareable view link with per-slide dwell time & viewer completion telemetry
                   </p>
                 </div>
               </div>
@@ -1221,50 +1538,186 @@ function ShareModal({
               </button>
             </div>
 
-            <div className="space-y-6 relative z-10">
-              <div className="flex gap-2.5">
-                <div className="flex-1 bg-[#F8FAFC] border border-slate-200 rounded-xl px-4 py-3 text-xs font-mono text-slate-600 truncate">
-                  {url}
-                </div>
-                <button
-                  onClick={handleCopy}
-                  className={`px-5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
-                    copied
-                      ? 'bg-[#10B981] text-white'
-                      : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
-                  }`}
-                >
-                  {copied ? 'Copied' : 'Copy Link'}
-                </button>
+            {/* Public Share Link Bar */}
+            <div className="flex gap-2.5 mb-5">
+              <div className="flex-1 bg-[#FAF8F5] border border-slate-200 rounded-xl px-4 py-3 text-xs font-mono text-slate-600 truncate">
+                {url}
               </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                {shareLinks.map((share) => (
-                  <a
-                    key={share.label}
-                    href={share.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-[#F8FAFC] hover:bg-blue-50/50 border border-slate-200 hover:border-blue-200 transition-all"
-                  >
-                    {share.icon}
-                    <span className="text-xs font-semibold text-[#152036]">{share.label}</span>
-                  </a>
-                ))}
-              </div>
-
-              <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 flex items-center gap-4">
-                <div className="w-12 h-12 bg-white rounded-xl p-2 border border-slate-200 flex items-center justify-center shrink-0">
-                  <QrCode className="w-full h-full text-[#152036]" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-semibold text-[#152036]">Instant Mobile Handoff</h4>
-                  <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                    Scan to open this presentation deck on mobile or secondary display.
-                  </p>
-                </div>
-              </div>
+              <button
+                onClick={handleCopy}
+                className={`px-5 rounded-xl font-semibold text-xs transition-all cursor-pointer shrink-0 ${
+                  copied
+                    ? 'bg-[#10B981] text-white'
+                    : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
+                }`}
+              >
+                {copied ? 'Copied!' : 'Copy Share Link'}
+              </button>
             </div>
+
+            {/* Mode Switcher */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F2F6F5] border border-slate-200/80 mb-5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('analytics')}
+                className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeTab === 'analytics'
+                    ? 'bg-white text-[#152036] shadow-2xs'
+                    : 'text-slate-600 hover:text-[#152036]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span>DocSend Engagement Analytics</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('share')}
+                className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeTab === 'share'
+                    ? 'bg-white text-[#152036] shadow-2xs'
+                    : 'text-slate-600 hover:text-[#152036]'
+                }`}
+              >
+                <Share2 className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span>Social & Mobile QR Handoff</span>
+              </button>
+            </div>
+
+            {activeTab === 'analytics' ? (
+              <div className="space-y-5">
+                {/* 3 KPI Telemetry Cards */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>Total Deck Views</span>
+                      <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
+                    </div>
+                    <div className="text-2xl font-bold text-[#152036] mt-1">
+                      {analytics.totalViews}
+                    </div>
+                    <div className="text-[10px] text-emerald-600 font-medium">
+                      {analytics.uniqueViewers} unique viewers
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>Avg. Completion</span>
+                      <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                    </div>
+                    <div className="text-2xl font-bold text-[#152036] mt-1">
+                      {analytics.avgCompletionRate}%
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      Reached final slide
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>Engagement Score</span>
+                      <Activity className="w-3.5 h-3.5 text-[#2563EB]" />
+                    </div>
+                    <div className="text-2xl font-bold text-[#2563EB] mt-1">
+                      {analytics.engagementScore}/100
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      Top 10% investor hold
+                    </div>
+                  </div>
+                </div>
+
+                {/* Per-Slide Dwell Time Bar Chart */}
+                <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/90 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#152036]">
+                      Average Time Spent per Slide (Seconds)
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      DocSend Slide Telemetry
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-8 sm:grid-cols-10 gap-2 items-end h-28 pt-4">
+                    {analytics.slideTimeSeconds.map((sec: number, idx: number) => {
+                      const heightPct = Math.max(15, Math.round((sec / maxSlideSeconds) * 100));
+                      return (
+                        <div
+                          key={idx}
+                          className="flex flex-col items-center gap-1 h-full justify-end"
+                        >
+                          <span className="text-[9px] font-mono text-slate-500">{sec}s</span>
+                          <div
+                            className="w-full rounded-t-lg bg-[#2563EB] transition-all"
+                            style={{ height: `${heightPct}%` }}
+                          />
+                          <span className="text-[9px] font-mono font-semibold text-[#152036]">
+                            S{idx + 1}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Recent Viewer Sessions */}
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-[#152036]">
+                    Recent Viewer Sessions
+                  </span>
+                  <div className="space-y-1.5">
+                    {analytics.recentSessions.map((v, i: number) => (
+                      <div
+                        key={i}
+                        className="px-3.5 py-2.5 rounded-xl bg-[#FAF8F5] border border-slate-200/80 flex items-center justify-between text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                          <span className="font-semibold text-[#152036]">{v.viewer}</span>
+                          <span className="text-[10px] text-slate-400 hidden sm:inline">
+                            · {v.location}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-[11px] font-mono text-slate-500">
+                          <span>{v.durationSec}s</span>
+                          <span className="text-[#2563EB] font-semibold">
+                            {v.completionPct}% read
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="grid grid-cols-3 gap-3">
+                  {shareLinks.map((share) => (
+                    <a
+                      key={share.label}
+                      href={share.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-[#FAF8F5] hover:bg-blue-50/50 border border-slate-200 hover:border-blue-200 transition-all"
+                    >
+                      {share.icon}
+                      <span className="text-xs font-semibold text-[#152036]">{share.label}</span>
+                    </a>
+                  ))}
+                </div>
+
+                <div className="bg-[#FAF8F5] border border-slate-200 rounded-2xl p-4 flex items-center gap-4">
+                  <div className="w-12 h-12 bg-white rounded-xl p-2 border border-slate-200 flex items-center justify-center shrink-0">
+                    <QrCode className="w-full h-full text-[#152036]" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-semibold text-[#152036]">Instant Mobile Handoff</h4>
+                    <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                      Scan or open the public share link on mobile or secondary display.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </motion.div>
         </div>
       )}

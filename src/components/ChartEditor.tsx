@@ -1,20 +1,31 @@
-import { useState } from 'react';
-import { BarChart3, TrendingUp, Share2, Plus, Trash2 } from 'lucide-react';
-import { useSlideStore } from '@/store/slideStore';
+import {
+  BarChart3,
+  TrendingUp,
+  Activity,
+  PieChart as PieChartIcon,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import { useSlideStore, type SlideChartType } from '@/store/slideStore';
 import { themes } from './slides/SlideTheme';
 
 interface ChartEditorProps {
   slideId: number;
   data?: { label: string; value: number }[];
+  chartType?: SlideChartType;
   gradientClass?: string;
 }
 
-type ChartMode = 'bar' | 'line' | 'node';
+const PIE_COLORS = ['#2563EB', '#10B981', '#00A3FF', '#F59E0B', '#8B5CF6', '#EC4899'];
 
-export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
-  const { updateChartData, selectedTemplate } = useSlideStore();
-  const [chartMode, setChartMode] = useState<ChartMode>('bar');
+export function ChartEditor({
+  slideId,
+  data = [],
+  chartType = 'bar',
+}: ChartEditorProps) {
+  const { updateChartData, updateChartType, selectedTemplate } = useSlideStore();
   const theme = themes[selectedTemplate] || themes.aurora;
+  const activeMode: SlideChartType = chartType || 'bar';
 
   const safeData =
     data.length > 0
@@ -58,16 +69,22 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
 
   return (
     <div className="w-full h-full flex flex-col justify-between min-h-[210px] select-none">
-      {/* Top Legend & Mode Switcher Header */}
+      {/* Top Legend & 4-Mode Chart Switcher Header (Bar, Line, Area, Pie/Donut) */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2 border-b border-current/10 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-r ${theme.accentGradient} shrink-0`} />
-            <span className={`text-[11px] font-mono uppercase tracking-wider font-bold ${theme.titleColor}`}>
-               Verified Telemetry
+            <span
+              className={`w-2.5 h-2.5 rounded-full bg-gradient-to-r ${theme.accentGradient} shrink-0`}
+            />
+            <span
+              className={`text-[11px] font-mono uppercase tracking-wider font-bold ${theme.titleColor}`}
+            >
+              Live Telemetry Chart
             </span>
           </div>
-          <span className={`text-[11px] font-mono tabular-nums ${theme.mutedColor} hidden sm:inline`}>
+          <span
+            className={`text-[11px] font-mono tabular-nums ${theme.mutedColor} hidden sm:inline`}
+          >
             · Peak: <strong className={theme.titleColor}>{maxVal.toLocaleString()}</strong> · Total:{' '}
             <strong className={theme.titleColor}>{totalVal.toLocaleString()}</strong>
           </span>
@@ -84,18 +101,19 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
             {[
               { id: 'bar' as const, label: 'Bar', icon: BarChart3 },
               { id: 'line' as const, label: 'Line', icon: TrendingUp },
-              { id: 'node' as const, label: 'Radar', icon: Share2 },
+              { id: 'area' as const, label: 'Area', icon: Activity },
+              { id: 'pie' as const, label: 'Donut', icon: PieChartIcon },
             ].map((mode) => {
               const Icon = mode.icon;
-              const active = chartMode === mode.id;
+              const active = activeMode === mode.id;
               return (
                 <button
                   key={mode.id}
                   type="button"
-                  onClick={() => setChartMode(mode.id)}
+                  onClick={() => updateChartType(slideId, mode.id)}
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'bg-[#2563EB] text-white shadow-xs'
+                      ? 'bg-[#2563EB] text-white shadow-2xs'
                       : theme.isDark
                       ? 'text-slate-300 hover:text-white'
                       : 'text-slate-600 hover:text-slate-900'
@@ -117,7 +135,7 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                   ? 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
                   : 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800'
               }`}
-              title="Add data column"
+              title="Add data point"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -125,10 +143,9 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
         </div>
       </div>
 
-      {/* Main Visualization Area — Strictly Contained */}
-      {chartMode === 'bar' && (
+      {/* 1. BAR CHART MODE */}
+      {activeMode === 'bar' && (
         <div className="relative flex-1 flex flex-col justify-between pt-2 pb-1 px-2 min-h-[170px]">
-          {/* Horizontal Reference Grid Lines */}
           <div className="absolute inset-x-2 top-8 bottom-9 pointer-events-none flex flex-col justify-between z-0">
             {[100, 50, 0].map((pct) => (
               <div
@@ -140,7 +157,6 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
             ))}
           </div>
 
-          {/* Columns Row */}
           <div className="relative z-10 flex items-end justify-around gap-3 sm:gap-5 flex-1 w-full px-2">
             {safeData.map((point, i) => {
               const val = Number(point.value) || 0;
@@ -152,7 +168,6 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                   key={i}
                   className="flex-1 min-w-0 max-w-[150px] flex flex-col items-center justify-end h-full group/bar relative"
                 >
-                  {/* Value + Percentage Share Pill (Never clips at top) */}
                   <div className="flex items-center gap-1 mb-1.5 shrink-0">
                     <input
                       type="number"
@@ -175,7 +190,6 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                     </span>
                   </div>
 
-                  {/* Proportional Bar */}
                   <div className="w-full flex justify-center items-end">
                     <div
                       className={`w-full max-w-[48px] bg-gradient-to-t ${theme.accentGradient} rounded-t-xl transition-all duration-300 group-hover/bar:brightness-110 shadow-md relative overflow-hidden`}
@@ -185,7 +199,6 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                     </div>
                   </div>
 
-                  {/* Category Label Input + Delete Button (Never clips at bottom) */}
                   <div className="w-full mt-2 flex items-center justify-center gap-0.5 min-w-0 shrink-0">
                     <input
                       value={point.label}
@@ -215,20 +228,20 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
         </div>
       )}
 
-      {chartMode === 'line' && (
+      {/* 2. LINE OR AREA CHART MODE (with live inline data point editing strip) */}
+      {(activeMode === 'line' || activeMode === 'area') && (
         <div className="relative flex-1 flex flex-col justify-between pt-1 pb-1 px-2 min-h-[170px]">
           <svg
-            viewBox="0 0 680 155"
-            className="w-full h-[145px] overflow-visible"
+            viewBox="0 0 680 120"
+            className="w-full h-[115px] overflow-visible"
             preserveAspectRatio="none"
           >
-            {/* Horizontal grid lines */}
-            {[28, 72, 116].map((y, idx) => (
+            {[20, 58, 96].map((y, idx) => (
               <line
                 key={idx}
-                x1={56}
+                x1={48}
                 y1={y}
-                x2={624}
+                x2={632}
                 y2={y}
                 stroke={theme.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'}
                 strokeDasharray="4 4"
@@ -236,13 +249,12 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
               />
             ))}
 
-            {/* Polyline and Area */}
             {(() => {
               const count = safeData.length;
-              const spanX = 568;
-              const startX = 56;
-              const baseY = 116;
-              const maxH = 82;
+              const spanX = 584;
+              const startX = 48;
+              const baseY = 98;
+              const maxH = 74;
 
               const pts = safeData.map((d, i) => {
                 const x = count === 1 ? 340 : startX + (i / (count - 1)) * spanX;
@@ -257,8 +269,16 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                 <>
                   <defs>
                     <linearGradient id={`line-grad-${slideId}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={theme.accent} stopOpacity="0.38" />
-                      <stop offset="100%" stopColor={theme.accent} stopOpacity="0.0" />
+                      <stop
+                        offset="0%"
+                        stopColor={theme.accent}
+                        stopOpacity={activeMode === 'area' ? '0.58' : '0.22'}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={theme.accent}
+                        stopOpacity={activeMode === 'area' ? '0.08' : '0.0'}
+                      />
                     </linearGradient>
                   </defs>
                   <path d={areaPath} fill={`url(#line-grad-${slideId})`} />
@@ -266,7 +286,7 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                     d={linePath}
                     fill="none"
                     stroke={theme.accent}
-                    strokeWidth="3.5"
+                    strokeWidth={activeMode === 'area' ? '4' : '3'}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
@@ -275,14 +295,14 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                       <circle
                         cx={p.x}
                         cy={p.y}
-                        r="6"
+                        r="5.5"
                         fill={theme.accent}
                         stroke={theme.isDark ? '#0F172A' : '#FFFFFF'}
                         strokeWidth="2.5"
                       />
                       <text
                         x={p.x}
-                        y={Math.max(15, p.y - 12)}
+                        y={Math.max(13, p.y - 10)}
                         textAnchor="middle"
                         fill={theme.isDark ? '#F8FAFC' : '#0F172A'}
                         fontSize="11"
@@ -291,76 +311,138 @@ export function ChartEditor({ slideId, data = [] }: ChartEditorProps) {
                       >
                         {p.value.toLocaleString()}
                       </text>
-                      <text
-                        x={p.x}
-                        y={142}
-                        textAnchor="middle"
-                        fill={theme.isDark ? '#CBD5E1' : '#334155'}
-                        fontSize="11"
-                        fontWeight="600"
-                      >
-                        {p.label.length > 14 ? `${p.label.slice(0, 13)}…` : p.label}
-                      </text>
                     </g>
                   ))}
                 </>
               );
             })()}
           </svg>
+
+          {/* Editable Data Row Strip below Line/Area SVG */}
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-1">
+            {safeData.map((point, i) => (
+              <div
+                key={i}
+                className={`flex items-center justify-between gap-1 px-2 py-1 rounded-lg border ${
+                  theme.isDark
+                    ? 'bg-slate-950/60 border-white/15'
+                    : 'bg-white/90 border-slate-200/90'
+                }`}
+              >
+                <input
+                  value={point.label}
+                  onChange={(e) => updateLabel(i, e.target.value)}
+                  className={`w-full min-w-0 bg-transparent text-[11px] font-semibold truncate outline-none ${theme.titleColor}`}
+                />
+                <input
+                  type="number"
+                  value={point.value}
+                  onChange={(e) => updateValue(i, parseInt(e.target.value, 10) || 0)}
+                  className={`w-12 text-right bg-transparent text-[11px] font-mono font-bold outline-none ${theme.bodyColor}`}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      {chartMode === 'node' && (
-        <div className="relative flex-1 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 pb-1 px-1 items-stretch">
-          {safeData.map((point, i) => {
-            const val = Number(point.value) || 0;
-            const share = Math.round((val / totalVal) * 100);
-            return (
-              <div
-                key={i}
-                className={`rounded-2xl border p-3 flex flex-col justify-between min-w-0 ${
-                  theme.isDark
-                    ? 'bg-slate-950/60 border-white/15'
-                    : 'bg-white/90 border-slate-300/90 shadow-2xs'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md ${
-                      theme.isDark
-                        ? 'bg-white/10 text-slate-200'
-                        : 'bg-blue-50 text-[#2563EB]'
-                    }`}
-                  >
-                    Node 0{i + 1}
-                  </span>
-                  <span className={`text-xs font-mono font-bold tabular-nums ${theme.titleColor}`}>
-                    {share}%
-                  </span>
-                </div>
+      {/* 3. PIE / DONUT CHART MODE (with live interactive segments & editable table) */}
+      {activeMode === 'pie' && (
+        <div className="relative flex-1 flex flex-col sm:flex-row items-center justify-between gap-6 pt-1 pb-1 px-3 min-h-[170px]">
+          {/* SVG Donut Chart */}
+          <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+              {(() => {
+                const radius = 44;
+                const circumference = 2 * Math.PI * radius;
+                let cumulativeFraction = 0;
 
-                <div className="my-2">
-                  <div className={`text-xl font-black font-mono tabular-nums truncate ${theme.titleColor}`}>
-                    {val.toLocaleString()}
-                  </div>
-                  <div className={`text-xs font-semibold truncate mt-0.5 ${theme.bodyColor}`} title={point.label}>
-                    {point.label}
-                  </div>
-                </div>
+                return safeData.map((d, idx) => {
+                  const val = Math.max(0, Number(d.value) || 0);
+                  const fraction = val / totalVal;
+                  const dashLength = fraction * circumference;
+                  const dashOffset = -cumulativeFraction * circumference;
+                  cumulativeFraction += fraction;
 
+                  return (
+                    <circle
+                      key={idx}
+                      cx="60"
+                      cy="60"
+                      r={radius}
+                      fill="transparent"
+                      stroke={PIE_COLORS[idx % PIE_COLORS.length]}
+                      strokeWidth="16"
+                      strokeDasharray={`${dashLength} ${circumference}`}
+                      strokeDashoffset={dashOffset}
+                    />
+                  );
+                });
+              })()}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+              <span className={`text-[10px] font-mono uppercase ${theme.mutedColor}`}>Total</span>
+              <span className={`text-sm font-mono font-black ${theme.titleColor}`}>
+                {totalVal.toLocaleString()}
+              </span>
+            </div>
+          </div>
+
+          {/* Interactive Editable Legend Grid */}
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+            {safeData.map((point, i) => {
+              const val = Number(point.value) || 0;
+              const share = Math.round((val / totalVal) * 100);
+              const color = PIE_COLORS[i % PIE_COLORS.length];
+
+              return (
                 <div
-                  className={`w-full h-1.5 rounded-full overflow-hidden ${
-                    theme.isDark ? 'bg-white/10' : 'bg-slate-200'
+                  key={i}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border group/pie ${
+                    theme.isDark
+                      ? 'bg-slate-950/60 border-white/15'
+                      : 'bg-white/90 border-slate-200/90 shadow-2xs'
                   }`}
                 >
-                  <div
-                    className={`h-full rounded-full bg-gradient-to-r ${theme.accentGradient}`}
-                    style={{ width: `${Math.max(8, share)}%` }}
-                  />
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span
+                      className="w-3 h-3 rounded-full shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
+                    <input
+                      value={point.label}
+                      onChange={(e) => updateLabel(i, e.target.value)}
+                      className={`w-full min-w-0 bg-transparent text-xs font-semibold truncate outline-none ${theme.titleColor}`}
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <input
+                      type="number"
+                      value={point.value}
+                      onChange={(e) => updateValue(i, parseInt(e.target.value, 10) || 0)}
+                      className={`w-14 text-right text-xs font-mono font-bold rounded px-1 py-0.5 border outline-none ${
+                        theme.isDark
+                          ? 'bg-slate-900 border-white/20 text-white'
+                          : 'bg-slate-50 border-slate-200 text-[#152036]'
+                      }`}
+                    />
+                    <span className={`text-[10px] font-mono font-bold w-8 text-right ${theme.mutedColor}`}>
+                      {share}%
+                    </span>
+                    {safeData.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => removeDataPoint(i)}
+                        className="opacity-0 group-hover/pie:opacity-100 text-red-400 hover:text-red-500 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

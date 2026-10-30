@@ -1,6 +1,29 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { type Template } from '@/constants';
-import { Check, ChevronDown, Sparkles, SlidersHorizontal, Layers } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Sparkles,
+  SlidersHorizontal,
+  Layers,
+  Upload,
+  Link2,
+  FileText,
+  Cpu,
+  X,
+  Loader2,
+} from 'lucide-react';
+import {
+  useSlideStore,
+  AI_ENGINE_OPTIONS,
+  type AIModelEngine,
+} from '@/store/slideStore';
+import {
+  parseDocumentFileClientSide,
+  ingestUrlContent,
+  type IngestedDocumentResult,
+} from '@/lib/geminiService';
+import { toast } from 'sonner';
 
 interface GeneratorSectionProps {
   topic: string;
@@ -13,6 +36,7 @@ interface GeneratorSectionProps {
   handleGenerate: (options?: {
     slideCount?: number;
     tone?: string;
+    model?: AIModelEngine;
     descriptionOverride?: string;
   }) => void;
   isGenerating: boolean;
@@ -55,11 +79,21 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
   isGenerating,
   generationProgress,
 }) => {
+  const { selectedModel, setSelectedModel } = useSlideStore();
   const [slideCount, setSlideCount] = useState<number>(8);
   const [tone, setTone] = useState<string>('executive');
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
 
+  // Feature 1: Multi-Format Document & URL Ingestion State
+  const [ingestUrl, setIngestUrl] = useState<string>('');
+  const [isIngesting, setIsIngesting] = useState<boolean>(false);
+  const [isDragOver, setIsDragOver] = useState<boolean>(false);
+  const [ingestedSource, setIngestedSource] = useState<IngestedDocumentResult | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const activeTemplate = templates.find((t) => t.id === selectedTemplate) || templates[0];
+  const activeEngine =
+    AI_ENGINE_OPTIONS.find((m) => m.id === selectedModel) || AI_ENGINE_OPTIONS[0];
 
   const getPhase = () => {
     if (generationProgress < 35) return 'outline';
@@ -71,7 +105,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
 
   const getPhaseStatusLabel = () => {
     if (generationProgress < 35) {
-      return 'Step 1 of 3 · Structuring executive narrative arc & key pillars...';
+      return `Step 1 of 3 · ${activeEngine.badge}: Structuring executive narrative arc...`;
     }
     if (generationProgress < 75) {
       return `Step 2 of 3 · Typesetting ${slideCount} widescreen slides & telemetry charts...`;
@@ -82,54 +116,106 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
     return 'Presentation ready · Opening SlideAI Studio Editor...';
   };
 
+  const handleFileUpload = async (file: File) => {
+    setIsIngesting(true);
+    try {
+      const result = await parseDocumentFileClientSide(file);
+      setIngestedSource(result);
+      setTopic(result.suggestedTopic);
+      setDescription(result.extractedSummary);
+      toast.success(
+        `Extracted ${result.wordCount} words & key metrics from "${result.sourceName}"`
+      );
+    } catch {
+      toast.error('Could not parse document. Try a .txt, .md, .csv, .json, .pdf, or .docx file.');
+    } finally {
+      setIsIngesting(false);
+    }
+  };
+
+  const handleUrlIngest = async () => {
+    const clean = ingestUrl.trim();
+    if (!clean) {
+      toast.error('Please enter a URL to extract.');
+      return;
+    }
+    setIsIngesting(true);
+    try {
+      const result = await ingestUrlContent(clean);
+      setIngestedSource(result);
+      setTopic(result.suggestedTopic);
+      setDescription(result.extractedSummary);
+      setIngestUrl('');
+      toast.success(`Parsed thesis & structure from ${result.sourceName}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to parse URL.');
+    } finally {
+      setIsIngesting(false);
+    }
+  };
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isGenerating) return;
 
     const cleanExisting = description
-      .replace(/Target length:\s*\d+\s*slides\.?\s*(Tone:\s*[a-zA-Z]+\.?)?/gi, '')
+      .replace(
+        /Target length:\s*\d+\s*slides\.?\s*(Tone:\s*[a-zA-Z]+\.?)?\s*(Engine:\s*[a-zA-Z0-9.-]+\.?)?/gi,
+        ''
+      )
       .trim();
-    const metaNote = `Target length: ${slideCount} slides. Tone: ${tone}.`;
+    const metaNote = `Target length: ${slideCount} slides. Tone: ${tone}. Engine: ${selectedModel}.`;
     const nextDescription = cleanExisting ? `${cleanExisting}\n\n${metaNote}` : metaNote;
 
     setDescription(nextDescription);
     handleGenerate({
       slideCount,
       tone,
+      model: selectedModel,
       descriptionOverride: nextDescription,
     });
   };
 
   return (
     <div id="generator" className="scroll-mt-28 w-full max-w-4xl mx-auto">
-      {/* Ultra-Clean Frameless-Glass Prompt Console — Zero Rotating Borders */}
       <div
-        className={`bg-white/90 backdrop-blur-2xl rounded-3xl border p-6 md:p-8 transition-all duration-300 relative ${
+        className={`bg-white/95 backdrop-blur-2xl rounded-3xl border p-6 md:p-8 transition-all duration-300 relative ${
           isGenerating
             ? 'border-[#00A3FF]/50 shadow-[0_24px_60px_-15px_rgba(37,99,235,0.16)]'
             : 'border-white/95 ring-1 ring-slate-200/80 shadow-[0_24px_60px_-15px_rgba(21,32,54,0.08)]'
         }`}
       >
-        {/* Minimalist Studio Header Bar */}
+        {/* Minimalist Studio Header Bar + Multi-Model AI Engine Badge */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-medium tracking-wide">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-2 text-[#152036] text-xs font-semibold tracking-tight">
+              <span className="w-2 h-2 rounded-full bg-[#10B981]" />
               AI Presentation Studio
             </span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-slate-500 font-medium">
+            <span className="text-slate-300" aria-hidden="true">
+              ·
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium">
               <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>16:9 Spatial Architecture</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-[12px] font-medium text-slate-500">
-            <span>Theme:</span>
-            <span className="text-[#152036] font-semibold">{activeTemplate?.name}</span>
+          <div className="flex items-center gap-3 text-xs font-medium text-slate-500">
+            <span className="inline-flex items-center gap-1.5 text-[#2563EB] font-semibold">
+              <Cpu className="w-3.5 h-3.5" />
+              <span>{activeEngine.badge}</span>
+            </span>
+            <span className="text-slate-300" aria-hidden="true">
+              ·
+            </span>
+            <span>
+              Theme: <strong className="text-[#152036]">{activeTemplate?.name}</strong>
+            </span>
           </div>
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-6">
+        <form onSubmit={onSubmit} className="space-y-5">
           {/* Prompt Input Box */}
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -165,8 +251,8 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
               />
             </div>
 
-            {/* Quick-Start Topic Chips */}
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            {/* Quick-Start Topic Buttons */}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
                 Try:
               </span>
@@ -176,7 +262,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                   type="button"
                   disabled={isGenerating}
                   onClick={() => setTopic(item.prompt)}
-                  className="text-left text-xs font-medium px-3.5 py-1.5 rounded-full bg-[#F2F6F5] border border-slate-200/90 text-[#152036] hover:bg-[#2563EB]/10 hover:text-[#2563EB] hover:border-[#2563EB]/30 transition-all whitespace-nowrap cursor-pointer"
+                  className="text-left text-xs font-medium px-3.5 py-1.5 rounded-xl bg-[#F2F6F5] border border-slate-200/90 text-[#152036] hover:bg-[#2563EB]/10 hover:text-[#2563EB] hover:border-[#2563EB]/30 transition-all whitespace-nowrap cursor-pointer"
                 >
                   {item.label}
                 </button>
@@ -184,14 +270,127 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
             </div>
           </div>
 
-          {/* Minimalist Pill Selectors Row: Slide Count, Tone, Theme */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2 border-t border-slate-100">
+          {/* FEATURE 1: Multi-Format Document & URL Ingestion Bar */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragOver(true);
+            }}
+            onDragLeave={() => setIsDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragOver(false);
+              const file = e.dataTransfer.files?.[0];
+              if (file) handleFileUpload(file);
+            }}
+            className={`rounded-2xl border p-3.5 transition-all ${
+              isDragOver
+                ? 'bg-blue-50/70 border-[#2563EB] border-dashed'
+                : 'bg-[#FAF8F5] border-slate-200/90'
+            }`}
+          >
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              {/* File Upload Trigger */}
+              <div className="flex items-center gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".txt,.md,.csv,.json,.pdf,.docx,.doc"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleFileUpload(file);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={isGenerating || isIngesting}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-xs font-semibold text-[#152036] hover:text-[#2563EB] shadow-2xs transition-all cursor-pointer shrink-0"
+                >
+                  {isIngesting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5 text-[#2563EB]" />
+                  )}
+                  <span>Upload Document</span>
+                </button>
+                <div className="text-[11px] text-slate-500 leading-tight">
+                  <span className="font-semibold text-[#152036]">PDF, DOCX, MD, TXT, CSV, JSON</span>
+                  <span className="hidden sm:inline"> · Drag &amp; drop to extract outline</span>
+                </div>
+              </div>
+
+              {/* URL Paste & Extract Input */}
+              <div className="flex items-center gap-1.5 flex-1 max-w-md">
+                <div className="relative flex-1">
+                  <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={ingestUrl}
+                    disabled={isGenerating || isIngesting}
+                    onChange={(e) => setIngestUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleUrlIngest();
+                      }
+                    }}
+                    placeholder="Or paste web / Notion / memo URL..."
+                    className="w-full h-9 pl-8 pr-3 rounded-xl bg-white border border-slate-200/90 text-xs text-[#152036] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={isGenerating || isIngesting || !ingestUrl.trim()}
+                  onClick={handleUrlIngest}
+                  className="h-9 px-3.5 rounded-xl bg-[#152036] hover:bg-[#2563EB] disabled:opacity-40 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  Extract URL
+                </button>
+              </div>
+            </div>
+
+            {/* Active Ingested Document / URL Summary Banner */}
+            {ingestedSource && (
+              <div className="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                  <span className="font-semibold text-[#152036] truncate max-w-[220px]">
+                    {ingestedSource.sourceName}
+                  </span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-slate-600">{ingestedSource.wordCount} words parsed</span>
+                  {ingestedSource.keyMetrics[0] && (
+                    <>
+                      <span className="text-slate-400 hidden sm:inline">·</span>
+                      <span className="text-[#2563EB] font-medium truncate max-w-[260px] hidden sm:inline">
+                        {ingestedSource.keyMetrics[0]}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIngestedSource(null)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-red-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  <span>Clear</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Controls Grid: Slide Count, Tone, Theme, and FEATURE 2: Multi-Model AI Engine Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 pt-2 border-t border-slate-100">
             {/* Slide Count */}
-            <div className="md:col-span-4">
+            <div className="lg:col-span-3">
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
                 Slide Count
               </label>
-              <div className="grid grid-cols-4 gap-1.5 bg-[#F2F6F5] p-1 rounded-xl border border-slate-200/80">
+              <div className="grid grid-cols-4 gap-1 bg-[#F2F6F5] p-1 rounded-xl border border-slate-200/80">
                 {SLIDE_COUNTS.map((count) => {
                   const active = slideCount === count;
                   return (
@@ -202,7 +401,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                       onClick={() => setSlideCount(count)}
                       className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         active
-                          ? 'bg-white text-[#2563EB] shadow-sm border border-slate-200/80'
+                          ? 'bg-white text-[#2563EB] shadow-2xs border border-slate-200/80'
                           : 'text-slate-600 hover:text-[#152036]'
                       }`}
                     >
@@ -214,11 +413,11 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
             </div>
 
             {/* Narrative Tone */}
-            <div className="md:col-span-4">
+            <div className="lg:col-span-3">
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
                 Narrative Tone
               </label>
-              <div className="grid grid-cols-2 gap-1.5 bg-[#F2F6F5] p-1 rounded-xl border border-slate-200/80">
+              <div className="grid grid-cols-2 gap-1 bg-[#F2F6F5] p-1 rounded-xl border border-slate-200/80">
                 {TONES.slice(0, 2).map((item) => {
                   const active = tone === item.id;
                   return (
@@ -229,7 +428,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                       onClick={() => setTone(item.id)}
                       className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all truncate cursor-pointer ${
                         active
-                          ? 'bg-white text-[#2563EB] shadow-sm border border-slate-200/80'
+                          ? 'bg-white text-[#2563EB] shadow-2xs border border-slate-200/80'
                           : 'text-slate-600 hover:text-[#152036]'
                       }`}
                     >
@@ -241,7 +440,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
             </div>
 
             {/* Editorial Theme Selector */}
-            <div className="md:col-span-4">
+            <div className="lg:col-span-3">
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
                 Visual Theme
               </label>
@@ -250,7 +449,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                   value={selectedTemplate}
                   disabled={isGenerating}
                   onChange={(e) => setSelectedTemplate(e.target.value)}
-                  className="w-full appearance-none rounded-xl bg-[#F2F6F5] hover:bg-slate-100/80 border border-slate-200/80 px-3.5 py-2 pr-9 text-xs font-semibold text-[#152036] focus:outline-none focus:border-[#2563EB] transition-colors cursor-pointer"
+                  className="w-full appearance-none rounded-xl bg-[#F2F6F5] hover:bg-slate-100/80 border border-slate-200/80 px-3 py-2 pr-8 text-xs font-semibold text-[#152036] focus:outline-none focus:border-[#2563EB] transition-colors cursor-pointer"
                 >
                   {templates.map((t) => (
                     <option key={t.id} value={t.id} className="bg-white text-[#152036]">
@@ -258,7 +457,29 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                <ChevronDown className="w-4 h-4 text-slate-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              </div>
+            </div>
+
+            {/* FEATURE 2: Multi-Model AI Engine Selector */}
+            <div className="lg:col-span-3">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                AI Model Engine
+              </label>
+              <div className="relative">
+                <select
+                  value={selectedModel}
+                  disabled={isGenerating}
+                  onChange={(e) => setSelectedModel(e.target.value as AIModelEngine)}
+                  className="w-full appearance-none rounded-xl bg-[#F2F6F5] hover:bg-slate-100/80 border border-slate-200/80 px-3 py-2 pr-8 text-xs font-semibold text-[#2563EB] focus:outline-none focus:border-[#2563EB] transition-colors cursor-pointer truncate"
+                >
+                  {AI_ENGINE_OPTIONS.map((engine) => (
+                    <option key={engine.id} value={engine.id} className="bg-white text-[#152036]">
+                      {engine.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
               </div>
             </div>
           </div>
@@ -287,9 +508,9 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => setTone(item.id)}
-                      className={`px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                         tone === item.id
-                          ? 'bg-[#2563EB] text-white shadow-sm'
+                          ? 'bg-[#2563EB] text-white shadow-2xs'
                           : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
                       }`}
                     >
@@ -298,10 +519,10 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                   ))}
                 </div>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional: Paste raw metrics, bullet points, or target audience notes..."
+                  placeholder="Optional: Paste raw metrics, bullet points, or extracted document outline..."
                   className="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-xs text-[#152036] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] resize-none"
                 />
               </div>
@@ -313,7 +534,8 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
               {!isGenerating && (
                 <div className="text-xs text-slate-500">
-                  Generates structured slides, data charts, speaker notes, and AI visual prompts.
+                  Powered by <strong className="text-[#152036]">{activeEngine.badge}</strong> ·{' '}
+                  {activeEngine.description}
                 </div>
               )}
 
@@ -385,7 +607,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                   <div className="loading-subtext">
                     {isGenerating
                       ? getPhaseStatusLabel()
-                      : `${slideCount} Slides · ${activeTemplate?.name}`}
+                      : `${slideCount} Slides · ${activeEngine.badge} · ${activeTemplate?.name}`}
                   </div>
                 </div>
               </button>

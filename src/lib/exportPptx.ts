@@ -1,5 +1,6 @@
 import pptxgen from "pptxgenjs";
 import type { Slide as StoreSlide } from "../store/slideStore";
+import { storageService } from "./storageService";
 
 // Helper to parse HTML from EditableText to PPTX runs
 export const parseHTMLToPptx = (html: any, baseOptions: any = {}) => {
@@ -136,6 +137,15 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
         cardBg = '2D1200';
       }
 
+      const brandKit = storageService.getBrandKit();
+      if (brandKit?.enabled && brandKit.accentColor) {
+        accentColor = brandKit.accentColor.replace('#', '').toUpperCase();
+      }
+      const brandLabel =
+        brandKit?.enabled && brandKit.companyName
+          ? brandKit.companyName.toUpperCase()
+          : 'SLIDE AI';
+
       const slideW = 13.33;
 
       for (let i = 0; i < slides.length; i++) {
@@ -194,8 +204,8 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
         }
 
         // Branding / Watermark
-        pptSlide.addText("SLIDE AI", {
-          x: 11.5, y: 7.1, w: 1.5, h: 0.3,
+        pptSlide.addText(brandLabel, {
+          x: 10.5, y: 7.1, w: 2.5, h: 0.3,
           fontSize: 8, fontFace: "Courier New", color: subtextColor,
           transparency: 50, align: 'right'
         });
@@ -391,66 +401,73 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
           case 'chart': {
             if (slide.chartData && slide.chartData.length > 0) {
               const chartLabels = slide.chartData.map(d => d.label);
-              const chartValues = slide.chartData.map(d => d.value);
+              const chartValues = slide.chartData.map(d => Number(d.value) || 0);
               
-              console.log(`PPTX: Adding chart for slide ${i+1}. Labels:`, chartLabels, 'Values:', chartValues);
-              
-              // Validate data to prevent pptxgenjs crash
               const hasInvalidData = chartValues.some(v => typeof v !== 'number' || isNaN(v));
-              if (hasInvalidData) {
-                console.error(`PPTX: Invalid chart data for slide ${i+1}, skipping chart`);
-              } else {
-                pptSlide.addChart(pres.ChartType.bar, [
+              if (!hasInvalidData) {
+                let nativeChartType = pres.ChartType.bar;
+                if (slide.chartType === 'line') nativeChartType = pres.ChartType.line;
+                else if (slide.chartType === 'area') nativeChartType = pres.ChartType.area;
+                else if (slide.chartType === 'pie') nativeChartType = pres.ChartType.doughnut;
+
+                const chartPalette =
+                  slide.chartType === 'pie'
+                    ? [accentColor, '10B981', '00A3FF', 'F59E0B', '8B5CF6', 'EC4899']
+                    : [accentColor];
+
+                pptSlide.addChart(nativeChartType, [
                   {
-                    name: slide.title || "Data",
+                    name: slide.title || "Telemetry",
                     labels: chartLabels,
                     values: chartValues
                   }
                 ], {
-                x: 1.0, y: 1.4, w: slideW - 2.0, h: 3.5,
-                showValue: true,
-                valueFontSize: 11,
-                valueFontColor: textColor,
-                catAxisLabelColor: textColor,
-                catAxisLabelFontSize: 11,
-                valAxisLabelColor: subtextColor,
-                valAxisLabelFontSize: 10,
-                chartColors: [accentColor],
-                barGapWidthPct: 60,
-                showLegend: false,
-                valGridLine: { color: isDark ? '334155' : 'E2E8F0', size: 1 },
-                plotArea: { fill: { color: isDark ? '0F172A' : 'F8FAFC', transparency: 50 } },
-              } as any);
+                  x: 1.0, y: 1.4, w: slideW - 2.0, h: 3.5,
+                  showValue: slide.chartType !== 'line' && slide.chartType !== 'area',
+                  valueFontSize: 11,
+                  valueFontColor: textColor,
+                  catAxisLabelColor: textColor,
+                  catAxisLabelFontSize: 11,
+                  valAxisLabelColor: subtextColor,
+                  valAxisLabelFontSize: 10,
+                  chartColors: chartPalette,
+                  barGapWidthPct: 60,
+                  showLegend: slide.chartType === 'pie',
+                  legendPos: 'r',
+                  legendColor: textColor,
+                  valGridLine: { color: isDark ? '334155' : 'E2E8F0', size: 1 },
+                  plotArea: { fill: { color: isDark ? '0F172A' : 'F8FAFC', transparency: 50 } },
+                } as any);
 
-              // Modern insight bubbles
-              const insightStartX = 1.0;
-              const insightW = 3.6;
-              const insightGap = 0.3;
-              const insightY = 5.8;
+                // Modern insight bubbles
+                const insightStartX = 1.0;
+                const insightW = 3.6;
+                const insightGap = 0.3;
+                const insightY = 5.8;
 
-              slide.content.slice(0, 3).forEach((text, i) => {
-                const runs = parseHTMLToPptx(text, { 
-                  fontSize: 11, color: textColor, fontFace: "Times New Roman"
+                slide.content.slice(0, 3).forEach((text, i) => {
+                  const runs = parseHTMLToPptx(text, { 
+                    fontSize: 11, color: textColor, fontFace: "Times New Roman"
+                  });
+                  const x = insightStartX + (i * (insightW + insightGap));
+                  
+                  pptSlide.addShape(pres.ShapeType.rect, {
+                    x: x, y: insightY, w: insightW, h: 1.0,
+                    fill: { color: isDark ? '1E293B' : 'FFFFFF', transparency: 30 },
+                    rectRadius: 0.1,
+                    line: { color: accentColor, width: 1 }
+                  });
+                  
+                  pptSlide.addText(runs, {
+                    x: x + 0.1, y: insightY, w: insightW - 0.2, h: 1.0,
+                    align: 'center', valign: 'middle',
+                    fit: 'shrink'
+                  });
                 });
-                const x = insightStartX + (i * (insightW + insightGap));
-                
-                pptSlide.addShape(pres.ShapeType.rect, {
-                  x: x, y: insightY, w: insightW, h: 1.0,
-                  fill: { color: isDark ? '1E293B' : 'FFFFFF', transparency: 30 },
-                  rectRadius: 0.1,
-                  line: { color: accentColor, width: 1 }
-                });
-                
-                pptSlide.addText(runs, {
-                  x: x + 0.1, y: insightY, w: insightW - 0.2, h: 1.0,
-                  align: 'center', valign: 'middle',
-                  fit: 'shrink'
-                });
-              });
+              }
             }
+            break;
           }
-          break;
-        }
 
           case 'process':
           case 'timeline': {
