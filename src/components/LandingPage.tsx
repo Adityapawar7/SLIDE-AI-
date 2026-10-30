@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { motion, useScroll, useTransform, useSpring, type MotionValue } from 'framer-motion';
 import { GeneratorSection } from './GeneratorSection';
 import { TemplateGallery } from './TemplateGallery';
 import { FormaParticleCanvas } from './FormaParticleCanvas';
@@ -264,6 +265,184 @@ const GlassLiveExportIcon: React.FC = () => (
   </svg>
 );
 
+/* ── Scroll-Scrubbed Word-by-Word Opacity & Blur Reveal Components ── */
+interface ScrubWordProps {
+  word: string;
+  progress: MotionValue<number>;
+  range: [number, number];
+  isAccent?: boolean;
+  isSerifItalic?: boolean;
+}
+
+const ScrubWord: React.FC<ScrubWordProps> = ({
+  word,
+  progress,
+  range,
+  isAccent = false,
+  isSerifItalic = false,
+}) => {
+  const opacity = useTransform(progress, range, [0.16, 1]);
+  const y = useTransform(progress, range, [10, 0]);
+  const blurValue = useTransform(progress, range, [4.5, 0]);
+  const filter = useTransform(blurValue, (v) => `blur(${v.toFixed(2)}px)`);
+
+  return (
+    <motion.span
+      style={{ opacity, y, filter }}
+      className={`inline-block mr-[0.28em] will-change-[transform,opacity,filter] ${
+        isAccent ? 'text-[#2563EB]' : 'text-[#152036]'
+      } ${isSerifItalic ? 'font-serif italic font-normal' : ''}`}
+    >
+      {word}
+    </motion.span>
+  );
+};
+
+interface ScrollScrubbedStatementProps {
+  kicker: string;
+  statement: string;
+  accentWords?: string[];
+  serifWords?: string[];
+  caption?: string;
+}
+
+const ScrollScrubbedStatement: React.FC<ScrollScrubbedStatementProps> = ({
+  kicker,
+  statement,
+  accentWords = [],
+  serifWords = [],
+  caption,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start 0.88', 'end 0.42'],
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 28,
+    mass: 0.35,
+  });
+
+  const kickerY = useTransform(smoothProgress, [0, 1], [18, -8]);
+  const kickerOpacity = useTransform(smoothProgress, [0, 0.25, 1], [0.25, 1, 1]);
+  const statementRotateX = useTransform(smoothProgress, [0, 0.6, 1], [8, 0, -2]);
+  const captionY = useTransform(smoothProgress, [0, 1], [24, -4]);
+  const captionOpacity = useTransform(smoothProgress, [0.35, 0.85], [0, 1]);
+
+  const words = statement.split(' ');
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative z-10 py-14 md:py-20 px-4 sm:px-6 overflow-hidden select-none"
+      style={{ perspective: '1100px' }}
+    >
+      <div className="max-w-4xl mx-auto text-center space-y-5">
+        <motion.div
+          style={{ y: kickerY, opacity: kickerOpacity }}
+          className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#2563EB] font-semibold"
+        >
+          {kicker}
+        </motion.div>
+
+        <motion.p
+          style={{ rotateX: statementRotateX, transformStyle: 'preserve-3d' }}
+          className="font-sans font-semibold tracking-tight text-2xl sm:text-3xl md:text-[40px] leading-[1.22] text-[#152036]"
+        >
+          {words.map((word, idx) => {
+            const start = (idx / words.length) * 0.72;
+            const end = Math.min(1, start + 0.28);
+            const clean = word.replace(/[.,—:;!?]/g, '').toLowerCase();
+            const isAccent = accentWords.some((w) => w.toLowerCase() === clean);
+            const isSerifItalic = serifWords.some((w) => w.toLowerCase() === clean);
+
+            return (
+              <ScrubWord
+                key={idx}
+                word={word}
+                progress={smoothProgress}
+                range={[start, end]}
+                isAccent={isAccent}
+                isSerifItalic={isSerifItalic}
+              />
+            );
+          })}
+        </motion.p>
+
+        {caption && (
+          <motion.p
+            style={{ y: captionY, opacity: captionOpacity }}
+            className="text-xs sm:text-sm text-[#475569] max-w-xl mx-auto leading-relaxed pt-1"
+          >
+            {caption}
+          </motion.p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ── Horizontal Scroll-Linked Background Kinetic Typography Ribbon ── */
+interface KineticParallaxRibbonProps {
+  primaryText: string;
+  secondaryText?: string;
+  direction?: 1 | -1;
+}
+
+const KineticParallaxRibbon: React.FC<KineticParallaxRibbonProps> = ({
+  primaryText,
+  secondaryText,
+  direction = 1,
+}) => {
+  const ribbonRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: ribbonRef,
+    offset: ['start end', 'end start'],
+  });
+
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 30,
+    mass: 0.4,
+  });
+
+  const xPrimary = useTransform(
+    smoothScroll,
+    [0, 1],
+    direction === 1 ? ['6%', '-14%'] : ['-14%', '6%']
+  );
+  const xSecondary = useTransform(
+    smoothScroll,
+    [0, 1],
+    direction === 1 ? ['-10%', '10%'] : ['10%', '-10%']
+  );
+
+  return (
+    <div
+      ref={ribbonRef}
+      aria-hidden="true"
+      className="relative z-0 py-4 overflow-hidden pointer-events-none select-none"
+    >
+      <motion.div
+        style={{ x: xPrimary }}
+        className="whitespace-nowrap font-sans font-extrabold tracking-tighter text-[44px] sm:text-[68px] md:text-[88px] leading-none text-[#152036]/[0.035] uppercase will-change-transform"
+      >
+        {primaryText} &nbsp;·&nbsp; {primaryText}
+      </motion.div>
+      {secondaryText && (
+        <motion.div
+          style={{ x: xSecondary }}
+          className="whitespace-nowrap font-serif italic font-semibold tracking-tight text-[28px] sm:text-[42px] md:text-[54px] leading-none text-[#2563EB]/[0.05] mt-1 will-change-transform"
+        >
+          {secondaryText} &nbsp;—&nbsp; {secondaryText}
+        </motion.div>
+      )}
+    </div>
+  );
+};
+
 export const LandingPage: React.FC<LandingPageProps> = ({
   topic,
   setTopic,
@@ -286,6 +465,51 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     category: string;
     body: string;
   } | null>(null);
+
+  // Section refs for scroll-driven depth parallax
+  const heroSectionRef = useRef<HTMLElement>(null);
+  const themesSectionRef = useRef<HTMLElement>(null);
+  const processSectionRef = useRef<HTMLElement>(null);
+
+  // 1. Hero Scroll Parallax (differential vertical velocities + 3D perspective tilt)
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroSectionRef,
+    offset: ['start start', 'end start'],
+  });
+  const smoothHeroScroll = useSpring(heroScroll, { stiffness: 120, damping: 28, mass: 0.35 });
+  const heroBadgeY = useTransform(smoothHeroScroll, [0, 1], [0, -24]);
+  const heroHeadlineY = useTransform(smoothHeroScroll, [0, 1], [0, -42]);
+  const heroHeadlineRotateX = useTransform(smoothHeroScroll, [0, 1], [0, 8]);
+  const heroSubtitleY = useTransform(smoothHeroScroll, [0, 1], [0, -18]);
+  const heroBgWordX = useTransform(smoothHeroScroll, [0, 1], ['0%', '-12%']);
+  const heroBgWordY = useTransform(smoothHeroScroll, [0, 1], [0, 65]);
+
+  // 2. Themes Section Header Depth-Layered Parallax
+  const { scrollYProgress: themesScroll } = useScroll({
+    target: themesSectionRef,
+    offset: ['start end', 'end start'],
+  });
+  const smoothThemesScroll = useSpring(themesScroll, { stiffness: 120, damping: 28, mass: 0.35 });
+  const themesEyebrowY = useTransform(smoothThemesScroll, [0, 0.45, 1], [28, 0, -20]);
+  const themesTitleY = useTransform(smoothThemesScroll, [0, 0.45, 1], [44, 0, -12]);
+  const themesTitleRotateX = useTransform(smoothThemesScroll, [0, 0.4, 1], [10, 0, -4]);
+  const themesSubtextY = useTransform(smoothThemesScroll, [0, 0.45, 1], [58, 0, -6]);
+  const themesSubtextOpacity = useTransform(smoothThemesScroll, [0.05, 0.35, 0.9], [0.25, 1, 0.9]);
+  const themesWatermarkX = useTransform(smoothThemesScroll, [0, 1], ['10%', '-14%']);
+
+  // 3. Process Section Header & Cards Depth-Layered Parallax
+  const { scrollYProgress: processScroll } = useScroll({
+    target: processSectionRef,
+    offset: ['start end', 'end start'],
+  });
+  const smoothProcessScroll = useSpring(processScroll, { stiffness: 120, damping: 28, mass: 0.35 });
+  const processEyebrowY = useTransform(smoothProcessScroll, [0, 0.45, 1], [26, 0, -22]);
+  const processTitleY = useTransform(smoothProcessScroll, [0, 0.45, 1], [42, 0, -14]);
+  const processTitleRotateX = useTransform(smoothProcessScroll, [0, 0.4, 1], [10, 0, -4]);
+  const processSubtextY = useTransform(smoothProcessScroll, [0, 0.45, 1], [56, 0, -8]);
+  const processCard1Y = useTransform(smoothProcessScroll, [0.1, 0.5, 1], [32, 0, -10]);
+  const processCard2Y = useTransform(smoothProcessScroll, [0.15, 0.55, 1], [52, 0, -4]);
+  const processCard3Y = useTransform(smoothProcessScroll, [0.2, 0.6, 1], [72, 0, 2]);
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -408,24 +632,50 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </nav>
       </header>
 
-      {/* ORIGINKIT HERO-43: LIGHT BLOOM + 3D BUTTERFLIES + CHARACTER CURSOR */}
-      <section className="relative pt-14 pb-24 md:pt-20 md:pb-32 px-4 sm:px-6 overflow-hidden">
+      {/* ORIGINKIT HERO-43: LIGHT BLOOM + 3D BUTTERFLIES + CHARACTER CURSOR + DEPTH PARALLAX */}
+      <section
+        ref={heroSectionRef}
+        className="relative pt-14 pb-20 md:pt-20 md:pb-24 px-4 sm:px-6 overflow-hidden"
+      >
         {/* Luminous Light Bloom & 3D Perspective Kinetic Butterflies */}
         <FormaParticleCanvas isGenerating={isGenerating} />
 
-        <div className="relative z-10 max-w-5xl mx-auto text-center space-y-7">
-          {/* 2. Centered Trust Pill Badge */}
-          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-[0_4px_20px_-4px_rgba(21,32,54,0.06)] text-xs font-semibold text-[#152036]">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10B981] shadow-[0_0_8px_#10B981]" />
-            </span>
-            <span>Trusted by 50,000+ Founders &amp; Teams · SlideAI Engine v2.5</span>
-          </div>
+        {/* Subtle Background Kinetic Watermark Typography linked to Hero Scroll */}
+        <motion.div
+          aria-hidden="true"
+          style={{ x: heroBgWordX, y: heroBgWordY }}
+          className="pointer-events-none select-none absolute top-28 left-0 right-0 flex justify-center z-0 overflow-hidden"
+        >
+          <span className="whitespace-nowrap font-sans font-extrabold tracking-tighter text-[64px] sm:text-[110px] md:text-[148px] leading-none text-[#152036]/[0.028] uppercase">
+            DIMENSIONAL STUDIO · 16:9 NARRATIVE
+          </span>
+        </motion.div>
 
-          {/* 3. Large Bold Centered CharacterCursor Headline + Crisp 2-Line Subtitle */}
+        <div
+          className="relative z-10 max-w-5xl mx-auto text-center space-y-7"
+          style={{ perspective: '1100px' }}
+        >
+          {/* 2. Centered Trust Badge with Faster Vertical Velocity */}
+          <motion.div style={{ y: heroBadgeY }}>
+            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-[0_4px_20px_-4px_rgba(21,32,54,0.06)] text-xs font-semibold text-[#152036]">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10B981] shadow-[0_0_8px_#10B981]" />
+              </span>
+              <span>Trusted by 50,000+ Founders &amp; Teams · SlideAI Engine v2.5</span>
+            </div>
+          </motion.div>
+
+          {/* 3. Large Bold Centered CharacterCursor Headline + Crisp 2-Line Subtitle with Layered Parallax */}
           <div className="space-y-5">
-            <h1 className="max-w-4xl mx-auto font-sans font-bold tracking-tight leading-[1.08] text-[#152036] text-4xl sm:text-5xl md:text-6xl">
+            <motion.h1
+              style={{
+                y: heroHeadlineY,
+                rotateX: heroHeadlineRotateX,
+                transformStyle: 'preserve-3d',
+              }}
+              className="max-w-4xl mx-auto font-sans font-bold tracking-tight leading-[1.08] text-[#152036] text-4xl sm:text-5xl md:text-6xl will-change-transform"
+            >
               <CharacterCursorText
                 text="Turn rough ideas into boardroom-ready decks."
                 highlightWords={['boardroom-ready', 'decks.']}
@@ -433,12 +683,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 maxLift={8}
                 maxScale={0.12}
               />
-            </h1>
+            </motion.h1>
 
-            <p className="max-w-2xl mx-auto text-base sm:text-lg text-[#475569] font-normal leading-relaxed">
+            <motion.p
+              style={{ y: heroSubtitleY }}
+              className="max-w-2xl mx-auto text-base sm:text-lg text-[#475569] font-normal leading-relaxed will-change-transform"
+            >
               SlideAI helps teams structure narratives, design 16:9 spatial slides, and ship native
               PowerPoint decks in one distraction-free workflow.
-            </p>
+            </motion.p>
           </div>
 
           {/* 4. Dual hero-43 CTA Buttons Directly Above the Frameless-Glass Prompt Console */}
@@ -522,26 +775,77 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* EDITORIAL SCROLL-SCRUBBED STATEMENT 01 + KINETIC PARALLAX RIBBON */}
+      <KineticParallaxRibbon
+        primaryText="SPATIAL TYPOGRAPHY · EXECUTIVE CLARITY · NATIVE PPTX"
+        secondaryText="Designed for founders, storytellers, and design-led teams"
+        direction={1}
+      />
+
+      <ScrollScrubbedStatement
+        kicker="01 · Editorial Philosophy"
+        statement="Great presentations do not overwhelm with noise — they command attention through spatial rhythm, curated typography, and unmistakable data clarity."
+        accentWords={['command', 'attention', 'clarity']}
+        serifWords={['spatial', 'rhythm', 'curated', 'typography']}
+        caption="Scroll to explore nine architectural design systems engineered for widescreen 16:9 storytelling."
+      />
+
       {/* CURATED THEMES SHOWCASE: 3D COVERFLOW & BENTO MATRIX */}
       <section
         id="themes-showcase"
-        className="scroll-mt-28 relative z-10 pt-28 pb-24 md:pt-32 md:pb-32 px-4 sm:px-6 border-t border-slate-200/70 bg-white/50"
+        ref={themesSectionRef}
+        className="scroll-mt-28 relative z-10 pt-24 pb-24 md:pt-28 md:pb-32 px-4 sm:px-6 border-t border-slate-200/70 bg-white/50 overflow-hidden"
       >
-        <div className="max-w-6xl mx-auto space-y-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        {/* Background Horizontal Parallax Watermark */}
+        <motion.div
+          aria-hidden="true"
+          style={{ x: themesWatermarkX }}
+          className="pointer-events-none select-none absolute top-10 left-0 right-0 flex justify-center z-0 overflow-hidden"
+        >
+          <span className="whitespace-nowrap font-sans font-extrabold tracking-tighter text-[56px] sm:text-[96px] md:text-[132px] leading-none text-[#152036]/[0.025] uppercase">
+            CURATED DESIGN SYSTEMS · GALLERY PRINTS
+          </span>
+        </motion.div>
+
+        <div className="relative z-10 max-w-6xl mx-auto space-y-12">
+          <div
+            className="flex flex-col md:flex-row md:items-end justify-between gap-6"
+            style={{ perspective: '1100px' }}
+          >
             <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+              {/* Layer 1: Eyebrow Badge */}
+              <motion.div
+                style={{ y: themesEyebrowY }}
+                className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-xs font-semibold uppercase tracking-wider text-[#2563EB] will-change-transform"
+              >
                 <Layers className="w-3.5 h-3.5" />
                 <span>Curated Design Systems</span>
-              </div>
-              <h2 className="font-sans font-semibold tracking-tight text-3xl sm:text-4xl text-[#152036] leading-[1.12]">
-                Nine architectural themes. Framed like gallery prints.
-              </h2>
+              </motion.div>
+
+              {/* Layer 2: Main Display Headline with 3D Perspective Tilt */}
+              <motion.h2
+                style={{
+                  y: themesTitleY,
+                  rotateX: themesTitleRotateX,
+                  transformStyle: 'preserve-3d',
+                }}
+                className="font-sans font-semibold tracking-tight text-3xl sm:text-4xl text-[#152036] leading-[1.12] will-change-transform"
+              >
+                Nine architectural themes.{' '}
+                <span className="font-serif italic font-normal text-[#2563EB]">
+                  Framed like gallery prints.
+                </span>
+              </motion.h2>
             </div>
-            <p className="text-sm sm:text-base text-[#475569] max-w-md leading-relaxed">
+
+            {/* Layer 3: Subheadline at Trailing Velocity */}
+            <motion.p
+              style={{ y: themesSubtextY, opacity: themesSubtextOpacity }}
+              className="text-sm sm:text-base text-[#475569] max-w-md leading-relaxed will-change-transform"
+            >
               Cycle through our 3D perspective Coverflow or inspect the Bento Matrix. Click any
               theme to apply its typography and palette to your presentation.
-            </p>
+            </motion.p>
           </div>
 
           <TemplateGallery
@@ -552,110 +856,154 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* EDITORIAL SCROLL-SCRUBBED STATEMENT 02 + KINETIC PARALLAX RIBBON */}
+      <KineticParallaxRibbon
+        primaryText="NARRATIVE SYNTHESIS · LIVE TELEMETRY · INSTANT EXPORT"
+        secondaryText="From rough notes to boardroom-ready decks in seconds"
+        direction={-1}
+      />
+
+      <ScrollScrubbedStatement
+        kicker="02 · Studio Architecture"
+        statement="Every slide is composed on a precision 16:9 spatial grid — pairing executive headlines with live telemetry charts, speaker scripts, and native PowerPoint export."
+        accentWords={['precision', '16:9', 'native', 'PowerPoint']}
+        serifWords={['executive', 'headlines', 'telemetry']}
+      />
+
       {/* PROCESS ARCHITECTURE: 3-STEP DAYLIGHT FROSTED GLASS BENTO */}
       <section
         id="process-architecture"
-        className="scroll-mt-28 relative z-10 pt-28 pb-24 md:pt-32 md:pb-32 px-4 sm:px-6 border-t border-slate-200/70"
+        ref={processSectionRef}
+        className="scroll-mt-28 relative z-10 pt-24 pb-24 md:pt-28 md:pb-32 px-4 sm:px-6 border-t border-slate-200/70 overflow-hidden"
       >
         <div className="max-w-6xl mx-auto space-y-14">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+          <div
+            className="text-center max-w-2xl mx-auto space-y-3"
+            style={{ perspective: '1100px' }}
+          >
+            {/* Layer 1: Eyebrow */}
+            <motion.div
+              style={{ y: processEyebrowY }}
+              className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-xs font-semibold uppercase tracking-wider text-[#2563EB] will-change-transform"
+            >
               <Sparkles className="w-3.5 h-3.5" />
               <span>How SlideAI Works</span>
-            </div>
-            <h2 className="font-sans font-semibold tracking-tight text-3xl sm:text-4xl text-[#152036] leading-[1.12]">
-              From thought to presentation in three steps.
-            </h2>
-            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
+            </motion.div>
+
+            {/* Layer 2: Main Display Headline with 3D Tilt */}
+            <motion.h2
+              style={{
+                y: processTitleY,
+                rotateX: processTitleRotateX,
+                transformStyle: 'preserve-3d',
+              }}
+              className="font-sans font-semibold tracking-tight text-3xl sm:text-4xl text-[#152036] leading-[1.12] will-change-transform"
+            >
+              From thought to{' '}
+              <span className="font-serif italic font-normal text-[#2563EB]">presentation</span> in
+              three steps.
+            </motion.h2>
+
+            {/* Layer 3: Subheadline */}
+            <motion.p
+              style={{ y: processSubtextY }}
+              className="text-sm sm:text-base text-[#475569] leading-relaxed will-change-transform"
+            >
               Every deck is engineered for clarity, visual balance, and effortless customization.
-            </p>
+            </motion.p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
             {/* Step 01 */}
-            <TiltCard maxTilt={4} className="h-full">
-              <div className="h-full rounded-3xl bg-white/85 backdrop-blur-xl border border-slate-200/90 shadow-[0_12px_32px_-8px_rgba(21,32,54,0.06)] p-7 sm:p-8 flex flex-col justify-between space-y-6">
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <GlassNarrativeIcon />
-                    <span className="font-mono text-[11px] font-semibold text-[#2563EB] bg-blue-50 px-3 py-1 rounded-full border border-blue-100 whitespace-nowrap shrink-0">
-                      01 // NARRATIVE
-                    </span>
+            <motion.div style={{ y: processCard1Y }} className="h-full will-change-transform">
+              <TiltCard maxTilt={4} className="h-full">
+                <div className="h-full rounded-3xl bg-white/85 backdrop-blur-xl border border-slate-200/90 shadow-[0_12px_32px_-8px_rgba(21,32,54,0.06)] p-7 sm:p-8 flex flex-col justify-between space-y-6">
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <GlassNarrativeIcon />
+                      <span className="font-mono text-[11px] font-semibold text-[#2563EB] bg-blue-50 px-3 py-1 rounded-full border border-blue-100 whitespace-nowrap shrink-0">
+                        01. NARRATIVE
+                      </span>
+                    </div>
+                    <h3 className="font-sans font-semibold text-xl text-[#152036] tracking-tight">
+                      Narrative Synthesis
+                    </h3>
+                    <p className="text-sm text-[#475569] leading-relaxed">
+                      Enter a topic or paste raw notes. SlideAI structures a cohesive executive
+                      storyline with clear headlines, key metrics, and speaker notes.
+                    </p>
                   </div>
-                  <h3 className="font-sans font-semibold text-xl text-[#152036] tracking-tight">
-                    Narrative Synthesis
-                  </h3>
-                  <p className="text-sm text-[#475569] leading-relaxed">
-                    Enter a topic or paste raw notes. SlideAI structures a cohesive executive
-                    storyline with clear headlines, key metrics, and speaker notes.
-                  </p>
-                </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-medium text-slate-500">
-                  <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                  <span>Structured 6 to 12 slide arcs</span>
+                  <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
+                    <span>Structured 6 to 12 slide arcs</span>
+                  </div>
                 </div>
-              </div>
-            </TiltCard>
+              </TiltCard>
+            </motion.div>
 
             {/* Step 02 */}
-            <TiltCard maxTilt={4} className="h-full">
-              <div className="h-full rounded-3xl bg-white/85 backdrop-blur-xl border border-slate-200/90 shadow-[0_12px_32px_-8px_rgba(21,32,54,0.06)] p-7 sm:p-8 flex flex-col justify-between space-y-6">
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <GlassSpatialGridIcon />
-                    <span className="font-mono text-[11px] font-semibold text-[#2563EB] bg-blue-50 px-3 py-1 rounded-full border border-blue-100 whitespace-nowrap shrink-0">
-                      02 // SPATIAL LAYOUT
-                    </span>
+            <motion.div style={{ y: processCard2Y }} className="h-full will-change-transform">
+              <TiltCard maxTilt={4} className="h-full">
+                <div className="h-full rounded-3xl bg-white/85 backdrop-blur-xl border border-slate-200/90 shadow-[0_12px_32px_-8px_rgba(21,32,54,0.06)] p-7 sm:p-8 flex flex-col justify-between space-y-6">
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <GlassSpatialGridIcon />
+                      <span className="font-mono text-[11px] font-semibold text-[#2563EB] bg-blue-50 px-3 py-1 rounded-full border border-blue-100 whitespace-nowrap shrink-0">
+                        02. SPATIAL LAYOUT
+                      </span>
+                    </div>
+                    <h3 className="font-sans font-semibold text-xl text-[#152036] tracking-tight">
+                      Spatial Typesetting &amp; AI Visuals
+                    </h3>
+                    <p className="text-sm text-[#475569] leading-relaxed">
+                      Slides are automatically formatted into 16:9 split views, comparison grids, and
+                      data charts—complete with inline AI image generation.
+                    </p>
                   </div>
-                  <h3 className="font-sans font-semibold text-xl text-[#152036] tracking-tight">
-                    Spatial Typesetting &amp; AI Visuals
-                  </h3>
-                  <p className="text-sm text-[#475569] leading-relaxed">
-                    Slides are automatically formatted into 16:9 split views, comparison grids, and
-                    data charts—complete with inline AI image generation.
-                  </p>
-                </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-medium text-slate-500">
-                  <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                  <span>Inline AI image studio &amp; live chart editor</span>
+                  <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
+                    <span>Inline AI image studio &amp; live chart editor</span>
+                  </div>
                 </div>
-              </div>
-            </TiltCard>
+              </TiltCard>
+            </motion.div>
 
             {/* Step 03 */}
-            <TiltCard maxTilt={4} className="h-full">
-              <div className="h-full rounded-3xl bg-white/85 backdrop-blur-xl border border-slate-200/90 shadow-[0_12px_32px_-8px_rgba(21,32,54,0.06)] p-7 sm:p-8 flex flex-col justify-between space-y-6">
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <GlassLiveExportIcon />
-                    <span className="font-mono text-[11px] font-semibold text-[#10B981] bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100 whitespace-nowrap shrink-0">
-                      03 // EXPORT &amp; PRESENT
-                    </span>
+            <motion.div style={{ y: processCard3Y }} className="h-full will-change-transform">
+              <TiltCard maxTilt={4} className="h-full">
+                <div className="h-full rounded-3xl bg-white/85 backdrop-blur-xl border border-slate-200/90 shadow-[0_12px_32px_-8px_rgba(21,32,54,0.06)] p-7 sm:p-8 flex flex-col justify-between space-y-6">
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <GlassLiveExportIcon />
+                      <span className="font-mono text-[11px] font-semibold text-[#10B981] bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100 whitespace-nowrap shrink-0">
+                        03. EXPORT &amp; PRESENT
+                      </span>
+                    </div>
+                    <h3 className="font-sans font-semibold text-xl text-[#152036] tracking-tight">
+                      Native PPTX, PDF &amp; Live Presenter
+                    </h3>
+                    <p className="text-sm text-[#475569] leading-relaxed">
+                      Present directly in fullscreen with speaker notes or export native{' '}
+                      <span className="font-mono text-xs font-semibold text-[#152036] bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                        .pptx
+                      </span>{' '}
+                      PowerPoint and print-ready{' '}
+                      <span className="font-mono text-xs font-semibold text-[#152036] bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                        .pdf
+                      </span>{' '}
+                      files on the client side.
+                    </p>
                   </div>
-                  <h3 className="font-sans font-semibold text-xl text-[#152036] tracking-tight">
-                    Native PPTX, PDF &amp; Live Presenter
-                  </h3>
-                  <p className="text-sm text-[#475569] leading-relaxed">
-                    Present directly in fullscreen with speaker notes or export native{' '}
-                    <span className="font-mono text-xs font-semibold text-[#152036] bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                      .pptx
-                    </span>{' '}
-                    PowerPoint and print-ready{' '}
-                    <span className="font-mono text-xs font-semibold text-[#152036] bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                      .pdf
-                    </span>{' '}
-                    files on the client side.
-                  </p>
-                </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-medium text-slate-500">
-                  <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
-                  <span>Instant browser persistence &amp; native exports</span>
+                  <div className="pt-4 border-t border-slate-100 flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
+                    <span>Instant browser persistence &amp; native exports</span>
+                  </div>
                 </div>
-              </div>
-            </TiltCard>
+              </TiltCard>
+            </motion.div>
           </div>
         </div>
       </section>
