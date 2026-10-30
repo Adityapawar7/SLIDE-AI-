@@ -68,7 +68,7 @@ import { useSlideStore, type Slide as StoreSlide, type Presentation } from './st
 import { SlideRenderer } from './components/SlideRenderer';
 import { TiltCard } from './components/TiltCard';
 import { SavedDecksDrawer } from './components/SavedDecksDrawer';
-import { storageService } from './lib/storageService';
+import { storageService, type AccountPlan } from './lib/storageService';
 import { CursorRing } from './components/CursorRing';
 
 // Lazy-loaded views
@@ -156,7 +156,7 @@ function App() {
     if (!user) {
       const saved = storageService.getUserSession();
       if (saved) {
-        setUser({ name: saved.name, email: saved.email, avatar: saved.avatar });
+        setUser(saved);
       }
     }
   }, [user, setUser]);
@@ -439,11 +439,37 @@ function App() {
     setView('landing');
   };
 
-  const handleSignIn = (userData: { name: string; email: string; avatar?: string }) => {
+  const handleSignIn = (userData: {
+    name: string;
+    email: string;
+    avatar?: string;
+    role?: string;
+    organization?: string;
+    plan?: AccountPlan;
+    defaultTone?: string;
+    defaultTheme?: string;
+  }) => {
     storageService.saveUserSession(userData);
-    setUser(userData);
+    const fullSession = storageService.getUserSession() || userData;
+    setUser(fullSession);
+    if (fullSession.defaultTheme) {
+      setSelectedTemplate(fullSession.defaultTheme);
+    }
+    setSavedDecksCount(storageService.getSavedDecks().length);
     setIsSignInOpen(false);
-    toast.success(`Welcome, ${userData.name}!`);
+    toast.success(`Welcome, ${fullSession.name}!`);
+  };
+
+  const handleSelectPlan = (plan: AccountPlan) => {
+    if (!user) {
+      setIsSignInOpen(true);
+      return;
+    }
+    const updated = storageService.updateUserProfile({ plan });
+    if (updated) {
+      setUser(updated);
+      toast.success(`Your plan (${updated.email}) is now ${plan}.`);
+    }
   };
 
   const renderSlideContent = (slide: StoreSlide) => {
@@ -479,8 +505,12 @@ function App() {
   if (view === 'profile' && user) {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-[#F2F6F5] text-[#152036] relative overflow-hidden font-sans">
-          <Profile onBack={() => setView('landing')} />
+        <div className="min-h-screen bg-[#FAF8F5] text-[#152036] relative overflow-hidden font-sans">
+          <Profile
+            onBack={() => setView('landing')}
+            onOpenDeck={handleOpenSavedDeck}
+            onNavigatePricing={() => setView('pricing')}
+          />
           <Toaster />
         </div>
       </Suspense>
@@ -1053,8 +1083,14 @@ function App() {
   if (view === 'pricing') {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-[#F2F6F5] text-[#152036] relative font-sans">
-          <Pricing onBack={() => setView('landing')} onSignUp={() => setIsSignInOpen(true)} />
+        <div className="min-h-screen bg-[#FAF8F5] text-[#152036] relative font-sans">
+          <Pricing
+            onBack={() => setView('landing')}
+            onSignUp={() => setIsSignInOpen(true)}
+            currentUser={user}
+            onSelectPlan={handleSelectPlan}
+            onOpenProfile={() => setView('profile')}
+          />
           <Toaster />
         </div>
       </Suspense>

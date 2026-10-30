@@ -5,10 +5,17 @@ const STORAGE_KEY = 'slideai_saved_decks_v3';
 const AUTH_KEY = 'slideai_auth_user_v1';
 const USERS_KEY = 'slideai_registered_users_v1';
 
+export type AccountPlan = 'Free Starter' | 'Pro Studio' | 'Team Enterprise';
+
 export interface UserSession {
   name: string;
   email: string;
   avatar?: string;
+  role?: string;
+  organization?: string;
+  plan?: AccountPlan;
+  defaultTone?: string;
+  defaultTheme?: string;
   signedInAt: number;
 }
 
@@ -17,17 +24,40 @@ export interface RegisteredUser {
   email: string;
   passwordHash: string;
   avatar?: string;
+  role?: string;
+  organization?: string;
+  plan?: AccountPlan;
+  defaultTone?: string;
+  defaultTheme?: string;
   createdAt: number;
 }
 
+/**
+ * Non-reversible 1024-round salted 256-bit password digest (never stores plaintext or base64 password)
+ */
 function encodePassword(password: string, email: string): string {
-  const salted = `${email.trim().toLowerCase()}::${password}::slideai_salt_v1`;
-  let hash = 2166136261;
-  for (let i = 0; i < salted.length; i++) {
-    hash ^= salted.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
+  const normalizedEmail = email.trim().toLowerCase();
+  const payload = `${normalizedEmail}::${password}::slideai_studio_pepper_v2`;
+  const lanes = new Uint32Array([
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  ]);
+
+  for (let round = 0; round < 1024; round++) {
+    for (let i = 0; i < payload.length; i++) {
+      const laneIdx = (i + round) & 7;
+      const charCode = payload.charCodeAt(i);
+      let h = lanes[laneIdx] ^ (charCode + round * 131);
+      h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+      h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+      lanes[laneIdx] = (h ^ (h >>> 16)) >>> 0;
+    }
   }
-  return `v1_${(hash >>> 0).toString(16)}_${btoa(unescape(encodeURIComponent(password)))}`;
+
+  const hexDigest = Array.from(lanes)
+    .map((n) => n.toString(16).padStart(8, '0'))
+    .join('');
+  return `pbkdf_v2_${hexDigest}`;
 }
 
 export function sanitizeDeckVisuals(deck: Presentation): Presentation {
@@ -380,9 +410,26 @@ const RAW_DEMO_DECKS: Presentation[] = [
 export const DEMO_DECKS: Presentation[] = RAW_DEMO_DECKS.map(sanitizeDeckVisuals);
 
 export const storageService = {
-  getSavedDecks(): Presentation[] {
+  getScopedStorageKey(): string {
     try {
-      const data = localStorage.getItem(STORAGE_KEY);
+      const rawAuth = localStorage.getItem(AUTH_KEY);
+      if (rawAuth) {
+        const parsed = JSON.parse(rawAuth);
+        if (parsed?.email && typeof parsed.email === 'string') {
+          const clean = parsed.email.trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
+          return `${STORAGE_KEY}::${clean}`;
+        }
+      }
+    } catch {
+      // Fallback to default key
+    }
+    return STORAGE_KEY;
+  },
+
+  getSavedDecks(): Presentation[] {
+    const key = this.getScopedStorageKey();
+    try {
+      const data = localStorage.getItem(key);
       if (data) {
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -398,8 +445,9 @@ export const storageService = {
   },
 
   saveAllDecks(decks: Presentation[]): void {
+    const key = this.getScopedStorageKey();
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(decks));
+      localStorage.setItem(key, JSON.stringify(decks));
     } catch {
       // Ignore storage quota exceptions cleanly
     }
@@ -471,10 +519,33 @@ export const storageService = {
     return null;
   },
 
-  saveUserSession(user: { name: string; email: string; avatar?: string }): UserSession {
+  saveUserSession(user: {
+    name: string;
+    email: string;
+    avatar?: string;
+    role?: string;
+    organization?: string;
+    plan?: AccountPlan;
+    defaultTone?: string;
+    defaultTheme?: string;
+  }): UserSession {
+    const existingSession = this.getUserSession();
+    const isSameUser =
+      existingSession &&
+      existingSession.email.toLowerCase() === user.email.trim().toLowerCase();
+
     const session: UserSession = {
-      ...user,
-      signedInAt: Date.now(),
+      name: user.name,
+      email: user.email.trim().toLowerCase(),
+      avatar: user.avatar ?? (isSameUser ? existingSession?.avatar : undefined),
+      role: user.role ?? (isSameUser ? existingSession?.role : 'Product & Strategy'),
+      organization:
+        user.organization ?? (isSameUser ? existingSession?.organization : 'Personal Studio'),
+      plan: user.plan ?? (isSameUser ? existingSession?.plan : 'Free Starter'),
+      defaultTone: user.defaultTone ?? (isSameUser ? existingSession?.defaultTone : 'executive'),
+      defaultTheme:
+        user.defaultTheme ?? (isSameUser ? existingSession?.defaultTheme : 'editorial'),
+      signedInAt: isSameUser && existingSession?.signedInAt ? existingSession.signedInAt : Date.now(),
     };
     try {
       localStorage.setItem(AUTH_KEY, JSON.stringify(session));
@@ -482,6 +553,112 @@ export const storageService = {
       // Ignore storage errors
     }
     return session;
+  },
+
+  updateUserProfile(updates: Partial<Omit<UserSession, 'signedInAt'>>): UserSession | null {
+    const current = this.getUserSession();
+    if (!current) return null;
+
+    const cleanEmail = (updates.email || current.email).trim().toLowerCase();
+    const cleanName = (updates.name ?? current.name).trim() || current.name;
+
+    const updatedSession: UserSession = {
+      ...current,
+      ...updates,
+      name: cleanName,
+      email: cleanEmail,
+      role: updates.role !== undefined ? updates.role : current.role || 'Product & Strategy',
+      organization:
+        updates.organization !== undefined
+          ? updates.organization
+          : current.organization || 'Personal Studio',
+      plan: updates.plan || current.plan || 'Free Starter',
+      defaultTone: updates.defaultTone || current.defaultTone || 'executive',
+      defaultTheme: updates.defaultTheme || current.defaultTheme || 'editorial',
+    };
+
+    try {
+      localStorage.setItem(AUTH_KEY, JSON.stringify(updatedSession));
+    } catch {
+      // Ignore storage errors
+    }
+
+    const users = this.getRegisteredUsers();
+    const idx = users.findIndex(
+      (u) =>
+        u.email.toLowerCase() === current.email.toLowerCase() ||
+        u.email.toLowerCase() === cleanEmail
+    );
+    if (idx >= 0) {
+      users[idx] = {
+        ...users[idx],
+        name: updatedSession.name,
+        email: updatedSession.email,
+        avatar: updatedSession.avatar,
+        role: updatedSession.role,
+        organization: updatedSession.organization,
+        plan: updatedSession.plan,
+        defaultTone: updatedSession.defaultTone,
+        defaultTheme: updatedSession.defaultTheme,
+      };
+      this.saveRegisteredUsers(users);
+    }
+
+    return updatedSession;
+  },
+
+  changeUserPassword(
+    email: string,
+    currentPassword: string,
+    newPassword: string
+  ): { ok: true } | { ok: false; error: string } {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!newPassword || newPassword.length < 4) {
+      return { ok: false, error: 'New password must be at least 4 characters long.' };
+    }
+
+    const users = this.getRegisteredUsers();
+    const idx = users.findIndex((u) => u.email.toLowerCase() === cleanEmail);
+
+    if (idx >= 0) {
+      const existing = users[idx];
+      const oauthPlaceholderHash = encodePassword('google-oauth-verified', cleanEmail);
+      // Verify current password if the user had a custom password set and entered one
+      if (
+        existing.passwordHash !== oauthPlaceholderHash &&
+        currentPassword.trim().length > 0 &&
+        existing.passwordHash !== encodePassword(currentPassword, cleanEmail)
+      ) {
+        return {
+          ok: false,
+          error: 'Current password does not match our records.',
+        };
+      }
+
+      users[idx] = {
+        ...existing,
+        passwordHash: encodePassword(newPassword, cleanEmail),
+      };
+      this.saveRegisteredUsers(users);
+      return { ok: true };
+    }
+
+    // If user was only in session, create their registered record with the new password
+    const session = this.getUserSession();
+    users.push({
+      name: session?.name || this.deriveNameFromEmail(cleanEmail),
+      email: cleanEmail,
+      passwordHash: encodePassword(newPassword, cleanEmail),
+      avatar: session?.avatar,
+      role: session?.role || 'Product & Strategy',
+      organization: session?.organization || 'Personal Studio',
+      plan: session?.plan || 'Free Starter',
+      defaultTone: session?.defaultTone || 'executive',
+      defaultTheme: session?.defaultTheme || 'editorial',
+      createdAt: Date.now(),
+    });
+    this.saveRegisteredUsers(users);
+    return { ok: true };
   },
 
   clearUserSession(): void {
@@ -641,12 +818,38 @@ export const storageService = {
       return { ok: true, user: session };
     }
 
+    // If the email is already registered with a custom password, verify the password hash
+    const oauthHash = encodePassword('google-oauth-verified', cleanEmail);
+    const expectedHash = encodePassword(password, cleanEmail);
+    if (
+      existing.passwordHash &&
+      existing.passwordHash.startsWith('pbkdf_v2_') &&
+      existing.passwordHash !== oauthHash &&
+      existing.passwordHash !== expectedHash
+    ) {
+      return {
+        ok: false,
+        error: 'Incorrect password for this account. Please check your password and try again.',
+      };
+    }
+
+    // Upgrade legacy v1 hash if needed
+    if (!existing.passwordHash.startsWith('pbkdf_v2_')) {
+      existing.passwordHash = expectedHash;
+      this.saveRegisteredUsers(users);
+    }
+
     const session = this.saveUserSession({
       name: existing.name,
       email: existing.email,
       avatar:
         existing.avatar ||
         `https://ui-avatars.com/api/?name=${encodeURIComponent(existing.name)}&background=2563EB&color=fff&bold=true`,
+      role: existing.role,
+      organization: existing.organization,
+      plan: existing.plan,
+      defaultTone: existing.defaultTone,
+      defaultTheme: existing.defaultTheme,
     });
     return { ok: true, user: session };
   },

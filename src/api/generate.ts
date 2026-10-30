@@ -1,4 +1,3 @@
-import { GoogleGenAI, Type } from '@google/genai';
 import { generateProceduralSlideImage } from '@/lib/proceduralImageGenerator';
 
 export interface GeneratePresentationOptions {
@@ -58,24 +57,6 @@ function parseMetaFromDescription(
   return { slideCount, tone, cleanDescription };
 }
 
-function getClientGeminiKey(): string | null {
-  const rawKey = (
-    import.meta.env.VITE_GEMINI_API_KEY ||
-    import.meta.env.VITE_API_KEY ||
-    ''
-  ).trim();
-  if (
-    !rawKey ||
-    rawKey === 'MY_GEMINI_API_KEY' ||
-    rawKey === 'your_gemini_api_key_here' ||
-    rawKey.startsWith('YOUR_') ||
-    rawKey.length < 20
-  ) {
-    return null;
-  }
-  return rawKey;
-}
-
 async function fetchWithStrictTimeout(
   url: string,
   init: RequestInit,
@@ -94,75 +75,6 @@ async function fetchWithStrictTimeout(
   }
 }
 
-async function tryClientSideGeminiGeneration(
-  topic: string,
-  description: string,
-  slideCount: number,
-  tone: string,
-  timeoutMs: number = 2500
-): Promise<any[] | null> {
-  const apiKey = getClientGeminiKey();
-  if (!apiKey) return null;
-
-  const ai = new GoogleGenAI({ apiKey });
-
-  const genPromise = (async () => {
-    const prompt = `Create a structured ${slideCount}-slide presentation on "${topic}".
-Narrative tone: ${tone}.
-Additional context: ${description || 'Provide executive clarity, measurable metrics, and strategic takeaways.'}
-Return a JSON array of ${slideCount} slide objects. First slide must be type "title", last slide must be type "conclusion", and include a mix of "bullet", "image", "chart", "comparison", "perspective", and "process" slides.`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              id: { type: Type.INTEGER },
-              title: { type: Type.STRING },
-              content: { type: Type.ARRAY, items: { type: Type.STRING } },
-              type: { type: Type.STRING },
-              layout: { type: Type.STRING },
-              imagePrompt: { type: Type.STRING },
-              speakerNotes: { type: Type.STRING },
-              chartData: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    label: { type: Type.STRING },
-                    value: { type: Type.NUMBER },
-                  },
-                  required: ['label', 'value'],
-                },
-              },
-            },
-            required: ['id', 'title', 'content', 'type', 'layout', 'speakerNotes'],
-          },
-        },
-      },
-    });
-
-    if (!response.text) return null;
-    const parsed = JSON.parse(response.text.trim());
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
-  })();
-
-  const timeoutPromise = new Promise<null>((resolve) => {
-    setTimeout(() => resolve(null), timeoutMs);
-  });
-
-  try {
-    return await Promise.race([genPromise, timeoutPromise]);
-  } catch {
-    return null;
-  }
-}
-
 export async function generatePresentation(
   topic: string,
   description: string,
@@ -171,20 +83,9 @@ export async function generatePresentation(
 ) {
   const { slideCount, tone, cleanDescription } = parseMetaFromDescription(description, options);
 
-  // 1. Optional fast client-side Gemini API call if VITE_GEMINI_API_KEY is configured (strict 2.5s timeout)
-  const clientSlides = await tryClientSideGeminiGeneration(
-    topic,
-    cleanDescription,
-    slideCount,
-    tone,
-    2500
-  );
-  if (clientSlides && clientSlides.length > 0) {
-    return enrichSlidesWithVisuals(clientSlides, template);
-  }
-
-  // 2. Try backend /api/generate-presentation with strict 2.2s timeout & JSON content-type verification
-  // On Vercel static deployments where server.ts is not running, this resolves/aborts immediately without hanging.
+  // 1. Try server-side proxy /api/generate-presentation with strict 2.2s timeout & JSON content-type verification.
+  // Never read or expose GEMINI_API_KEY in client code. On Vercel static deployments where server.ts is not running,
+  // this aborts/falls through immediately without hanging.
   try {
     const response = await fetchWithStrictTimeout(
       '/api/generate-presentation',
@@ -213,7 +114,7 @@ export async function generatePresentation(
     // Immediately fall through to client-side bespoke presentation synthesis
   }
 
-  // 3. Instant, 100% reliable client-side bespoke presentation synthesis tailored to topic, slideCount, tone & theme
+  // 2. Instant, 100% reliable client-side bespoke presentation synthesis tailored to topic, slideCount, tone & theme
   const bespokeSlides = synthesizeBespokePresentation(
     topic,
     cleanDescription,

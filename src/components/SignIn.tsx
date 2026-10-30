@@ -18,12 +18,17 @@ import { toast } from 'sonner';
 import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
 import { CursorRing } from './CursorRing';
 import { Logo } from './Logo';
-import { storageService } from '@/lib/storageService';
+import { storageService, type AccountPlan } from '@/lib/storageService';
 
 export interface AuthenticatedUser {
   name: string;
   email: string;
   avatar?: string;
+  role?: string;
+  organization?: string;
+  plan?: AccountPlan;
+  defaultTone?: string;
+  defaultTheme?: string;
 }
 
 interface SignInProps {
@@ -36,16 +41,22 @@ const DEFAULT_GOOGLE_CLIENT_ID =
 
 const PRESET_GOOGLE_ACCOUNTS: AuthenticatedUser[] = [
   {
-    name: 'Aditya Pawar',
-    email: 'adityapawarone8@gmail.com',
-    avatar:
-      'https://ui-avatars.com/api/?name=Aditya+Pawar&background=2563EB&color=fff&bold=true',
-  },
-  {
     name: 'Alex Mercer',
     email: 'alex.mercer@slideai.studio',
     avatar:
-      'https://ui-avatars.com/api/?name=Alex+Mercer&background=152036&color=fff&bold=true',
+      'https://ui-avatars.com/api/?name=Alex+Mercer&background=2563EB&color=fff&bold=true',
+    role: 'VP of Product Strategy',
+    organization: 'SlideAI Studio',
+    plan: 'Pro Studio',
+  },
+  {
+    name: 'Elena Vance',
+    email: 'elena.vance@slideai.studio',
+    avatar:
+      'https://ui-avatars.com/api/?name=Elena+Vance&background=152036&color=fff&bold=true',
+    role: 'Principal Systems Architect',
+    organization: 'Vance Advisory',
+    plan: 'Free Starter',
   },
 ];
 
@@ -97,6 +108,11 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
       name: saved.name,
       email: saved.email,
       avatar: saved.avatar,
+      role: saved.role,
+      organization: saved.organization,
+      plan: saved.plan,
+      defaultTone: saved.defaultTone,
+      defaultTheme: saved.defaultTheme,
     });
   };
 
@@ -235,6 +251,11 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
         name: result.user.name,
         email: result.user.email,
         avatar: result.user.avatar,
+        role: result.user.role,
+        organization: result.user.organization,
+        plan: result.user.plan,
+        defaultTone: result.user.defaultTone,
+        defaultTheme: result.user.defaultTheme,
       });
     } else {
       const resolvedName =
@@ -253,6 +274,11 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
         name: result.user.name,
         email: result.user.email,
         avatar: result.user.avatar,
+        role: result.user.role,
+        organization: result.user.organization,
+        plan: result.user.plan,
+        defaultTone: result.user.defaultTone,
+        defaultTheme: result.user.defaultTheme,
       });
     }
   };

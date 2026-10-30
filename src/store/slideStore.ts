@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SlideContentItem, SlideImageBlock } from '../types';
-import { storageService } from '../lib/storageService';
+import { storageService, type AccountPlan } from '../lib/storageService';
 import { generateProceduralSlideImage } from '../lib/proceduralImageGenerator';
 
 export type { SlideContentItem, SlideImageBlock };
@@ -65,10 +65,15 @@ export interface Presentation {
   updatedAt: number;
 }
 
-interface User {
+export interface User {
   name: string;
   email: string;
   avatar?: string;
+  role?: string;
+  organization?: string;
+  plan?: AccountPlan;
+  defaultTone?: string;
+  defaultTheme?: string;
 }
 
 interface SlideState {
@@ -134,7 +139,12 @@ export const useSlideStore = create<SlideState>()(
       isPresenterMode: false,
       
       setView: (view) => set({ view }),
-      setUser: (user) => set({ user }),
+      setUser: (user) =>
+        set((state) => ({
+          user,
+          presentations: storageService.getSavedDecks(),
+          selectedTemplate: user?.defaultTheme || state.selectedTemplate || 'editorial',
+        })),
       setSlides: (slides) =>
         set((state) => ({
           slides: ensureSlideVisuals(slides, state.selectedTemplate),
@@ -219,7 +229,8 @@ export const useSlideStore = create<SlideState>()(
         storageService.clearUserSession();
         set({
           user: null,
-          view: 'landing'
+          presentations: storageService.getSavedDecks(),
+          view: 'landing',
         });
       },
       
@@ -393,8 +404,14 @@ export const useSlideStore = create<SlideState>()(
       name: 'slideai-storage-v3',
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
-        if (state && Array.isArray(state.slides) && state.slides.length > 0) {
-          state.slides = ensureSlideVisuals(state.slides, state.selectedTemplate, true);
+        if (state) {
+          // Always sync active user session and user-scoped decks from storageService
+          const activeSession = storageService.getUserSession();
+          state.user = activeSession;
+          state.presentations = storageService.getSavedDecks();
+          if (Array.isArray(state.slides) && state.slides.length > 0) {
+            state.slides = ensureSlideVisuals(state.slides, state.selectedTemplate, true);
+          }
         }
       },
     }

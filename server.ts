@@ -199,7 +199,15 @@ CRITICAL RULES:
   });
 
   app.post('/api/refine-notes', async (req, res) => {
-    const { currentNotes, slideTitle, topic } = req.body || {};
+    const rawBody = req.body && typeof req.body === 'object' ? req.body : {};
+    const currentNotes = sanitizeInput(rawBody.currentNotes, 3000);
+    const slideTitle = sanitizeInput(rawBody.slideTitle, 300);
+    const topic = sanitizeInput(rawBody.topic, 300);
+
+    if (!slideTitle && !topic && !currentNotes) {
+      return res.status(400).json({ error: 'Invalid request payload' });
+    }
+
     const ai = getAi();
     if (!ai) {
       return res.json({ refinedNotes: currentNotes || '' });
@@ -219,7 +227,7 @@ Return ONLY the refined text, no conversational filler or markdown.`;
         contents: prompt,
       });
 
-      return res.json({ refinedNotes: (response.text || currentNotes || '').trim() });
+      return res.json({ refinedNotes: sanitizeInput(response.text || currentNotes || '', 4000) });
     } catch (err) {
       if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
       return res.json({ refinedNotes: currentNotes || '' });
@@ -227,10 +235,22 @@ Return ONLY the refined text, no conversational filler or markdown.`;
   });
 
   app.post('/api/rewrite-slide', async (req, res) => {
-    const { currentContent, slideTitle, slideType, topic } = req.body || {};
+    const rawBody = req.body && typeof req.body === 'object' ? req.body : {};
+    const slideTitle = sanitizeInput(rawBody.slideTitle, 300);
+    const slideType = sanitizeInput(rawBody.slideType, 60) || 'content';
+    const topic = sanitizeInput(rawBody.topic, 300);
+    const rawContent = Array.isArray(rawBody.currentContent)
+      ? rawBody.currentContent.slice(0, 12)
+      : [];
+    const currentContent = rawContent.map((item: unknown) => sanitizeInput(item, 600)).filter(Boolean);
+
+    if (!slideTitle && currentContent.length === 0) {
+      return res.status(400).json({ error: 'Slide title or content is required' });
+    }
+
     const ai = getAi();
     if (!ai) {
-      return res.json({ title: slideTitle, content: currentContent || [] });
+      return res.json({ title: slideTitle, content: currentContent });
     }
 
     try {
@@ -238,10 +258,10 @@ Return ONLY the refined text, no conversational filler or markdown.`;
 You are rewriting a slide for a presentation about "${topic}".
 The slide is of type "${slideType}" and is titled "${slideTitle}".
 The current content bullet points are:
-${(Array.isArray(currentContent) ? currentContent : []).map((c: string, i: number) => `${i + 1}. ${c}`).join('\n')}
+${currentContent.map((c: string, i: number) => `${i + 1}. ${c}`).join('\n')}
 
 Rewrite this slide to be more professional, engaging, and data-rich.
-- Keep the same number of bullet points (${Array.isArray(currentContent) ? currentContent.length : 3}).
+- Keep the same number of bullet points (${currentContent.length || 3}).
 - Make each point more specific, insightful, and actionable.
 - If titles can be improved, suggest a better title too.
 
@@ -261,12 +281,14 @@ Return ONLY valid JSON in this exact format:
 
       const parsed = JSON.parse(response.text || '{}');
       return res.json({
-        title: parsed.title || slideTitle,
-        content: Array.isArray(parsed.content) ? parsed.content : currentContent
+        title: sanitizeInput(parsed.title, 300) || slideTitle,
+        content: Array.isArray(parsed.content)
+          ? parsed.content.slice(0, 12).map((item: unknown) => sanitizeInput(item, 600))
+          : currentContent
       });
     } catch (err) {
       if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
-      return res.json({ title: slideTitle, content: currentContent || [] });
+      return res.json({ title: slideTitle, content: currentContent });
     }
   });
 
@@ -278,7 +300,7 @@ Return ONLY valid JSON in this exact format:
     else if (aspectRatio === '3:4') { width = 768; height = 1024; }
     else if (aspectRatio === '9:16') { width = 720; height = 1280; }
 
-    const cleanPrompt = prompt.replace(/[<>&"]/g, ' ').slice(0, 80);
+    const cleanPrompt = prompt.replace(/[<>&"']/g, ' ').slice(0, 80);
     const primaryGradients: Record<string, [string, string, string]> = {
       photorealistic: ['#0f172a', '#1e293b', '#2563eb'],
       '3d_render': ['#0b1021', '#131c38', '#00a3ff'],
@@ -310,8 +332,14 @@ Return ONLY valid JSON in this exact format:
   };
 
   app.post('/api/generate-image', async (req, res) => {
-    const { prompt, aspectRatio = '16:9', style = 'photorealistic', imageToEdit, caption } = req.body || {};
-    if (!prompt || typeof prompt !== 'string') {
+    const rawBody = req.body && typeof req.body === 'object' ? req.body : {};
+    const prompt = sanitizeInput(rawBody.prompt, 800);
+    const aspectRatio = sanitizeInput(rawBody.aspectRatio, 10) || '16:9';
+    const style = sanitizeInput(rawBody.style, 60) || 'photorealistic';
+    const caption = sanitizeInput(rawBody.caption, 300) || prompt;
+    const imageToEdit = typeof rawBody.imageToEdit === 'string' ? rawBody.imageToEdit : undefined;
+
+    if (!prompt) {
       return res.status(400).json({ error: 'Prompt is required' });
     }
 
