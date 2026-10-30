@@ -4,7 +4,7 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/((?!assets/|logo\\.svg).*)",
+      "source": "/((?!api/|assets/|logo\\.svg).*)",
       "destination": "/index.html"
     }
   ],

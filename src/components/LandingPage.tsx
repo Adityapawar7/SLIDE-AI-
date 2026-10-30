@@ -27,7 +27,11 @@ interface LandingPageProps {
   selectedTemplate: string;
   setSelectedTemplate: (template: string) => void;
   templates: Template[];
-  handleGenerate: () => void;
+  handleGenerate: (options?: {
+    slideCount?: number;
+    tone?: string;
+    descriptionOverride?: string;
+  }) => void;
   isGenerating: boolean;
   generationProgress: number;
   setCurrentView: (view: 'landing' | 'editor' | 'pricing' | 'signin' | 'profile') => void;

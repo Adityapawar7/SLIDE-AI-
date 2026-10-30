@@ -73,28 +73,24 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
 
     
 
-    // Helper: Convert an HTTP URL to a base64 data URI (avoids CORS issue inside pptxgenjs)
+    // Helper: Convert an HTTP URL to a base64 data URI with a strict 2s timeout (avoids CORS or network hang inside pptxgenjs)
     const fetchImageAsBase64 = async (url: string): Promise<string | null> => {
-      console.log('Fetching image as base64:', url);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
       try {
-        const response = await fetch(url, { mode: 'cors' });
+        const response = await fetch(url, { mode: 'cors', signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
         const blob = await response.blob();
-        return new Promise((resolve) => {
+        return await new Promise((resolve) => {
           const reader = new FileReader();
-          reader.onloadend = () => {
-            console.log('Successfully fetched and converted image:', url);
-            resolve(reader.result as string);
-          };
-          reader.onerror = () => {
-            console.error('FileReader error for:', url);
-            resolve(null);
-          };
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = () => resolve(null);
           reader.readAsDataURL(blob);
         });
-      } catch (err) {
-        console.warn('Could not fetch image for PPTX:', url, err);
+      } catch {
         return null;
+      } finally {
+        clearTimeout(timeoutId);
       }
     };
 
@@ -143,8 +139,9 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
       const slideW = 13.33;
 
       for (let i = 0; i < slides.length; i++) {
+        // Yield to main thread every slide so browser UI remains 60fps responsive
+        await new Promise((resolve) => setTimeout(resolve, 0));
         const slide = slides[i];
-        console.log(`PPTX: Processing slide ${i + 1}/${slides.length} (Type: ${slide.type})`);
         const pptSlide = pres.addSlide();
         // Use native pptxgenjs fill instead of SVG data URI
         pptSlide.background = getThemeBackgroundFill(selectedTemplate);
@@ -663,12 +660,123 @@ export const getThemeBackgroundFill = (theme: string): { color: string } => {
             break;
           }
 
-          default: {
-            const defaultRuns = parseHTMLToPptx(slide.content.map(c => typeof c === 'string' ? c : (c?.caption || '')).join("\n"), {
-              fontSize: 18, color: textColor, fontFace: "Times New Roman"
+          case 'quote': {
+            const quoteText =
+              typeof slide.content[0] === 'string'
+                ? slide.content[0]
+                : slide.content[0]?.caption || '';
+            const authorText =
+              typeof slide.content[1] === 'string'
+                ? slide.content[1]
+                : slide.content[1]?.caption || '';
+
+            const quoteRuns = parseHTMLToPptx(quoteText, {
+              fontSize: 28,
+              italic: true,
+              bold: true,
+              color: textColor,
+              fontFace: 'Times New Roman',
             });
+            pptSlide.addText(quoteRuns, {
+              x: 1.5,
+              y: 2.2,
+              w: slideW - 3.0,
+              h: 2.4,
+              align: 'center',
+              valign: 'middle',
+              fit: 'shrink',
+            });
+
+            if (authorText) {
+              const authorRuns = parseHTMLToPptx(`— ${authorText}`, {
+                fontSize: 16,
+                color: accentColor,
+                fontFace: 'Times New Roman',
+                bold: true,
+              });
+              pptSlide.addText(authorRuns, {
+                x: 2.0,
+                y: 4.8,
+                w: slideW - 4.0,
+                h: 0.6,
+                align: 'center',
+                valign: 'middle',
+              });
+            }
+            break;
+          }
+
+          case 'quiz': {
+            const questionText =
+              typeof slide.content[0] === 'string'
+                ? slide.content[0]
+                : slide.content[0]?.caption || '';
+            const qRuns = parseHTMLToPptx(questionText, {
+              fontSize: 20,
+              bold: true,
+              color: textColor,
+              fontFace: 'Times New Roman',
+            });
+            pptSlide.addText(qRuns, {
+              x: 0.8,
+              y: 1.5,
+              w: slideW - 1.6,
+              h: 1.0,
+              valign: 'middle',
+              fit: 'shrink',
+            });
+
+            const options = slide.content.slice(1, 5);
+            options.forEach((opt, optIdx) => {
+              const isCorrect = slide.correctAnswer === optIdx + 1;
+              const yPos = 2.7 + optIdx * 1.0;
+              pptSlide.addShape(pres.ShapeType.rect, {
+                x: 0.8,
+                y: yPos,
+                w: slideW - 1.6,
+                h: 0.8,
+                fill: { color: cardBg, transparency: 20 },
+                rectRadius: 0.12,
+                line: {
+                  color: isCorrect ? accentColor : isDark ? '334155' : 'CBD5E1',
+                  width: isCorrect ? 2 : 1,
+                },
+              });
+              const optRuns = parseHTMLToPptx(opt, {
+                fontSize: 15,
+                bold: isCorrect,
+                color: textColor,
+                fontFace: 'Times New Roman',
+              });
+              pptSlide.addText(optRuns, {
+                x: 1.1,
+                y: yPos,
+                w: slideW - 2.2,
+                h: 0.8,
+                valign: 'middle',
+                fit: 'shrink',
+              });
+            });
+            break;
+          }
+
+          default: {
+            const defaultRuns = parseHTMLToPptx(
+              slide.content
+                .map((c) => (typeof c === 'string' ? c : c?.caption || ''))
+                .join('\n'),
+              {
+                fontSize: 18,
+                color: textColor,
+                fontFace: 'Times New Roman',
+              }
+            );
             pptSlide.addText(defaultRuns, {
-              x: 1.0, y: 2.0, w: slideW - 2.0, h: 4.5, align: 'center'
+              x: 1.0,
+              y: 2.0,
+              w: slideW - 2.0,
+              h: 4.5,
+              align: 'center',
             });
           }
         }

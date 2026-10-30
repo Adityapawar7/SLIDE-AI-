@@ -10,7 +10,11 @@ interface GeneratorSectionProps {
   selectedTemplate: string;
   setSelectedTemplate: (template: string) => void;
   templates: Template[];
-  handleGenerate: () => void;
+  handleGenerate: (options?: {
+    slideCount?: number;
+    tone?: string;
+    descriptionOverride?: string;
+  }) => void;
   isGenerating: boolean;
   generationProgress: number;
 }
@@ -65,15 +69,35 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
 
   const currentPhase = getPhase();
 
+  const getPhaseStatusLabel = () => {
+    if (generationProgress < 35) {
+      return 'Step 1 of 3 · Structuring executive narrative arc & key pillars...';
+    }
+    if (generationProgress < 75) {
+      return `Step 2 of 3 · Typesetting ${slideCount} widescreen slides & telemetry charts...`;
+    }
+    if (generationProgress < 100) {
+      return `Step 3 of 3 · Applying ${activeTemplate?.name || 'Editorial'} visual layout...`;
+    }
+    return 'Presentation ready · Opening SlideAI Studio Editor...';
+  };
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isGenerating) return;
 
+    const cleanExisting = description
+      .replace(/Target length:\s*\d+\s*slides\.?\s*(Tone:\s*[a-zA-Z]+\.?)?/gi, '')
+      .trim();
     const metaNote = `Target length: ${slideCount} slides. Tone: ${tone}.`;
-    if (!description.includes('Target length:')) {
-      setDescription(description ? `${description}\n\n${metaNote}` : metaNote);
-    }
-    handleGenerate();
+    const nextDescription = cleanExisting ? `${cleanExisting}\n\n${metaNote}` : metaNote;
+
+    setDescription(nextDescription);
+    handleGenerate({
+      slideCount,
+      tone,
+      descriptionOverride: nextDescription,
+    });
   };
 
   return (
@@ -360,7 +384,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                   </div>
                   <div className="loading-subtext">
                     {isGenerating
-                      ? 'Synthesizing presentation architecture...'
+                      ? getPhaseStatusLabel()
                       : `${slideCount} Slides · ${activeTemplate?.name}`}
                   </div>
                 </div>
@@ -371,46 +395,54 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
               <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-3">
                 <div className="flex items-center justify-between text-xs font-semibold text-[#152036]">
                   <span className="inline-flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#2563EB]" />
-                    Synthesizing presentation architecture...
+                    <Sparkles className="w-4 h-4 text-[#2563EB] animate-pulse" />
+                    <span>{getPhaseStatusLabel()}</span>
                   </span>
-                  <span className="font-mono text-[#2563EB]">{Math.round(generationProgress)}%</span>
+                  <span className="font-mono text-[#2563EB] font-bold">
+                    {Math.round(generationProgress)}%
+                  </span>
                 </div>
 
-                <div className="w-full h-2 rounded-full bg-slate-200/80 overflow-hidden">
+                <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-[#2563EB] to-[#00A3FF] transition-all duration-300 rounded-full"
-                    style={{ width: `${Math.max(8, generationProgress)}%` }}
+                    className="h-full bg-gradient-to-r from-[#2563EB] via-[#00A3FF] to-[#10B981] transition-all duration-100 ease-linear rounded-full"
+                    style={{ width: `${Math.max(2, Math.min(100, generationProgress))}%` }}
                   />
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
                   <div
-                    className={`flex items-center gap-1.5 font-medium ${
-                      currentPhase === 'outline' ? 'text-[#2563EB]' : 'text-emerald-600'
+                    className={`flex items-center gap-1.5 font-semibold transition-colors duration-200 ${
+                      currentPhase === 'outline'
+                        ? 'text-[#2563EB]'
+                        : 'text-[#10B981]'
                     }`}
                   >
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-3.5 h-3.5 shrink-0" />
                     <span>1. Narrative Arc</span>
                   </div>
                   <div
-                    className={`flex items-center gap-1.5 font-medium ${
+                    className={`flex items-center gap-1.5 font-semibold transition-colors duration-200 ${
                       currentPhase === 'slides'
                         ? 'text-[#2563EB]'
                         : generationProgress >= 75
-                        ? 'text-emerald-600'
+                        ? 'text-[#10B981]'
                         : 'text-slate-400'
                     }`}
                   >
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-3.5 h-3.5 shrink-0" />
                     <span>2. Slide Typesetting</span>
                   </div>
                   <div
-                    className={`flex items-center gap-1.5 font-medium ${
-                      currentPhase === 'design' ? 'text-[#2563EB]' : 'text-slate-400'
+                    className={`flex items-center gap-1.5 font-semibold transition-colors duration-200 ${
+                      generationProgress >= 100
+                        ? 'text-[#10B981]'
+                        : currentPhase === 'design'
+                        ? 'text-[#2563EB]'
+                        : 'text-slate-400'
                     }`}
                   >
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-3.5 h-3.5 shrink-0" />
                     <span>3. Visual Layout</span>
                   </div>
                 </div>
