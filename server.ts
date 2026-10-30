@@ -179,7 +179,7 @@ CRITICAL RULES:
       });
 
       const timeoutPromise = new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), 2100)
+        setTimeout(() => resolve(null), 30000)
       );
 
       const response = await Promise.race([genPromise, timeoutPromise]);

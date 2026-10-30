@@ -60,7 +60,7 @@ function parseMetaFromDescription(
 async function fetchWithStrictTimeout(
   url: string,
   init: RequestInit,
-  timeoutMs: number = 2400
+  timeoutMs: number = 30000
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -100,7 +100,7 @@ export async function generatePresentation(
           template,
         }),
       },
-      2200
+      30000
     );
 
     const contentType = response.headers.get('content-type') || '';
@@ -618,7 +618,7 @@ export async function refineSpeakerNotes(
           topic,
         }),
       },
-      2400
+      25000
     );
 
     const contentType = response.headers.get('content-type') || '';
@@ -668,7 +668,7 @@ export async function rewriteSlideContent(
           topic,
         }),
       },
-      2400
+      25000
     );
 
     const contentType = response.headers.get('content-type') || '';
@@ -797,7 +797,7 @@ export async function generateAIImage(options: GenerateImageOptions): Promise<Ge
           aspectRatio,
         }),
       },
-      2600
+      35000
     );
 
     const contentType = response.headers.get('content-type') || '';
