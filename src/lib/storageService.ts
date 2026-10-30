@@ -3,12 +3,31 @@ import { generateProceduralSlideImage } from './proceduralImageGenerator';
 
 const STORAGE_KEY = 'slideai_saved_decks_v3';
 const AUTH_KEY = 'slideai_auth_user_v1';
+const USERS_KEY = 'slideai_registered_users_v1';
 
 export interface UserSession {
   name: string;
   email: string;
   avatar?: string;
   signedInAt: number;
+}
+
+export interface RegisteredUser {
+  name: string;
+  email: string;
+  passwordHash: string;
+  avatar?: string;
+  createdAt: number;
+}
+
+function encodePassword(password: string, email: string): string {
+  const salted = `${email.trim().toLowerCase()}::${password}::slideai_salt_v1`;
+  let hash = 2166136261;
+  for (let i = 0; i < salted.length; i++) {
+    hash ^= salted.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `v1_${(hash >>> 0).toString(16)}_${btoa(unescape(encodeURIComponent(password)))}`;
 }
 
 export function sanitizeDeckVisuals(deck: Presentation): Presentation {
@@ -471,5 +490,105 @@ export const storageService = {
     } catch {
       // Ignore storage errors
     }
+  },
+
+  getRegisteredUsers(): RegisteredUser[] {
+    try {
+      const data = localStorage.getItem(USERS_KEY);
+      if (data) {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore parse errors
+    }
+    return [];
+  },
+
+  saveRegisteredUsers(users: RegisteredUser[]): void {
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    } catch {
+      // Ignore storage errors
+    }
+  },
+
+  registerUser(
+    name: string,
+    email: string,
+    password: string
+  ): { ok: true; user: UserSession } | { ok: false; error: string } {
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanName) {
+      return { ok: false, error: 'Please enter your full name.' };
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    if (!password || password.length < 6) {
+      return { ok: false, error: 'Password must be at least 6 characters long.' };
+    }
+
+    const users = this.getRegisteredUsers();
+    const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      return {
+        ok: false,
+        error: 'An account with this email already exists. Please sign in instead.',
+      };
+    }
+
+    const newUser: RegisteredUser = {
+      name: cleanName,
+      email: cleanEmail,
+      passwordHash: encodePassword(password, cleanEmail),
+      createdAt: Date.now(),
+    };
+
+    users.push(newUser);
+    this.saveRegisteredUsers(users);
+
+    const session = this.saveUserSession({ name: cleanName, email: cleanEmail });
+    return { ok: true, user: session };
+  },
+
+  authenticateUser(
+    email: string,
+    password: string
+  ): { ok: true; user: UserSession } | { ok: false; error: string } {
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    if (!password) {
+      return { ok: false, error: 'Please enter your password.' };
+    }
+
+    const users = this.getRegisteredUsers();
+    const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (!existing) {
+      return {
+        ok: false,
+        error: 'No account found with this email address. Please create an account first.',
+      };
+    }
+
+    const expectedHash = encodePassword(password, cleanEmail);
+    if (existing.passwordHash !== expectedHash) {
+      return {
+        ok: false,
+        error: 'Incorrect password. Please check your credentials and try again.',
+      };
+    }
+
+    const session = this.saveUserSession({
+      name: existing.name,
+      email: existing.email,
+      avatar: existing.avatar,
+    });
+    return { ok: true, user: session };
   },
 };

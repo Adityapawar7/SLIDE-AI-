@@ -33,7 +33,7 @@ interface LandingPageProps {
   onOpenSavedDecks?: () => void;
   onLoadDemoDeck?: (deck: Presentation) => void;
   savedDecksCount?: number;
-  currentUser?: { name: string; email: string } | null;
+  currentUser?: { name: string; email: string; avatar?: string } | null;
 }
 
 /* OriginKit hero-43 CharacterCursorText Component */
@@ -56,32 +56,53 @@ const CharacterCursorText: React.FC<CharacterCursorTextProps> = ({
 }) => {
   const containerRef = useRef<HTMLSpanElement>(null);
   const charRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const rafRef = useRef<number | null>(null);
   const [charProximity, setCharProximity] = useState<Record<number, number>>({});
 
   const words = text.split(' ');
   let globalCharIndex = 0;
 
+  React.useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
   const handleMouseMove = (e: React.MouseEvent<HTMLSpanElement>) => {
     const clientX = e.clientX;
     const clientY = e.clientY;
-    const nextProximity: Record<number, number> = {};
 
-    charRefs.current.forEach((el, idx) => {
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dist = Math.hypot(clientX - cx, clientY - cy);
-      if (dist < radius) {
-        const p = Math.cos((dist / radius) * (Math.PI / 2));
-        nextProximity[idx] = Math.max(0, Math.min(1, p));
-      }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+
+    rafRef.current = requestAnimationFrame(() => {
+      const nextProximity: Record<number, number> = {};
+
+      charRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.hypot(clientX - cx, clientY - cy);
+        if (dist < radius) {
+          const p = Math.cos((dist / radius) * (Math.PI / 2));
+          nextProximity[idx] = Math.max(0, Math.min(1, p));
+        }
+      });
+
+      setCharProximity(nextProximity);
+      rafRef.current = null;
     });
-
-    setCharProximity(nextProximity);
   };
 
   const handleMouseLeave = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     setCharProximity({});
   };
 
@@ -349,11 +370,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {currentUser ? (
               <button
                 type="button"
-                onClick={() => setCurrentView('signin')}
+                onClick={() => setCurrentView('profile')}
                 className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#152036] hover:border-[#2563EB] transition-colors cursor-pointer"
+                title={`Signed in as ${currentUser.email}`}
               >
-                <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-                <span className="max-w-[100px] truncate">{currentUser.name}</span>
+                {currentUser.avatar ? (
+                  <img
+                    src={currentUser.avatar}
+                    alt={currentUser.name}
+                    referrerPolicy="no-referrer"
+                    className="w-4 h-4 rounded-full object-cover shrink-0"
+                  />
+                ) : (
+                  <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                )}
+                <span className="max-w-[110px] truncate">{currentUser.name}</span>
               </button>
             ) : (
               <button

@@ -145,12 +145,12 @@ function App() {
     setSavedDecksCount(storageService.getSavedDecks().length);
   }, [isSavedDecksOpen, slides.length, currentPresentationId]);
 
-  // Restore persistent mock auth session on initial load
+  // Restore persistent auth session on initial load
   useEffect(() => {
     if (!user) {
       const saved = storageService.getUserSession();
       if (saved) {
-        setUser({ name: saved.name, email: saved.email });
+        setUser({ name: saved.name, email: saved.email, avatar: saved.avatar });
       }
     }
   }, [user, setUser]);
@@ -261,24 +261,28 @@ function App() {
       return;
     }
 
+    const startTime = performance.now();
     setIsGenerating(true);
-    setGenerationProgress(0);
+    setGenerationProgress(8);
     setView('landing');
 
-    const progressInterval = setInterval(() => {
+    const progressInterval = window.setInterval(() => {
       setGenerationProgress((prev) => {
-        if (prev >= 95) {
-          clearInterval(progressInterval);
-          return 95;
-        }
-        return prev + Math.random() * 5;
+        if (prev >= 92) return 92;
+        return Math.min(92, prev + 7 + Math.random() * 6);
       });
-    }, 500);
+    }, 220);
 
     try {
       const generatedSlides = await generatePresentation(topic, description, selectedTemplate);
-      clearInterval(progressInterval);
+      const elapsed = performance.now() - startTime;
+      const minAnimationMs = 1600;
+      if (elapsed < minAnimationMs) {
+        await new Promise((resolve) => setTimeout(resolve, minAnimationMs - elapsed));
+      }
+      window.clearInterval(progressInterval);
       setGenerationProgress(100);
+      await new Promise((resolve) => setTimeout(resolve, 180));
       setSlides(generatedSlides);
       setView('editor');
       setCurrentSlide(0);
@@ -286,11 +290,12 @@ function App() {
       setSavedDecksCount(storageService.getSavedDecks().length);
       toast.success(`Presentation generated with ${generatedSlides.length} slides!`);
     } catch (error) {
-      clearInterval(progressInterval);
+      window.clearInterval(progressInterval);
       setGenerationProgress(0);
       toast.error('Failed to generate presentation. Please try again.');
       console.error(error);
     } finally {
+      window.clearInterval(progressInterval);
       setIsGenerating(false);
     }
   };
@@ -379,11 +384,11 @@ function App() {
     setView('landing');
   };
 
-  const handleSignIn = (userData: { name: string; email: string }) => {
+  const handleSignIn = (userData: { name: string; email: string; avatar?: string }) => {
     storageService.saveUserSession(userData);
     setUser(userData);
     setIsSignInOpen(false);
-    toast.success(`Welcome back, ${userData.name}!`);
+    toast.success(`Welcome, ${userData.name}!`);
   };
 
   const renderSlideContent = (slide: StoreSlide) => {

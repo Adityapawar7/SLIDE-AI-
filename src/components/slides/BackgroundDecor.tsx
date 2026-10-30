@@ -30,12 +30,12 @@ export function BackgroundDecor({ selectedTemplate, slideId }: BackgroundDecorPr
                   opacity: [0, 1, 0],
                 }}
                 transition={{ 
-                  duration: 4 + Math.random() * 4,
+                  duration: 4 + ((i * 7) % 5),
                   repeat: Infinity,
-                  delay: Math.random() * 5,
+                  delay: (i * 0.4) % 5,
                   ease: "linear"
                 }}
-                style={{ left: `${Math.random() * 100}%`, bottom: '-10%' }}
+                style={{ left: `${(i * 19 + 7) % 96}%`, bottom: '-10%' }}
                 className="absolute w-1 h-1 rounded-full bg-[#d4a843] shadow-[0_0_8px_rgba(212,168,67,0.8)]"
               />
             ))}
@@ -101,14 +101,14 @@ export function BackgroundDecor({ selectedTemplate, slideId }: BackgroundDecorPr
                   scale: [1, 1.2, 1]
                 }}
                 transition={{ 
-                  duration: 2 + Math.random() * 3, 
+                  duration: 2 + ((i * 3) % 4), 
                   repeat: Infinity, 
-                  delay: Math.random() * 5 
+                  delay: (i * 0.35) % 5 
                 }}
                 className="absolute w-0.5 h-0.5 bg-amber-200 rounded-full"
                 style={{ 
-                  left: `${Math.random() * 100}%`, 
-                  top: `${Math.random() * 100}%`,
+                  left: `${(i * 23 + 11) % 96}%`, 
+                  top: `${(i * 31 + 9) % 94}%`,
                   boxShadow: '0 0 4px #e8720c'
                 }}
               />
@@ -117,7 +117,9 @@ export function BackgroundDecor({ selectedTemplate, slideId }: BackgroundDecorPr
               <motion.div
                 key={i}
                 animate={{ 
-                  transform: ['scale(1) translate(0,0)', 'scale(1.1) translate(-30px,20px)', 'scale(1) translate(0,0)'],
+                  scale: [1, 1.1, 1],
+                  x: [0, -30, 0],
+                  y: [0, 20, 0],
                   opacity: [0.15, 0.3, 0.15]
                 }}
                 transition={{ 
@@ -168,7 +170,7 @@ export function BackgroundDecor({ selectedTemplate, slideId }: BackgroundDecorPr
                   scale: [0.5, 1.2, 0.8]
                 }}
                 transition={{ 
-                  duration: 7 + Math.random() * 7,
+                  duration: 7 + ((i * 5) % 7),
                   repeat: Infinity,
                   delay: i * 0.6,
                   ease: "easeInOut"

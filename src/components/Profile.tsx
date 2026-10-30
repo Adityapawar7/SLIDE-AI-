@@ -105,7 +105,16 @@ export function Profile({ onBack }: { onBack: () => void }) {
                     whileHover={{ scale: 1.05 }}
                     className="w-32 h-32 rounded-[2.5rem] bg-surface-container flex items-center justify-center shadow-2xl shadow-primary/5 border border-white group relative overflow-hidden"
                   >
-                    <span className="text-5xl font-black text-primary/20">{user.name.charAt(0).toUpperCase()}</span>
+                    {user.avatar ? (
+                      <img
+                        src={user.avatar}
+                        alt={user.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-5xl font-black text-primary/20">{user.name.charAt(0).toUpperCase()}</span>
+                    )}
                     <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
                       <Camera className="w-8 h-8 text-primary" />
                     </div>

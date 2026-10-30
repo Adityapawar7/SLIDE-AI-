@@ -68,6 +68,7 @@ export interface Presentation {
 interface User {
   name: string;
   email: string;
+  avatar?: string;
 }
 
 interface SlideState {

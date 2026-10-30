@@ -11,13 +11,7 @@ module.exports = {
       colors: {
         /* Editorial Design System Tokens */
         ink: "#14130F",
-        muted: "#6B675E",
         hairline: "#E4DFD5",
-        accent: {
-          DEFAULT: "#E8552D",
-          hover: "#D4441F",
-          foreground: "#ffffff",
-        },
         /* ── Base Palette ── */
         border: "#E4DFD5",
         input: "#E4DFD5",

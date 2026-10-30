@@ -37,8 +37,19 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
     if (!ctx) return;
 
     let animationFrameId: number;
-    let width = (canvas.width = canvas.parentElement?.clientWidth || window.innerWidth);
-    let height = (canvas.height = canvas.parentElement?.clientHeight || 820);
+    let width = Math.max(canvas.parentElement?.clientWidth || window.innerWidth, 320);
+    let height = Math.max(canvas.parentElement?.clientHeight || 820, 560);
+
+    const applyCanvasDimensions = (newW: number, newH: number) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(newW, 320);
+      height = Math.max(newH, 560);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    applyCanvasDimensions(width, height);
 
     const mouse = { x: -9999, y: -9999 };
 
@@ -69,22 +80,22 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
       butterflies.length = 0;
       const flightZoneHeight = Math.min(height * 0.72, 620);
       for (let i = 0; i < butterflyCount; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const baseSpeed = 0.35 + Math.random() * 0.35;
-        const depth = 0.6 + Math.random() * 0.55;
+        const angle = (i / butterflyCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+        const baseSpeed = 0.55 + (i % 4) * 0.12;
+        const depth = 0.7 + (i % 5) * 0.1;
         const pal = palettes[i % palettes.length];
         butterflies.push({
-          x: Math.random() * width,
-          y: 40 + Math.random() * (flightZoneHeight - 60),
+          x: ((i + 0.5) / butterflyCount) * width + (Math.random() - 0.5) * 60,
+          y: 45 + ((i * 73) % Math.max(120, flightZoneHeight - 80)),
           vx: Math.cos(angle) * baseSpeed,
-          vy: Math.sin(angle) * baseSpeed * 0.6,
+          vy: Math.sin(angle) * baseSpeed * 0.65,
           baseSpeed,
           angle,
-          turnSpeed: (Math.random() - 0.5) * 0.008,
-          size: (9 + Math.random() * 5) * depth,
+          turnSpeed: ((i % 2 === 0 ? 1 : -1) * (0.004 + (i % 3) * 0.002)),
+          size: (10 + (i % 4) * 1.5) * depth,
           depth,
-          flapSpeed: 3.2 + Math.random() * 1.8,
-          phase: Math.random() * Math.PI * 2,
+          flapSpeed: 4.2 + (i % 4) * 0.65,
+          phase: i * 1.15,
           primaryRgb: pal.primary,
           secondaryRgb: pal.secondary,
         });
@@ -93,14 +104,33 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
 
     initButterflies();
 
-    const handleResize = () => {
-      if (!canvas.parentElement) return;
-      width = canvas.width = canvas.parentElement.clientWidth;
-      height = canvas.height = canvas.parentElement.clientHeight;
-      initButterflies();
+    const updateSizeFromContainer = () => {
+      const parent = canvas.parentElement;
+      const nextW = parent?.clientWidth || window.innerWidth;
+      const nextH = parent?.clientHeight || 820;
+      if (Math.abs(nextW - width) > 2 || Math.abs(nextH - height) > 2) {
+        const prevW = width || 1;
+        const prevH = height || 1;
+        applyCanvasDimensions(nextW, nextH);
+        for (let i = 0; i < butterflies.length; i++) {
+          butterflies[i].x = (butterflies[i].x / prevW) * width;
+          butterflies[i].y = Math.min(
+            (butterflies[i].y / prevH) * height,
+            Math.min(height * 0.74, 640)
+          );
+        }
+      }
     };
 
-    window.addEventListener('resize', handleResize);
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      resizeObserver = new ResizeObserver(() => {
+        updateSizeFromContainer();
+      });
+      resizeObserver.observe(canvas.parentElement);
+    }
+
+    window.addEventListener('resize', updateSizeFromContainer);
 
     const drawLightBloom = (time: number) => {
       const centerX = width * 0.5;
@@ -179,30 +209,28 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
       ctx.restore();
     };
 
-    const drawButterfly = (b: KineticButterfly, time: number, active: boolean) => {
-      // 3D wing-flapping kinematics: only flap when active (Generate PPT clicked), otherwise rest open
-      const wingAngle = active ? Math.sin(time * b.flapSpeed + b.phase) : 0;
+    const drawButterfly = (b: KineticButterfly, time: number) => {
+      // 3D wing-flapping kinematics: always flap continuously in the hero background
+      const wingAngle = Math.sin(time * b.flapSpeed + b.phase);
       // Horizontal 3D perspective projection of the wings
-      const wingSpanFactor = active
-        ? 0.28 + 0.72 * Math.abs(Math.cos(wingAngle * 0.85))
-        : 0.92;
-      const verticalLift = active ? wingAngle * 2.2 : 0;
+      const wingSpanFactor = 0.24 + 0.76 * Math.abs(Math.cos(wingAngle * 0.88));
+      const verticalLift = wingAngle * 2.4;
 
       const heading = Math.atan2(b.vy, b.vx) + Math.PI / 2;
       const s = b.size;
-      const alphaBase = 0.24 * b.depth;
+      const alphaBase = Math.min(0.55, 0.38 * b.depth);
 
       ctx.save();
       ctx.translate(b.x, b.y + verticalLift);
       ctx.rotate(heading);
 
       // Soft ambient glow beneath butterfly
-      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, s * 1.8);
+      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, s * 1.9);
       aura.addColorStop(0, `rgba(${b.secondaryRgb}, ${(alphaBase * 0.55).toFixed(3)})`);
       aura.addColorStop(1, 'rgba(0, 163, 255, 0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, s * 1.8, 0, Math.PI * 2);
+      ctx.arc(0, 0, s * 1.9, 0, Math.PI * 2);
       ctx.fill();
 
       // Draw symmetric left (-1) and right (+1) origami forewings & hindwings
@@ -212,12 +240,12 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
 
         // Forewing (Upper 3D Origami Facet)
         const foreGrad = ctx.createLinearGradient(0, -s * 0.4, s * 1.35, -s * 0.9);
-        foreGrad.addColorStop(0, `rgba(${b.primaryRgb}, ${(alphaBase * 1.25).toFixed(3)})`);
-        foreGrad.addColorStop(1, `rgba(${b.secondaryRgb}, ${(alphaBase * 0.65).toFixed(3)})`);
+        foreGrad.addColorStop(0, `rgba(${b.primaryRgb}, ${Math.min(0.85, alphaBase * 1.35).toFixed(3)})`);
+        foreGrad.addColorStop(1, `rgba(${b.secondaryRgb}, ${Math.min(0.7, alphaBase * 0.75).toFixed(3)})`);
 
         ctx.fillStyle = foreGrad;
-        ctx.strokeStyle = `rgba(${b.secondaryRgb}, ${(alphaBase * 1.4).toFixed(3)})`;
-        ctx.lineWidth = 0.75;
+        ctx.strokeStyle = `rgba(${b.secondaryRgb}, ${Math.min(0.9, alphaBase * 1.45).toFixed(3)})`;
+        ctx.lineWidth = 0.85;
 
         ctx.beginPath();
         ctx.moveTo(0, -s * 0.15);
@@ -229,8 +257,8 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
 
         // Hindwing (Lower 3D Origami Facet)
         const hindGrad = ctx.createLinearGradient(0, s * 0.1, s * 0.95, s * 0.85);
-        hindGrad.addColorStop(0, `rgba(${b.secondaryRgb}, ${(alphaBase * 1.05).toFixed(3)})`);
-        hindGrad.addColorStop(1, `rgba(${b.primaryRgb}, ${(alphaBase * 0.45).toFixed(3)})`);
+        hindGrad.addColorStop(0, `rgba(${b.secondaryRgb}, ${Math.min(0.8, alphaBase * 1.15).toFixed(3)})`);
+        hindGrad.addColorStop(1, `rgba(${b.primaryRgb}, ${Math.min(0.6, alphaBase * 0.55).toFixed(3)})`);
 
         ctx.fillStyle = hindGrad;
         ctx.beginPath();
@@ -245,8 +273,8 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
       }
 
       // Slender butterfly body axis
-      ctx.strokeStyle = `rgba(21, 32, 54, ${(alphaBase * 1.2).toFixed(3)})`;
-      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = `rgba(21, 32, 54, ${Math.min(0.85, alphaBase * 1.3).toFixed(3)})`;
+      ctx.lineWidth = 1.1;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(0, -s * 0.38);
@@ -256,72 +284,76 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
       ctx.restore();
     };
 
-    const startTime = performance.now();
+    let lastFrameTime = performance.now();
+    let elapsedTime = 0;
 
     const animate = (now: number) => {
-      const time = (now - startTime) * 0.001;
-      const active = isGeneratingRef.current;
+      const rawDeltaMs = now - lastFrameTime;
+      lastFrameTime = now;
+      // Normalize to 60fps frame step (16.667ms) and clamp to prevent jumps on tab switch
+      const dtScale = Math.max(0.2, Math.min(rawDeltaMs / 16.667, 2.5));
+      elapsedTime += (rawDeltaMs > 0 && rawDeltaMs < 100 ? rawDeltaMs : 16.667) * 0.001;
+
+      const speedMultiplier = isGeneratingRef.current ? 1.35 : 1.0;
       ctx.clearRect(0, 0, width, height);
 
       // Render OriginKit Light Bloom at top center
-      drawLightBloom(time);
+      drawLightBloom(elapsedTime);
 
-      // Update & render 3D Kinetic Butterflies
+      // Update & render 3D Kinetic Butterflies continuously at all times
       const maxFlightY = Math.min(height * 0.74, 640);
 
       for (let i = 0; i < butterflies.length; i++) {
         const b = butterflies[i];
 
-        if (active) {
-          // Gentle organic wandering only when active
-          b.angle += b.turnSpeed + Math.sin(time * 0.7 + b.phase) * 0.004;
-          const targetVx = Math.cos(b.angle) * b.baseSpeed * 1.6;
-          const targetVy = Math.sin(b.angle) * b.baseSpeed * 1.05;
+        // Gentle organic wandering at all times (frame-rate independent)
+        b.angle += (b.turnSpeed + Math.sin(elapsedTime * 0.7 + b.phase) * 0.004) * dtScale;
+        const targetVx = Math.cos(b.angle) * b.baseSpeed * 1.6 * speedMultiplier;
+        const targetVy = Math.sin(b.angle) * b.baseSpeed * 1.05 * speedMultiplier;
 
-          b.vx += (targetVx - b.vx) * 0.04;
-          b.vy += (targetVy - b.vy) * 0.04;
+        b.vx += (targetVx - b.vx) * 0.04 * dtScale;
+        b.vy += (targetVy - b.vy) * 0.04 * dtScale;
 
-          // Gentle cursor avoidance / flocking away from cursor
-          const dx = b.x - mouse.x;
-          const dy = b.y - mouse.y;
-          const distSq = dx * dx + dy * dy;
-          const evadeRadius = 165;
-          if (distSq < evadeRadius * evadeRadius && distSq > 1) {
-            const dist = Math.sqrt(distSq);
-            const force = (1 - dist / evadeRadius) * 0.085;
-            b.vx += (dx / dist) * force;
-            b.vy += (dy / dist) * force;
-            b.angle = Math.atan2(b.vy, b.vx);
-          }
-
-          // Clamp max speed for graceful motion
-          const speed = Math.hypot(b.vx, b.vy);
-          const maxSpeed = b.baseSpeed * 2.4;
-          if (speed > maxSpeed) {
-            b.vx = (b.vx / speed) * maxSpeed;
-            b.vy = (b.vy / speed) * maxSpeed;
-          }
-
-          b.x += b.vx;
-          b.y += b.vy;
-
-          // Soft boundary wrap / steer back into upper hero atmosphere
-          const margin = 45;
-          if (b.x < -margin) b.x = width + margin;
-          if (b.x > width + margin) b.x = -margin;
-          if (b.y < 28) {
-            b.y = 28;
-            b.vy = Math.abs(b.vy) * 0.8;
-            b.angle = Math.atan2(b.vy, b.vx);
-          }
-          if (b.y > maxFlightY) {
-            b.y = maxFlightY;
-            b.vy = -Math.abs(b.vy) * 0.8;
-            b.angle = Math.atan2(b.vy, b.vx);
-          }
+        // Gentle cursor avoidance / flocking away from cursor at all times
+        const dx = b.x - mouse.x;
+        const dy = b.y - mouse.y;
+        const distSq = dx * dx + dy * dy;
+        const evadeRadius = 165;
+        if (distSq < evadeRadius * evadeRadius && distSq > 1) {
+          const dist = Math.sqrt(distSq);
+          const force = (1 - dist / evadeRadius) * 0.085 * dtScale;
+          b.vx += (dx / dist) * force;
+          b.vy += (dy / dist) * force;
+          b.angle = Math.atan2(b.vy, b.vx);
         }
 
-        drawButterfly(b, time, active);
+        // Clamp max speed for graceful motion
+        const speed = Math.hypot(b.vx, b.vy);
+        const maxSpeed = b.baseSpeed * 2.4 * speedMultiplier;
+        if (speed > maxSpeed) {
+          b.vx = (b.vx / speed) * maxSpeed;
+          b.vy = (b.vy / speed) * maxSpeed;
+        }
+
+        b.x += b.vx * dtScale;
+        b.y += b.vy * dtScale;
+
+        // Soft boundary wrap / steer back into upper hero atmosphere
+        const margin = 45;
+        if (b.x < -margin) b.x = width + margin;
+        if (b.x > width + margin) b.x = -margin;
+        if (b.y < 28) {
+          b.y = 28;
+          b.vy = Math.abs(b.vy) * 0.8;
+          b.angle = Math.atan2(b.vy, b.vx);
+        }
+        if (b.y > maxFlightY) {
+          b.y = maxFlightY;
+          b.vy = -Math.abs(b.vy) * 0.8;
+          b.angle = Math.atan2(b.vy, b.vx);
+        }
+
+        drawButterfly(b, elapsedTime);
       }
 
       animationFrameId = requestAnimationFrame(animate);
@@ -331,7 +363,10 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(animationFrameId);
-      window.removeEventListener('resize', handleResize);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+      window.removeEventListener('resize', updateSizeFromContainer);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseleave', handleMouseLeave);
     };
@@ -340,7 +375,7 @@ export const FormaParticleCanvas: React.FC<FormaParticleCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      className="absolute inset-0 w-full h-full pointer-events-none z-0"
+      className="absolute inset-0 w-full h-full pointer-events-none z-0 block"
     />
   );
 };

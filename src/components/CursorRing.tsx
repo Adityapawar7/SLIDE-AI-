@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useSpring } from 'framer-motion';
 
 export const CursorRing: React.FC = () => {
   const [isVisible, setIsVisible] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const isVisibleRef = useRef(false);
+  const isHoveredRef = useRef(false);
 
   const springConfig = { damping: 28, stiffness: 320, mass: 0.45 };
   const x = useSpring(-100, springConfig);
@@ -16,18 +18,32 @@ export const CursorRing: React.FC = () => {
     const handleMouseMove = (e: MouseEvent) => {
       x.set(e.clientX);
       y.set(e.clientY);
-      if (!isVisible) setIsVisible(true);
+
+      if (!isVisibleRef.current) {
+        isVisibleRef.current = true;
+        setIsVisible(true);
+      }
 
       const target = e.target as HTMLElement | null;
-      if (target) {
-        const interactive = target.closest(
-          'button, a, input, textarea, select, [role="button"], [data-cursor-expand="true"]'
+      if (target && typeof target.closest === 'function') {
+        const interactive = Boolean(
+          target.closest(
+            'button, a, input, textarea, select, [role="button"], [data-cursor-expand="true"]'
+          )
         );
-        setIsHovered(Boolean(interactive));
+        if (interactive !== isHoveredRef.current) {
+          isHoveredRef.current = interactive;
+          setIsHovered(interactive);
+        }
       }
     };
 
-    const handleMouseLeave = () => setIsVisible(false);
+    const handleMouseLeave = () => {
+      if (isVisibleRef.current) {
+        isVisibleRef.current = false;
+        setIsVisible(false);
+      }
+    };
 
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     document.addEventListener('mouseleave', handleMouseLeave);
@@ -36,7 +52,7 @@ export const CursorRing: React.FC = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseleave', handleMouseLeave);
     };
-  }, [x, y, isVisible]);
+  }, [x, y]);
 
   if (!isVisible) return null;
 
