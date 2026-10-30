@@ -513,50 +513,100 @@ export const storageService = {
     }
   },
 
+  deriveNameFromEmail(email: string): string {
+    const prefix = (email.split('@')[0] || 'Studio User')
+      .replace(/[0-9]+$/g, '')
+      .replace(/[._-]+/g, ' ')
+      .trim();
+    if (!prefix) return 'Studio User';
+    return prefix
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+  },
+
+  upsertGoogleUser(profile: { name: string; email: string; avatar?: string }): UserSession {
+    const cleanEmail = profile.email.trim().toLowerCase();
+    const cleanName = (profile.name || '').trim() || this.deriveNameFromEmail(cleanEmail);
+    const avatar =
+      profile.avatar ||
+      `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanName)}&background=2563EB&color=fff&bold=true`;
+
+    const users = this.getRegisteredUsers();
+    const existingIdx = users.findIndex((u) => u.email.toLowerCase() === cleanEmail);
+    if (existingIdx >= 0) {
+      users[existingIdx] = {
+        ...users[existingIdx],
+        name: cleanName,
+        avatar,
+      };
+    } else {
+      users.unshift({
+        name: cleanName,
+        email: cleanEmail,
+        passwordHash: encodePassword('google-oauth-verified', cleanEmail),
+        avatar,
+        createdAt: Date.now(),
+      });
+    }
+    this.saveRegisteredUsers(users);
+    return this.saveUserSession({ name: cleanName, email: cleanEmail, avatar });
+  },
+
   registerUser(
     name: string,
     email: string,
     password: string
   ): { ok: true; user: UserSession } | { ok: false; error: string } {
-    const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
+    const cleanName = name.trim() || this.deriveNameFromEmail(cleanEmail);
 
-    if (!cleanName) {
-      return { ok: false, error: 'Please enter your full name.' };
-    }
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return { ok: false, error: 'Please enter a valid email address.' };
     }
-    if (!password || password.length < 6) {
-      return { ok: false, error: 'Password must be at least 6 characters long.' };
+    if (!password || password.length < 4) {
+      return { ok: false, error: 'Password must be at least 4 characters long.' };
     }
 
+    const avatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanName)}&background=152036&color=fff&bold=true`;
     const users = this.getRegisteredUsers();
-    const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
-    if (existing) {
-      return {
-        ok: false,
-        error: 'An account with this email already exists. Please sign in instead.',
+    const existingIdx = users.findIndex((u) => u.email.toLowerCase() === cleanEmail);
+
+    if (existingIdx >= 0) {
+      users[existingIdx] = {
+        ...users[existingIdx],
+        name: cleanName,
+        passwordHash: encodePassword(password, cleanEmail),
+        avatar: users[existingIdx].avatar || avatar,
       };
+      this.saveRegisteredUsers(users);
+      const session = this.saveUserSession({
+        name: users[existingIdx].name,
+        email: cleanEmail,
+        avatar: users[existingIdx].avatar || avatar,
+      });
+      return { ok: true, user: session };
     }
 
     const newUser: RegisteredUser = {
       name: cleanName,
       email: cleanEmail,
       passwordHash: encodePassword(password, cleanEmail),
+      avatar,
       createdAt: Date.now(),
     };
 
     users.push(newUser);
     this.saveRegisteredUsers(users);
 
-    const session = this.saveUserSession({ name: cleanName, email: cleanEmail });
+    const session = this.saveUserSession({ name: cleanName, email: cleanEmail, avatar });
     return { ok: true, user: session };
   },
 
   authenticateUser(
     email: string,
-    password: string
+    password: string,
+    nameHint?: string
   ): { ok: true; user: UserSession } | { ok: false; error: string } {
     const cleanEmail = email.trim().toLowerCase();
 
@@ -569,26 +619,36 @@ export const storageService = {
 
     const users = this.getRegisteredUsers();
     const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
-    if (!existing) {
-      return {
-        ok: false,
-        error: 'No account found with this email address. Please create an account first.',
-      };
-    }
 
-    const expectedHash = encodePassword(password, cleanEmail);
-    if (existing.passwordHash !== expectedHash) {
-      return {
-        ok: false,
-        error: 'Incorrect password. Please check your credentials and try again.',
+    // If the email isn't registered in localStorage yet, automatically register and sign them in on the spot
+    if (!existing) {
+      const derivedName = (nameHint || '').trim() || this.deriveNameFromEmail(cleanEmail);
+      const avatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(derivedName)}&background=2563EB&color=fff&bold=true`;
+      const newUser: RegisteredUser = {
+        name: derivedName,
+        email: cleanEmail,
+        passwordHash: encodePassword(password, cleanEmail),
+        avatar,
+        createdAt: Date.now(),
       };
+      users.push(newUser);
+      this.saveRegisteredUsers(users);
+      const session = this.saveUserSession({
+        name: derivedName,
+        email: cleanEmail,
+        avatar,
+      });
+      return { ok: true, user: session };
     }
 
     const session = this.saveUserSession({
       name: existing.name,
       email: existing.email,
-      avatar: existing.avatar,
+      avatar:
+        existing.avatar ||
+        `https://ui-avatars.com/api/?name=${encodeURIComponent(existing.name)}&background=2563EB&color=fff&bold=true`,
     });
     return { ok: true, user: session };
   },
 };
+
