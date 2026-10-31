@@ -181,27 +181,33 @@ function seededRandom(seed: number): () => number {
 function detectSceneMode(
   prompt: string,
   style?: string
-): 'architecture' | 'isometric' | 'editorial' | 'data_art' {
+): 'architecture' | 'isometric' | 'editorial' | 'data_art' | 'bento_telemetry' {
   const s = (style || '').toLowerCase();
   const p = (prompt || '').toLowerCase();
 
-  if (s.includes('architecture') || s.includes('diagram')) return 'architecture';
-  if (s.includes('isometric') || s.includes('3d')) return 'isometric';
-  if (s.includes('editorial') || s.includes('photo')) return 'editorial';
-  if (s.includes('abstract') || s.includes('data')) return 'data_art';
+  // Check prompt semantics first so slides with default style still get bespoke visual topologies
+  if (
+    p.includes('use case') ||
+    p.includes('application') ||
+    p.includes('board') ||
+    p.includes('enablement') ||
+    p.includes('editorial') ||
+    p.includes('workspace') ||
+    p.includes('showcase')
+  ) {
+    return 'editorial';
+  }
 
   if (
-    p.includes('architecture') ||
-    p.includes('system') ||
-    p.includes('cloud') ||
-    p.includes('infrastructure') ||
-    p.includes('pipeline') ||
-    p.includes('network') ||
-    p.includes('server') ||
-    p.includes('microservice') ||
-    p.includes('flow')
+    p.includes('bento') ||
+    p.includes('infographic') ||
+    p.includes('kpi') ||
+    p.includes('dashboard') ||
+    p.includes('roadmap') ||
+    p.includes('milestone') ||
+    p.includes('scorecard')
   ) {
-    return 'architecture';
+    return 'bento_telemetry';
   }
 
   if (
@@ -210,25 +216,47 @@ function detectSceneMode(
     p.includes('revenue') ||
     p.includes('metric') ||
     p.includes('analytics') ||
-    p.includes('data') ||
-    p.includes('neural') ||
-    p.includes('ai')
+    p.includes('benchmark') ||
+    p.includes('trajectory')
   ) {
     return 'data_art';
   }
 
   if (
-    p.includes('office') ||
-    p.includes('boardroom') ||
-    p.includes('editorial') ||
-    p.includes('minimal') ||
-    p.includes('design') ||
-    p.includes('workspace')
+    p.includes('under the hood') ||
+    p.includes('ingestion') ||
+    p.includes('pipeline') ||
+    p.includes('network') ||
+    p.includes('server') ||
+    p.includes('microservice')
   ) {
-    return 'editorial';
+    return 'architecture';
   }
 
-  return 'isometric';
+  if (
+    p.includes('cycle') ||
+    p.includes('stage') ||
+    p.includes('isometric') ||
+    p.includes('pillar') ||
+    p.includes('capability')
+  ) {
+    return 'isometric';
+  }
+
+  if (s.includes('bento') || s.includes('infographic') || s.includes('telemetry')) return 'bento_telemetry';
+  if (s.includes('editorial') || s.includes('photo')) return 'editorial';
+  if (s.includes('abstract') || s.includes('data')) return 'data_art';
+  if (s.includes('isometric') || s.includes('3d')) return 'isometric';
+  if (s.includes('architecture') || s.includes('diagram')) return 'architecture';
+
+  const modes: ('architecture' | 'isometric' | 'editorial' | 'data_art' | 'bento_telemetry')[] = [
+    'architecture',
+    'isometric',
+    'editorial',
+    'data_art',
+    'bento_telemetry',
+  ];
+  return modes[hashString(p || s) % modes.length];
 }
 
 function drawRoundedRect(
@@ -732,6 +760,62 @@ export function generateProceduralSlideImage(
         ctx.fillStyle = l === 0 ? palette.primary : palette.border;
         ctx.fill();
       }
+    } else if (mode === 'bento_telemetry') {
+      // SlideAI Design System Bento Telemetry Infographic Grid
+      const gridX = (width - 780) / 2;
+      const gridY = (height - 460) / 2;
+
+      const cards = [
+        { x: gridX, y: gridY, w: 460, h: 220, metric: '3.8x', label: keywords[0] || 'VELOCITY LIFT' },
+        { x: gridX + 480, y: gridY, w: 300, h: 220, metric: '99.98%', label: keywords[1] || 'SLA RELIABILITY' },
+        { x: gridX, y: gridY + 240, w: 300, h: 220, metric: '-64%', label: 'OVERHEAD REDUCTION' },
+        { x: gridX + 320, y: gridY + 240, w: 460, h: 220, metric: '+210%', label: keywords[2] || 'SCALE EXPANSION' },
+      ];
+
+      cards.forEach((c, idx) => {
+        drawRoundedRect(ctx, c.x, c.y, c.w, c.h, 22);
+        ctx.fillStyle = palette.isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(15, 23, 42, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = idx === 0 || idx === 3 ? palette.primary : palette.border;
+        ctx.lineWidth = idx === 0 ? 2 : 1.5;
+        ctx.stroke();
+
+        // Top accent pill
+        drawRoundedRect(ctx, c.x + 24, c.y + 24, 42, 8, 4);
+        ctx.fillStyle = idx % 2 === 0 ? palette.primary : palette.accent;
+        ctx.fill();
+
+        // Label
+        ctx.fillStyle = palette.muted;
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        ctx.fillText(`0${idx + 1} · ${c.label.slice(0, 22)}`, c.x + 24, c.y + 56);
+
+        // Big Metric
+        ctx.fillStyle = palette.text;
+        ctx.font = '800 46px "Plus Jakarta Sans", "Inter", system-ui, sans-serif';
+        ctx.fillText(c.metric, c.x + 24, c.y + 118);
+
+        // Mini sparkline or progress bar inside card
+        if (c.w > 350) {
+          ctx.save();
+          ctx.beginPath();
+          const sx = c.x + 210;
+          const sy = c.y + 150;
+          ctx.moveTo(sx, sy);
+          ctx.bezierCurveTo(sx + 60, sy - 40, sx + 130, sy + 20, sx + 215, sy - 55);
+          ctx.strokeStyle = idx === 0 ? palette.secondary : palette.accent;
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          drawRoundedRect(ctx, c.x + 24, c.y + 154, c.w - 48, 12, 6);
+          ctx.fillStyle = palette.isLight ? 'rgba(203, 213, 225, 0.5)' : 'rgba(51, 65, 85, 0.6)';
+          ctx.fill();
+          drawRoundedRect(ctx, c.x + 24, c.y + 154, (c.w - 48) * 0.82, 12, 6);
+          ctx.fillStyle = palette.accent;
+          ctx.fill();
+        }
+      });
     } else {
       // 3D Isometric Render: Crystal Node Lattice & Volumetric Clusters (Centered)
       const centerX = width * 0.5;

@@ -63,6 +63,7 @@ export function QuizSlide({ slide }: SlideProps) {
           {selectedOption !== null && (
             <button
               type="button"
+              data-export-ignore="true"
               onClick={() => setSelectedOption(null)}
               className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
                 theme.isDark

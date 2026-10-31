@@ -13,9 +13,10 @@ interface EditableTextProps {
   onSave: (value: string) => void;
   className?: string;
   as?: keyof React.JSX.IntrinsicElements;
+  style?: React.CSSProperties;
 }
 
-export function EditableText({ initialValue, onSave, className = '', as = 'p' }: EditableTextProps) {
+export function EditableText({ initialValue, onSave, className = '', as = 'p', style }: EditableTextProps) {
   const contentEditableRef = useRef<HTMLElement>(null);
   const [showToolbar, setShowToolbar] = useState(false);
   const [toolbarPosition, setToolbarPosition] = useState({ top: 0, left: 0 });
@@ -75,6 +76,7 @@ export function EditableText({ initialValue, onSave, className = '', as = 'p' }:
     <>
       {showToolbar && (
         <div
+          data-export-ignore="true"
           className="fixed z-[100] flex items-center gap-1 bg-black/90 backdrop-blur-xl border border-white/20 p-1.5 rounded-lg shadow-2xl animate-in fade-in zoom-in duration-200"
           style={{
             top: `${toolbarPosition.top}px`,
@@ -161,6 +163,7 @@ export function EditableText({ initialValue, onSave, className = '', as = 'p' }:
         onBlur={handleBlur}
         onMouseUp={handleMouseUp}
         onKeyDown={handleKeyDown}
+        style={style}
         className={`outline-none cursor-text rounded transition-colors focus:ring-2 focus:ring-[#2563EB]/40 min-h-[1em] break-words ${className}`}
       />
     </>

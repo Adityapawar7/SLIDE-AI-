@@ -80,7 +80,10 @@ export function AIImage({
   return (
     <div className={`relative group ${className}`}>
       {loading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#152036]/45 backdrop-blur-sm rounded-md z-20">
+        <div
+          data-export-ignore="true"
+          className="absolute inset-0 flex flex-col items-center justify-center bg-[#152036]/45 backdrop-blur-sm rounded-md z-20"
+        >
           <Loader2 className="w-8 h-8 animate-spin text-[#00A3FF] mb-2" />
           <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-white">
             Synthesizing Slide Visual...
@@ -101,6 +104,7 @@ export function AIImage({
       {!loading && (
         <button
           type="button"
+          data-export-ignore="true"
           onClick={regenerate}
           title="Regenerate Visual"
           className="absolute top-3 right-3 p-2 bg-[#152036]/75 hover:bg-[#2563EB] rounded-full opacity-0 group-hover:opacity-100 transition-all text-white border border-white/15 z-30 cursor-pointer"

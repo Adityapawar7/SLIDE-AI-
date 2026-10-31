@@ -463,7 +463,121 @@ const RAW_DEMO_DECKS: Presentation[] = [
 
 export const DEMO_DECKS: Presentation[] = RAW_DEMO_DECKS.map(sanitizeDeckVisuals);
 
+export function compactSlidesForStorage(slides: Slide[]): Slide[] {
+  if (!Array.isArray(slides)) return [];
+  return slides.map((slide) => {
+    const prompt =
+      slide.imagePrompt ||
+      `${slide.title || 'System Architecture'} — ${
+        Array.isArray(slide.content) && typeof slide.content[0] === 'string'
+          ? slide.content[0]
+          : '3D Isometric Visual'
+      }`;
+
+    const shouldStripImage =
+      typeof slide.image === 'string' &&
+      slide.image.startsWith('data:image/') &&
+      slide.image.length > 8000;
+
+    const compactedContent = Array.isArray(slide.content)
+      ? slide.content.map((item) => {
+          if (
+            item &&
+            typeof item === 'object' &&
+            item.type === 'image' &&
+            typeof item.url === 'string' &&
+            item.url.startsWith('data:image/') &&
+            item.url.length > 8000
+          ) {
+            return {
+              ...item,
+              prompt: item.prompt || item.caption || slide.title || 'Slide Visual',
+              url: '',
+            };
+          }
+          return item;
+        })
+      : [];
+
+    if (shouldStripImage) {
+      return {
+        ...slide,
+        imagePrompt: prompt,
+        image: undefined,
+        content: compactedContent,
+      };
+    }
+
+    return {
+      ...slide,
+      content: compactedContent,
+    };
+  });
+}
+
+export function compactDeckForStorage(deck: Presentation): Presentation {
+  return {
+    ...deck,
+    slides: compactSlidesForStorage(deck.slides || []),
+  };
+}
+
 export const storageService = {
+  reclaimStorageQuota(): void {
+    try {
+      const legacyPrefixes = [
+        'slideai-storage-v1',
+        'slideai-storage-v2',
+        'slideai_saved_decks_v1',
+        'slideai_saved_decks_v2',
+      ];
+      const keysToInspect: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k) keysToInspect.push(k);
+      }
+
+      for (const key of keysToInspect) {
+        if (legacyPrefixes.some((prefix) => key.startsWith(prefix))) {
+          localStorage.removeItem(key);
+          continue;
+        }
+        if (key.startsWith('slideai_saved_decks')) {
+          const raw = localStorage.getItem(key);
+          if (raw && raw.length > 40000) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) {
+                const compacted = parsed.slice(0, 20).map(compactDeckForStorage);
+                localStorage.setItem(key, JSON.stringify(compacted));
+              }
+            } catch {
+              localStorage.removeItem(key);
+            }
+          }
+        } else if (key.startsWith('slideai-storage')) {
+          const raw = localStorage.getItem(key);
+          if (raw && raw.length > 40000) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object' && parsed.state) {
+                delete parsed.state.presentations;
+                if (Array.isArray(parsed.state.slides)) {
+                  parsed.state.slides = compactSlidesForStorage(parsed.state.slides);
+                }
+                localStorage.setItem(key, JSON.stringify(parsed));
+              }
+            } catch {
+              localStorage.removeItem(key);
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore storage errors during quota reclamation
+    }
+  },
+
   getScopedStorageKey(): string {
     try {
       const rawAuth = localStorage.getItem(AUTH_KEY);
@@ -485,6 +599,10 @@ export const storageService = {
     try {
       const data = localStorage.getItem(key);
       if (data) {
+        // Proactively compact bloated deck entries on read if they contain large base64 blobs
+        if (data.length > 80000) {
+          this.reclaimStorageQuota();
+        }
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed.map(sanitizeDeckVisuals);
@@ -500,10 +618,17 @@ export const storageService = {
 
   saveAllDecks(decks: Presentation[]): void {
     const key = this.getScopedStorageKey();
+    const compactedDecks = (decks || []).slice(0, 25).map(compactDeckForStorage);
+    const serialized = JSON.stringify(compactedDecks);
     try {
-      localStorage.setItem(key, JSON.stringify(decks));
+      localStorage.setItem(key, serialized);
     } catch {
-      // Ignore storage quota exceptions cleanly
+      this.reclaimStorageQuota();
+      try {
+        localStorage.setItem(key, serialized);
+      } catch {
+        // Ignore storage quota exceptions cleanly
+      }
     }
   },
 
@@ -561,6 +686,131 @@ export const storageService = {
     const hydratedDemos = DEMO_DECKS.map(sanitizeDeckVisuals);
     this.saveAllDecks(hydratedDemos);
     return hydratedDemos;
+  },
+
+  getDeckById(id: string): Presentation | null {
+    if (!id) return null;
+    const cleanId = id.trim();
+
+    // 1. Check current scoped user's saved decks
+    const scopedDecks = this.getSavedDecks();
+    const fromScoped = scopedDecks.find((d) => d.id === cleanId);
+    if (fromScoped) return sanitizeDeckVisuals(fromScoped);
+
+    // 2. Check all localStorage keys starting with slideai_saved_decks
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('slideai_saved_decks')) {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const match = parsed.find((d: Presentation) => d && d.id === cleanId);
+              if (match) return sanitizeDeckVisuals(match);
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore storage iteration errors
+    }
+
+    // 3. Check built-in demo decks
+    const fromDemo = DEMO_DECKS.find((d) => d.id === cleanId);
+    if (fromDemo) return sanitizeDeckVisuals(fromDemo);
+
+    return null;
+  },
+
+  encodeSharePayload(deck: Presentation): string {
+    try {
+      const compact = {
+        i: deck.id,
+        t: (deck.topic || 'Executive Presentation').slice(0, 140),
+        d: (deck.description || '').slice(0, 260),
+        tpl: deck.selectedTemplate || 'editorial',
+        m: deck.aiEngine || 'gemini-2.5-flash',
+        s: (deck.slides || []).slice(0, 14).map((s, idx) => ({
+          id: s.id || idx + 1,
+          ti: (s.title || `Slide ${idx + 1}`).slice(0, 120),
+          ty: s.type || 'content',
+          ly: s.layout || 'left',
+          ct: s.chartType,
+          cd: Array.isArray(s.chartData) ? s.chartData.slice(0, 8) : undefined,
+          ca: s.correctAnswer,
+          sn: (s.speakerNotes || '').slice(0, 220),
+          c: Array.isArray(s.content)
+            ? s.content
+                .slice(0, 6)
+                .map((item) =>
+                  typeof item === 'string'
+                    ? item.slice(0, 180)
+                    : item && typeof item === 'object'
+                    ? {
+                        type: item.type,
+                        caption: (item.caption || '').slice(0, 90),
+                        prompt: (item.prompt || '').slice(0, 90),
+                        style: item.style,
+                      }
+                    : ''
+                )
+            : [],
+        })),
+      };
+      const json = JSON.stringify(compact);
+      const utf8Bytes = new TextEncoder().encode(json);
+      let binary = '';
+      for (let i = 0; i < utf8Bytes.length; i++) {
+        binary += String.fromCharCode(utf8Bytes[i]);
+      }
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch {
+      return '';
+    }
+  },
+
+  decodeSharePayload(token: string): Presentation | null {
+    if (!token || typeof token !== 'string') return null;
+    try {
+      const base64 = token.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const binary = atob(padded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const json = new TextDecoder('utf-8').decode(bytes);
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.s) || parsed.s.length === 0) {
+        return null;
+      }
+
+      const slides: Slide[] = parsed.s.map((rawSlide: any, idx: number) => ({
+        id: typeof rawSlide.id === 'number' ? rawSlide.id : idx + 1,
+        title: String(rawSlide.ti || `Slide ${idx + 1}`),
+        type: rawSlide.ty || 'content',
+        layout: rawSlide.ly || 'left',
+        chartType: rawSlide.ct,
+        chartData: Array.isArray(rawSlide.cd) ? rawSlide.cd : undefined,
+        correctAnswer: rawSlide.ca,
+        speakerNotes: String(rawSlide.sn || ''),
+        content: Array.isArray(rawSlide.c) ? rawSlide.c : [],
+      }));
+
+      return sanitizeDeckVisuals({
+        id: String(parsed.i || `shared-${Date.now()}`),
+        topic: String(parsed.t || 'Shared Presentation'),
+        description: String(parsed.d || ''),
+        selectedTemplate: String(parsed.tpl || 'editorial'),
+        aiEngine: parsed.m || 'gemini-2.5-flash',
+        slides,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    } catch {
+      return null;
+    }
   },
 
   getUserSession(): UserSession | null {

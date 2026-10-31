@@ -26,10 +26,10 @@ export function ThemeSwitcher() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] inline-flex items-center gap-2 transition-all cursor-pointer"
+          className="h-8 px-2.5 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-semibold text-[#152036] inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
           title="Switch Presentation Theme"
         >
-          <Palette className="w-3.5 h-3.5 text-[#2563EB]" />
+          <Palette className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
           <span className="hidden sm:inline">{currentTheme?.name || 'Theme'}</span>
         </button>
       </DropdownMenuTrigger>

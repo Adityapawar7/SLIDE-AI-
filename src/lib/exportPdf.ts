@@ -6,6 +6,147 @@ export interface PdfExportProgress {
   total: number;
 }
 
+export const PDF_EXPORT_WIDTH = 1920;
+export const PDF_EXPORT_HEIGHT = 1080;
+export const PDF_SLIDE_PADDING = '64px 80px';
+
+/**
+ * Predicate passed to html2canvas ignoreElements option to skip all editor-only controls
+ */
+export function shouldIgnoreExportElement(el: Element): boolean {
+  if (!el) return false;
+  const htmlEl = el as HTMLElement;
+  return (
+    htmlEl.dataset?.exportIgnore === 'true' ||
+    htmlEl.getAttribute?.('data-export-ignore') === 'true'
+  );
+}
+
+/**
+ * Sanitizes a cloned slide DOM tree inside html2canvas onclone so:
+ * 1. The stage & slide container strictly enforce 1920x1080 and padding: 64px 80px
+ * 2. Any CSS gradient text (-webkit-background-clip: text; color: transparent) is replaced with solid theme accent color
+ * 3. Chart containers enforce flex: 1; min-height: 0; margin-bottom: 24px; overflow: visible
+ * 4. Chart <input> elements are converted to clean unclipped <span> elements so x-axis labels never slice in half
+ * 5. Bottom callout banners wrap cleanly without right-side truncation
+ */
+export function sanitizeClonedSlideForPdf(
+  clonedDoc: Document,
+  clonedElement: HTMLElement,
+  accentColor: string
+): void {
+  if (!clonedElement) return;
+
+  // 1. Ensure cloned root container is positioned at (0, 0) in cloned viewport and strictly 1920x1080
+  clonedElement.style.setProperty('position', 'fixed', 'important');
+  clonedElement.style.setProperty('left', '0px', 'important');
+  clonedElement.style.setProperty('top', '0px', 'important');
+  clonedElement.style.setProperty('width', `${PDF_EXPORT_WIDTH}px`, 'important');
+  clonedElement.style.setProperty('height', `${PDF_EXPORT_HEIGHT}px`, 'important');
+  clonedElement.style.setProperty('overflow', 'hidden', 'important');
+  clonedElement.style.setProperty('box-sizing', 'border-box', 'important');
+
+  // Enforce strict internal padding grid (padding: 64px 80px) on the slide root container
+  const slideRoot = clonedElement.firstElementChild as HTMLElement | null;
+  if (slideRoot) {
+    slideRoot.style.setProperty('width', `${PDF_EXPORT_WIDTH}px`, 'important');
+    slideRoot.style.setProperty('height', `${PDF_EXPORT_HEIGHT}px`, 'important');
+    slideRoot.style.setProperty('padding', PDF_SLIDE_PADDING, 'important');
+    slideRoot.style.setProperty('box-sizing', 'border-box', 'important');
+    slideRoot.style.setProperty('overflow', 'hidden', 'important');
+  }
+
+  // 2. Remove all editor-only controls marked with data-export-ignore="true"
+  const ignoredNodes = clonedElement.querySelectorAll('[data-export-ignore="true"]');
+  ignoredNodes.forEach((node) => {
+    (node as HTMLElement).style.display = 'none';
+    node.remove();
+  });
+
+  // 3. Replace any CSS gradient text (-webkit-background-clip: text; color: transparent) with solid theme accent color
+  const allElements = clonedElement.querySelectorAll('*');
+  allElements.forEach((node) => {
+    const el = node as HTMLElement;
+    if (!el.style) return;
+
+    const classStr = typeof el.className === 'string' ? el.className : '';
+    const hasGradientTextClass =
+      classStr.includes('bg-clip-text') ||
+      classStr.includes('text-transparent') ||
+      el.dataset?.kpiMetric === 'true';
+
+    const inlineBgClip =
+      el.style.webkitBackgroundClip === 'text' || el.style.backgroundClip === 'text';
+
+    if (hasGradientTextClass || inlineBgClip) {
+      el.classList.remove('bg-clip-text', 'text-transparent');
+      el.style.background = 'none';
+      el.style.backgroundImage = 'none';
+      el.style.backgroundColor = 'transparent';
+      el.style.webkitBackgroundClip = 'initial';
+      el.style.backgroundClip = 'initial';
+      el.style.webkitTextFillColor = accentColor;
+      el.style.color = accentColor;
+    }
+
+    // Prevent internal scroll containers from clipping callouts or cards in html2canvas
+    if (classStr.includes('overflow-y-auto')) {
+      el.style.overflow = 'visible';
+      el.style.overflowY = 'visible';
+      el.style.overflowX = 'visible';
+    }
+  });
+
+  // 4. Enforce chart container layout: flex: 1; min-height: 0; margin-bottom: 24px; overflow: visible
+  const chartContainers = clonedElement.querySelectorAll('[data-chart-container="true"]');
+  chartContainers.forEach((node) => {
+    const chartEl = node as HTMLElement;
+    chartEl.style.flex = '1 1 0%';
+    chartEl.style.minHeight = '0px';
+    chartEl.style.marginBottom = '24px';
+    chartEl.style.overflow = 'visible';
+  });
+
+  // 5. Convert <input> elements (e.g., chart x-axis labels & values) into unclipped <span> elements
+  const inputs = clonedElement.querySelectorAll('input');
+  inputs.forEach((input) => {
+    if (input.type === 'file' || input.type === 'hidden') return;
+    const span = clonedDoc.createElement('span');
+    span.textContent = input.value || input.getAttribute('value') || '';
+    span.className = input.className.replace(/\btruncate\b/g, '');
+    span.style.display = 'inline-block';
+    span.style.width = input.dataset?.chartLabelInput === 'true' ? '100%' : 'auto';
+    span.style.minWidth = '0';
+    span.style.lineHeight = '1.45';
+    span.style.paddingTop = '4px';
+    span.style.paddingBottom = '6px';
+    span.style.overflow = 'visible';
+    span.style.whiteSpace = 'normal';
+    span.style.wordBreak = 'break-word';
+    span.style.textAlign = input.dataset?.chartLabelInput === 'true' ? 'center' : 'inherit';
+    input.replaceWith(span);
+  });
+
+  // 6. Ensure bottom Key Takeaway callout banners never truncate on the right
+  const callouts = clonedElement.querySelectorAll('[data-slide-callout="true"]');
+  callouts.forEach((node) => {
+    const calloutEl = node as HTMLElement;
+    calloutEl.style.width = '100%';
+    calloutEl.style.maxWidth = '100%';
+    calloutEl.style.boxSizing = 'border-box';
+    calloutEl.style.overflow = 'visible';
+    const textNodes = calloutEl.querySelectorAll('p, span, div');
+    textNodes.forEach((t) => {
+      const textEl = t as HTMLElement;
+      textEl.classList.remove('truncate');
+      textEl.style.whiteSpace = 'normal';
+      textEl.style.overflow = 'visible';
+      textEl.style.textOverflow = 'clip';
+      textEl.style.wordBreak = 'break-word';
+    });
+  });
+}
+
 /**
  * Robust, universal dynamic resolver for jsPDF constructor in Vite / ESM / CommonJS
  */
@@ -80,50 +221,50 @@ function drawVectorFallbackSlide(
   const theme = themes[selectedTemplate] || themes.aurora;
   const isDark = theme.isDark ?? true;
 
-  // Background
+  // Background (1920x1080)
   const bgColor = isDark ? [15, 15, 26] : [248, 250, 252];
   pdf.setFillColor(bgColor[0], bgColor[1], bgColor[2]);
-  pdf.rect(0, 0, 1200, 675, 'F');
+  pdf.rect(0, 0, PDF_EXPORT_WIDTH, PDF_EXPORT_HEIGHT, 'F');
 
   // Accent bar
-  pdf.setFillColor(123, 47, 247); // Violet
-  pdf.rect(80, 70, 80, 8, 'F');
+  pdf.setFillColor(37, 99, 235);
+  pdf.rect(80, 64, 96, 8, 'F');
 
   // Title
   pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(36);
+  pdf.setFontSize(48);
   pdf.setTextColor(isDark ? '#ffffff' : '#0f172a');
   const cleanTitle = stripHtml(slide.title || 'Untitled Slide');
-  pdf.text(cleanTitle, 80, 130, { maxWidth: 1040 });
+  pdf.text(cleanTitle, 80, 140, { maxWidth: 1760 });
 
   // Content items
   pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(20);
+  pdf.setFontSize(26);
   pdf.setTextColor(isDark ? '#c8cddc' : '#475569');
 
-  let yOffset = 210;
+  let yOffset = 240;
   if (Array.isArray(slide.content)) {
     slide.content.forEach((line: any) => {
-      const text = typeof line === 'string' ? line : (line?.caption || line?.prompt || '[Image]');
+      const text = typeof line === 'string' ? line : line?.caption || line?.prompt || '[Image]';
       const cleanLine = stripHtml(text);
-      if (cleanLine.trim() && yOffset < 580) {
-        pdf.circle(90, yOffset - 6, 4, 'F');
-        const lines = pdf.splitTextToSize(cleanLine, 1000);
-        pdf.text(lines, 110, yOffset);
-        yOffset += lines.length * 28 + 16;
+      if (cleanLine.trim() && yOffset < 940) {
+        pdf.circle(92, yOffset - 8, 5, 'F');
+        const lines = pdf.splitTextToSize(cleanLine, 1700);
+        pdf.text(lines, 116, yOffset);
+        yOffset += lines.length * 38 + 20;
       }
     });
   }
 
   // Footer / Slide Number
-  pdf.setFontSize(12);
+  pdf.setFontSize(16);
   pdf.setTextColor(isDark ? '#788296' : '#94a3b8');
-  pdf.text(`Slide ${slideNumber} of ${totalSlides}`, 1120, 635, { align: 'right' });
-  pdf.text('SlideAI Presentation', 80, 635);
+  pdf.text(`Slide ${slideNumber} of ${totalSlides}`, 1840, 1016, { align: 'right' });
+  pdf.text('SlideAI Presentation', 80, 1016);
 }
 
 /**
- * Exports the full presentation to a PDF file using jsPDF and html2canvas.
+ * Exports the full presentation to a widescreen 1920x1080 PDF file using jsPDF and html2canvas.
  */
 export async function exportPresentationToPdf(
   slides: StoreSlide[],
@@ -136,13 +277,19 @@ export async function exportPresentationToPdf(
     throw new Error('No slides to export');
   }
 
+  // Await webfont readiness before starting capture to prevent font race conditions
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
   const JsPdfClass = await getJsPdfConstructor();
   const html2canvas = await getHtml2Canvas().catch(() => null);
+  const theme = themes[selectedTemplate] || themes.aurora;
 
   const pdf = new JsPdfClass({
     orientation: 'landscape',
     unit: 'px',
-    format: [1200, 675],
+    format: [PDF_EXPORT_WIDTH, PDF_EXPORT_HEIGHT],
   });
 
   const total = slides.length;
@@ -154,7 +301,7 @@ export async function exportPresentationToPdf(
     }
 
     if (i > 0) {
-      pdf.addPage([1200, 675], 'landscape');
+      pdf.addPage([PDF_EXPORT_WIDTH, PDF_EXPORT_HEIGHT], 'landscape');
     }
 
     let captured = false;
@@ -163,23 +310,36 @@ export async function exportPresentationToPdf(
       try {
         const slideElement = await renderSlideCallback(slide, i);
         if (slideElement) {
-          // Allow DOM to settle and images to finish decoding
+          if (typeof document !== 'undefined' && document.fonts?.ready) {
+            await document.fonts.ready;
+          }
+          // Allow offscreen 1920x1080 DOM and procedural images to settle
           await new Promise((r) => setTimeout(r, 200));
 
           const canvas = await html2canvas(slideElement, {
-            width: 1200,
-            height: 675,
-            scale: 1.5,
+            width: PDF_EXPORT_WIDTH,
+            height: PDF_EXPORT_HEIGHT,
+            windowWidth: PDF_EXPORT_WIDTH,
+            windowHeight: PDF_EXPORT_HEIGHT,
+            x: 0,
+            y: 0,
+            scrollX: 0,
+            scrollY: 0,
+            scale: 1,
             useCORS: true,
-            allowTaint: false, // Prevents security errors when exporting canvas
-            backgroundColor: null,
+            allowTaint: false,
+            backgroundColor: theme.isDark ? '#0B041D' : '#FFFFFF',
             logging: false,
+            ignoreElements: (el: Element) => (el as HTMLElement).dataset?.exportIgnore === 'true',
+            onclone: (clonedDoc: Document, clonedElement: HTMLElement) => {
+              sanitizeClonedSlideForPdf(clonedDoc, clonedElement, theme.accent);
+            },
           });
 
           try {
-            const imgData = canvas.toDataURL('image/jpeg', 0.92);
-            if (imgData && imgData.length > 50) {
-              pdf.addImage(imgData, 'JPEG', 0, 0, 1200, 675);
+            const imgData = canvas.toDataURL('image/jpeg', 0.94);
+            if (imgData && imgData.length > 100) {
+              pdf.addImage(imgData, 'JPEG', 0, 0, PDF_EXPORT_WIDTH, PDF_EXPORT_HEIGHT);
               captured = true;
             }
           } catch (dataUrlErr) {

@@ -3,6 +3,12 @@ import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  outlineResponseSchema,
+  deckResponseSchema,
+  buildServerOutline,
+  buildServerStructuredDeck,
+} from './src/lib/agenticServerHelpers';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -43,7 +49,7 @@ async function startServer() {
         return res.status(403).json({ error: 'Origin not allowed by CORS policy' });
       }
     }
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
@@ -96,6 +102,36 @@ async function startServer() {
     return cleaned.trim().slice(0, maxLength);
   };
 
+  // In-memory shared decks registry for cross-browser share links
+  const sharedDecksRegistry = new Map<string, Record<string, unknown>>();
+
+  app.post('/api/share-deck', (req, res) => {
+    const deck = req.body?.deck;
+    if (!deck || typeof deck !== 'object' || typeof deck.id !== 'string') {
+      return res.status(400).json({ error: 'Valid deck object is required' });
+    }
+    const cleanId = sanitizeInput(deck.id, 120);
+    if (!cleanId) {
+      return res.status(400).json({ error: 'Valid deck id is required' });
+    }
+    sharedDecksRegistry.set(cleanId, deck);
+    // Bound registry size to 250 entries
+    if (sharedDecksRegistry.size > 250) {
+      const oldestKey = sharedDecksRegistry.keys().next().value;
+      if (oldestKey) sharedDecksRegistry.delete(oldestKey);
+    }
+    return res.json({ ok: true, id: cleanId });
+  });
+
+  app.get('/api/share-deck/:id', (req, res) => {
+    const cleanId = sanitizeInput(req.params.id, 120);
+    const found = sharedDecksRegistry.get(cleanId);
+    if (!found) {
+      return res.status(404).json({ error: 'Shared presentation not found' });
+    }
+    return res.json({ deck: found });
+  });
+
   let apiKeyMarkedInvalid = false;
 
   const isInvalidKeyError = (err: unknown): boolean => {
@@ -125,78 +161,143 @@ async function startServer() {
     });
   };
 
-  app.post('/api/generate-presentation', async (req, res) => {
+  app.post('/api/generate-outline', async (req, res) => {
     const rawBody = req.body || {};
-    const topic = sanitizeInput(rawBody.topic, 300);
+    const rawTopic = sanitizeInput(rawBody.topic || rawBody.rawPrompt, 400);
+    const audience = sanitizeInput(rawBody.audience, 160) || 'Executive Stakeholders';
+    const angle = sanitizeInput(rawBody.angle, 300) || 'Strategic Overview & Adoption Roadmap';
+    const deckDepthRaw = Number(rawBody.deckDepth) || 8;
+    const deckDepth = [6, 8, 10, 12].includes(deckDepthRaw) ? deckDepthRaw : 8;
     const description = sanitizeInput(rawBody.description, 2000);
-    if (!topic) {
+
+    if (!rawTopic) {
       return res.status(400).json({ error: 'Topic is required' });
     }
 
+    const fallbackOutline = buildServerOutline(rawTopic, audience, angle, deckDepth);
     const ai = getAi();
     if (!ai) {
-      return res.status(503).json({ fallback: true, reason: 'no_api_key' });
+      return res.json(fallbackOutline);
     }
 
     try {
-      const prompt = `You are an expert presentation designer and AI content generator. 
+      const prompt = `You are a Principal Presentation Strategist and Domain Expert.
+The user entered the presentation prompt: "${rawTopic}"
+Additional context: ${description || 'None'}
+Target Audience: ${audience}
+Primary Goal / Angle: ${angle}
+Target Deck Depth: ${deckDepth} slides
 
-First, enhance this presentation topic: "${topic}" into a professional, compelling presentation title.
-Additional details: ${description || 'None'}
-
-Determine the exact number of slides needed to thoroughly cover this topic (between 6 and 12 slides depending on target length).
-
-Generate a JSON object with this EXACT structure:
-{
-  "slides": [
-    {
-      "id": 1,
-      "title": "[Presentation Title]",
-      "content": ["High-level engaging hook", "Core purpose of this presentation"],
-      "type": "title",
-      "layout": "center",
-      "imagePrompt": "Cinematic wide-angle photograph of [topic subject], volumetric lighting, 8K",
-      "stockKeywords": "technology digital abstract",
-      "speakerNotes": "Welcome everyone to our presentation today..."
-    }
-  ]
-}
-
-CRITICAL RULES:
-1. Available slide types: "title", "bullet", "content", "chart", "image", "timeline", "comparison", "perspective", "process", "quiz", "conclusion".
-2. NEVER USE PLACEHOLDERS LIKE "Benefit 1" OR "Point 1". WRITE ACTUAL, REAL, IN-DEPTH TOPIC CONTENT.
-3. "chart" slides MUST include valid 4-5 chartData items with realistic topic-specific labels and numerical values.
-4. "quiz" slides MUST have question as content[0] and options as content[1..4], with 1-based correctAnswer integer.
-5. Every slide must have title, content array, type, layout, stockKeywords, and speakerNotes.
-6. Return ONLY valid JSON.`;
+TASKS:
+1. Normalize any spelling errors, typos, or shorthand in "${rawTopic}" and set it as "normalizedTopic".
+2. Provide 3 tailored presentation angles/goals in "suggestedAngles" specific to this topic.
+3. Generate a structured ${deckDepth}-slide presentation outline in "outline" tailored to "${audience}" and "${angle}".
+Slide 1 MUST use layoutType "HERO_TITLE". Choose layoutType strictly from: HERO_TITLE, KPI_GRID, SPLIT_VISUAL, DATA_CHART, COMPARISON_MATRIX, PILLAR_CARDS, PROCESS_CYCLE, ACTION_ROADMAP.`;
 
       const genPromise = ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-2.5-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
+          responseSchema: outlineResponseSchema,
         },
       });
 
       const timeoutPromise = new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), 30000)
+        setTimeout(() => resolve(null), 25000)
       );
 
       const response = await Promise.race([genPromise, timeoutPromise]);
       if (!response || !response.text) {
-        return res.status(503).json({ fallback: true, reason: 'timeout' });
+        return res.json(fallbackOutline);
       }
 
       const parsed = JSON.parse(response.text);
-      if (parsed.slides && Array.isArray(parsed.slides) && parsed.slides.length > 0) {
-        return res.json({ slides: parsed.slides });
+      if (parsed && Array.isArray(parsed.outline) && parsed.outline.length > 0) {
+        return res.json(parsed);
       }
-      return res.status(503).json({ fallback: true, reason: 'empty_slides' });
+      return res.json(fallbackOutline);
     } catch (err) {
       if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
-      return res.status(503).json({ fallback: true, reason: 'upstream_error' });
+      return res.json(fallbackOutline);
     }
   });
+
+  const handleStructuredDeckSynthesis = async (req: express.Request, res: express.Response) => {
+    const rawBody = req.body || {};
+    const topic = sanitizeInput(rawBody.normalizedTopic || rawBody.topic, 400);
+    const audience = sanitizeInput(rawBody.audience, 160) || 'Executive Stakeholders';
+    const angle = sanitizeInput(rawBody.angle, 300) || 'Strategic Overview & Execution';
+    const template = sanitizeInput(rawBody.template, 80) || 'editorial';
+    const description = sanitizeInput(rawBody.description, 2500);
+    const deckDepthRaw = Number(rawBody.deckDepth || rawBody.slideCount) || 8;
+    const deckDepth = [6, 8, 10, 12].includes(deckDepthRaw) ? deckDepthRaw : 8;
+    const outline = Array.isArray(rawBody.outline) ? rawBody.outline.slice(0, 15) : [];
+
+    if (!topic) {
+      return res.status(400).json({ error: 'Topic is required' });
+    }
+
+    const fallbackSlides = buildServerStructuredDeck(
+      topic,
+      audience,
+      angle,
+      deckDepth,
+      outline,
+      template
+    );
+
+    const ai = getAi();
+    if (!ai) {
+      return res.json({ slides: fallbackSlides });
+    }
+
+    try {
+      const outlineContext =
+        outline.length > 0
+          ? `Follow this exact user-approved slide outline:\n${JSON.stringify(outline, null, 2)}`
+          : `Create a ${deckDepth}-slide presentation covering the landscape, quantitative benchmarks, architecture, comparison matrix, process cycle, and action roadmap.`;
+
+      const prompt = `You are a Principal Presentation Designer synthesizing a presentation deck.
+Topic: "${topic}"
+Target Audience: ${audience}
+Primary Angle / Goal: ${angle}
+Active Visual Theme: ${template}
+Additional Context: ${description || 'None'}
+${outlineContext}
+Generate 100% topic-specific, factually grounded slide content using the responseSchema. Never use static 3.8x, 99.98%, or 64% numbers, and never interpolate list index numbers like 01 as metrics.`;
+
+      const genPromise = ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: deckResponseSchema,
+        },
+      });
+
+      const timeoutPromise = new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), 28000)
+      );
+
+      const response = await Promise.race([genPromise, timeoutPromise]);
+      if (!response || !response.text) {
+        return res.json({ slides: fallbackSlides });
+      }
+
+      const parsed = JSON.parse(response.text);
+      if (parsed && Array.isArray(parsed.slides) && parsed.slides.length > 0) {
+        return res.json({ slides: parsed.slides });
+      }
+      return res.json({ slides: fallbackSlides });
+    } catch (err) {
+      if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
+      return res.json({ slides: fallbackSlides });
+    }
+  };
+
+  app.post('/api/generate-deck', handleStructuredDeckSynthesis);
+  app.post('/api/generate-presentation', handleStructuredDeckSynthesis);
 
   app.post('/api/refine-notes', async (req, res) => {
     const rawBody = req.body && typeof req.body === 'object' ? req.body : {};
@@ -223,7 +324,7 @@ Keep the refined version to a similar length (2-4 sentences).
 Return ONLY the refined text, no conversational filler or markdown.`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-2.5-flash',
         contents: prompt,
       });
 
@@ -272,7 +373,7 @@ Return ONLY valid JSON in this exact format:
 }`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-2.5-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -372,7 +473,7 @@ Return ONLY valid JSON in this exact format:
           const base64Data = matches ? matches[2] : imageToEdit;
 
           const response = await ai.models.generateContent({
-            model: 'gemini-3.1-flash-lite-image',
+            model: 'gemini-2.5-flash-image',
             contents: {
               parts: [
                 {
@@ -404,7 +505,7 @@ Return ONLY valid JSON in this exact format:
                   caption: caption || prompt,
                   style,
                   aspectRatio: chosenAspectRatio,
-                  model: 'gemini-3.1-flash-lite-image'
+                  model: 'gemini-2.5-flash-image'
                 });
               }
             }
@@ -418,7 +519,7 @@ Return ONLY valid JSON in this exact format:
       if (!apiKeyMarkedInvalid) {
         try {
           const response = await ai.models.generateContent({
-            model: 'gemini-3.1-flash-lite-image',
+            model: 'gemini-2.5-flash-image',
             contents: finalPrompt,
             config: {
               imageConfig: {
@@ -438,7 +539,7 @@ Return ONLY valid JSON in this exact format:
                   caption: caption || prompt,
                   style,
                   aspectRatio: chosenAspectRatio,
-                  model: 'gemini-3.1-flash-lite-image'
+                  model: 'gemini-2.5-flash-image'
                 });
               }
             }

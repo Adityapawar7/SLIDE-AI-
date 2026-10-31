@@ -1,12 +1,59 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import type { SlideContentItem, SlideImageBlock } from '../types';
 import {
   storageService,
+  compactSlidesForStorage,
   type AccountPlan,
   type BrandKit,
 } from '../lib/storageService';
 import { generateProceduralSlideImage } from '../lib/proceduralImageGenerator';
+import {
+  convertContentToKpiCards,
+  synthesizeSlideCallout,
+  type FontPairId,
+  type SlideDensity,
+  type SlideCardVariant,
+  type SlideLayoutStructure,
+} from '../lib/slideFormatUtils';
+
+const memoryFallbackStorage = new Map<string, string>();
+
+const safeStateStorage: StateStorage = {
+  getItem: (name: string): string | null => {
+    try {
+      const val = localStorage.getItem(name);
+      if (val && val.length > 80000) {
+        storageService.reclaimStorageQuota();
+        return localStorage.getItem(name) ?? val;
+      }
+      return val ?? memoryFallbackStorage.get(name) ?? null;
+    } catch {
+      return memoryFallbackStorage.get(name) ?? null;
+    }
+  },
+  setItem: (name: string, value: string): void => {
+    memoryFallbackStorage.set(name, value);
+    try {
+      localStorage.setItem(name, value);
+    } catch {
+      storageService.reclaimStorageQuota();
+      try {
+        localStorage.setItem(name, value);
+      } catch {
+        // Quota still full; kept safely in memoryFallbackStorage without throwing
+      }
+    }
+  },
+  removeItem: (name: string): void => {
+    memoryFallbackStorage.delete(name);
+    try {
+      localStorage.removeItem(name);
+    } catch {
+      // Ignore storage removal errors
+    }
+  },
+};
 
 export type { SlideContentItem, SlideImageBlock };
 
@@ -69,10 +116,16 @@ function ensureSlideVisuals(
           ? slide.content[0]
           : '3D Isometric Visual'
       }`;
+    const stylePreset = slide.visualStyle || 'System Architecture Diagram';
+    const needsVisual =
+      slide.type === 'image' ||
+      slide.layout === 'split-right' ||
+      slide.layout === 'split-left';
 
     if (
-      slide.type === 'image' &&
+      needsVisual &&
       !slide.icon &&
+      !slide.isCustomImage &&
       (!slide.image ||
         slide.image.startsWith('data:image/svg+xml') ||
         slide.image.includes('pollinations.ai') ||
@@ -83,7 +136,7 @@ function ensureSlideVisuals(
       return {
         ...slide,
         imagePrompt: prompt,
-        image: generateProceduralSlideImage(prompt, template, 'System Architecture Diagram'),
+        image: generateProceduralSlideImage(prompt, template, stylePreset),
       };
     }
     return slide;
@@ -121,9 +174,16 @@ export interface Slide {
     | 'quiz'
     | 'perspective';
   layout: string;
+  fontPair?: FontPairId;
+  density?: SlideDensity;
+  cardVariant?: SlideCardVariant;
+  kicker?: string;
+  callout?: string;
+  visualStyle?: string;
   imagePrompt?: string;
   stockKeywords?: string;
   image?: string;
+  isCustomImage?: boolean;
   icon?: string;
   speakerNotes?: string;
   chartData?: { label: string; value: number }[];
@@ -200,6 +260,25 @@ interface SlideState {
   updateChartData: (id: number, data: { label: string; value: number }[]) => void;
   updateChartType: (id: number, chartType: SlideChartType) => void;
   updateSlideType: (id: number, type: Slide['type']) => void;
+  updateSlideLayout: (id: number, layout: SlideLayoutStructure | string) => void;
+  updateSlideFormatting: (
+    id: number,
+    updates: Partial<
+      Pick<
+        Slide,
+        'fontPair' | 'density' | 'cardVariant' | 'kicker' | 'callout' | 'visualStyle' | 'layout'
+      >
+    >
+  ) => void;
+  applyFormattingToAllSlides: (
+    updates: Partial<Pick<Slide, 'fontPair' | 'density' | 'cardVariant'>>
+  ) => void;
+  generateSlideVisualByStyle: (
+    id: number,
+    style: string,
+    placement?: 'split-right' | 'split-left' | 'image-slide'
+  ) => void;
+  polishDeckSmartStyle: () => void;
   morphSlideLayout: (id: number, targetType: Slide['type']) => void;
   splitSlideIntoTwo: (index: number) => void;
   addSlide: (afterIndex: number) => void;
@@ -455,7 +534,9 @@ export const useSlideStore = create<SlideState>()(
       updateSlideImage: (id, imageBase64) => {
         set((state) => ({
           slides: state.slides.map((slide) =>
-            slide.id === id ? { ...slide, image: imageBase64, icon: undefined } : slide
+            slide.id === id
+              ? { ...slide, image: imageBase64, isCustomImage: true, icon: undefined }
+              : slide
           ),
         }));
         get().savePresentation();
@@ -501,6 +582,167 @@ export const useSlideStore = create<SlideState>()(
         get().morphSlideLayout(id, type);
       },
 
+      updateSlideLayout: (id, layout) => {
+        set((state) => {
+          const updated = state.slides.map((slide) => {
+            if (slide.id !== id) return slide;
+            let nextContent = slide.content;
+            if (layout === 'kpi-cards') {
+              nextContent = convertContentToKpiCards(slide.content, slide.title);
+            }
+            return {
+              ...slide,
+              layout,
+              content: nextContent,
+            };
+          });
+          return {
+            slides: ensureSlideVisuals(updated, state.selectedTemplate),
+          };
+        });
+        get().savePresentation();
+      },
+
+      updateSlideFormatting: (id, updates) => {
+        set((state) => {
+          const updated = state.slides.map((slide) =>
+            slide.id === id ? { ...slide, ...updates } : slide
+          );
+          return {
+            slides: ensureSlideVisuals(updated, state.selectedTemplate),
+          };
+        });
+        get().savePresentation();
+      },
+
+      applyFormattingToAllSlides: (updates) => {
+        set((state) => ({
+          slides: state.slides.map((slide) => ({
+            ...slide,
+            ...updates,
+          })),
+        }));
+        get().savePresentation();
+      },
+
+      generateSlideVisualByStyle: (id, style, placement = 'split-right') => {
+        set((state) => {
+          const updated = state.slides.map((slide) => {
+            if (slide.id !== id) return slide;
+            const prompt =
+              slide.imagePrompt ||
+              `${slide.title || state.topic || 'System Architecture'} — ${style}`;
+            const imgDataUrl = generateProceduralSlideImage(
+              prompt,
+              state.selectedTemplate || 'editorial',
+              style
+            );
+            return {
+              ...slide,
+              visualStyle: style,
+              imagePrompt: prompt,
+              image: imgDataUrl,
+              icon: undefined,
+              type: placement === 'image-slide' ? 'image' : slide.type,
+              layout:
+                placement === 'image-slide'
+                  ? 'split-right'
+                  : placement || slide.layout || 'split-right',
+            };
+          });
+          return { slides: updated };
+        });
+        get().savePresentation();
+      },
+
+      polishDeckSmartStyle: () => {
+        set((state) => {
+          const styleCycle = [
+            '3D Isometric Render',
+            'System Architecture Diagram',
+            'Bento Telemetry Infographic',
+            'Editorial Photography',
+            'Abstract Data Art',
+          ];
+          const polished = state.slides.map((slide, idx) => {
+            const kickerText =
+              slide.kicker ||
+              `${String(idx + 1).padStart(2, '0')} · ${
+                slide.type === 'title'
+                  ? 'EXECUTIVE BRIEFING'
+                  : slide.type === 'chart'
+                  ? 'QUANTITATIVE TELEMETRY'
+                  : slide.type === 'comparison'
+                  ? 'ARCHITECTURAL CONTRAST'
+                  : slide.type === 'process' || slide.type === 'timeline'
+                  ? 'EXECUTION ROADMAP'
+                  : slide.type === 'conclusion'
+                  ? 'STRATEGIC SUMMARY'
+                  : 'CORE ARCHITECTURE'
+              }`;
+
+            const firstItemStr =
+              Array.isArray(slide.content) && typeof slide.content[0] === 'string'
+                ? slide.content[0]
+                : '';
+
+            const calloutText =
+              slide.callout ||
+              (slide.type !== 'title' && slide.type !== 'quote'
+                ? synthesizeSlideCallout(slide.title, firstItemStr, state.topic)
+                : undefined);
+
+            let nextLayout = slide.layout;
+            let nextContent = slide.content;
+            const stylePreset = slide.visualStyle || styleCycle[idx % styleCycle.length];
+
+            if (slide.type === 'bullet' || slide.type === 'content') {
+              if (idx % 3 === 1) {
+                nextLayout = 'kpi-cards';
+                nextContent = convertContentToKpiCards(slide.content, slide.title);
+              } else if (idx % 3 === 2) {
+                nextLayout = 'split-right';
+              } else {
+                nextLayout = 'bento-grid';
+              }
+            } else if (slide.type === 'image') {
+              nextLayout = idx % 2 === 0 ? 'split-right' : 'split-left';
+            }
+
+            const needsImg =
+              slide.type === 'image' ||
+              nextLayout === 'split-right' ||
+              nextLayout === 'split-left';
+            const prompt =
+              slide.imagePrompt ||
+              `${slide.title || state.topic || 'System Architecture'} — ${stylePreset}`;
+
+            return {
+              ...slide,
+              kicker: kickerText,
+              callout: calloutText,
+              layout: nextLayout,
+              content: nextContent,
+              visualStyle: stylePreset,
+              imagePrompt: prompt,
+              image: needsImg
+                ? slide.image ||
+                  generateProceduralSlideImage(
+                    prompt,
+                    state.selectedTemplate || 'editorial',
+                    stylePreset
+                  )
+                : slide.image,
+            };
+          });
+
+          return {
+            slides: ensureSlideVisuals(polished, state.selectedTemplate),
+          };
+        });
+        get().savePresentation();
+      },
+
       // Feature 7: Instant Slide Layout Morphing without losing any headline, bullet, or metric content
       morphSlideLayout: (id, targetType) => {
         set((state) => {
@@ -542,7 +784,7 @@ export const useSlideStore = create<SlideState>()(
             // Ensure Comparison has at least 2 strong contrasting items
             if (targetType === 'comparison' && paddedContent.length < 2) {
               paddedContent.push(
-                'Modern Architecture: Unified real-time orchestration, automated telemetry, and 3.8x faster delivery.'
+                'Modern Architecture: Unified real-time orchestration, automated telemetry, and accelerated delivery.'
               );
             }
 
@@ -710,8 +952,19 @@ export const useSlideStore = create<SlideState>()(
     }),
     {
       name: 'slideai-storage-v3',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeStateStorage),
+      partialize: (state) => ({
+        view: state.view,
+        currentPresentationId: state.currentPresentationId,
+        slides: compactSlidesForStorage(state.slides),
+        currentSlide: state.currentSlide,
+        topic: state.topic,
+        description: state.description,
+        selectedTemplate: state.selectedTemplate,
+        selectedModel: state.selectedModel,
+      }),
       onRehydrateStorage: () => (state) => {
+        storageService.reclaimStorageQuota();
         if (state) {
           const activeSession = storageService.getUserSession();
           state.user = activeSession;

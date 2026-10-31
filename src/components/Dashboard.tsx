@@ -61,7 +61,7 @@ export function Dashboard({ onShare }: { onShare?: (id: string) => void }) {
             </div>
             <h1 className="text-4xl md:text-5xl font-bold text-white leading-[1.1] tracking-tight">
               Welcome back, <br/>
-              <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">{user?.name.split(' ')[0]}</span>
+              <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">{(user?.name || 'Creator').split(' ')[0]}</span>
             </h1>
             <p className="text-lg text-white/40 max-w-lg">
               Your presentation library is ready.
@@ -125,9 +125,9 @@ export function Dashboard({ onShare }: { onShare?: (id: string) => void }) {
                     <div className="absolute inset-x-0 bottom-0 p-6 z-20">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-[9px] font-bold text-primary uppercase tracking-widest mb-2">
                         <Layout className="w-3 h-3" />
-                        {p.slides.length} Slides
+                        {p.slides?.length || 0} Slides
                       </div>
-                      <h3 className="text-lg font-bold text-white leading-tight tracking-tight group-hover:text-primary transition-colors duration-300">{p.topic}</h3>
+                      <h3 className="text-lg font-bold text-white leading-tight tracking-tight group-hover:text-primary transition-colors duration-300">{p.topic || 'Untitled Presentation'}</h3>
                     </div>
                     
                     <div className="absolute inset-0 bg-primary/[0.03] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px] z-30">
@@ -148,7 +148,7 @@ export function Dashboard({ onShare }: { onShare?: (id: string) => void }) {
                   <div className="px-6 py-4 flex items-center justify-between border-t border-white/[0.04] bg-surface">
                     <div className="flex items-center gap-2 text-[10px] font-bold text-white/25 uppercase tracking-widest">
                       <Clock className="w-3.5 h-3.5 text-primary/40" />
-                      {formatDistanceToNow(p.updatedAt, { addSuffix: true })}
+                      {formatDistanceToNow(new Date(p.updatedAt || Date.now()), { addSuffix: true })}
                     </div>
                     
                     <DropdownMenu>

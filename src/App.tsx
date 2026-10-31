@@ -5,6 +5,7 @@ import {
   refineSpeakerNotes,
   rewriteSlideContent,
   runSlideCopilotTransform,
+  sanitizeTopicText,
   type SlideCopilotAction,
 } from './api/generate';
 import {
@@ -103,6 +104,7 @@ import { SortableThumbnail } from './components/SortableThumbnail';
 import { templates } from './constants';
 import { LandingPage } from './components/LandingPage';
 import { GenerateImageModal } from './components/GenerateImageModal';
+import { SlideDesignToolbar } from './components/SlideDesignToolbar';
 import { Logo } from './components/Logo';
 
 const LazyFallback = () => (
@@ -173,6 +175,50 @@ function App() {
   const [exportingSlide, setExportingSlide] = useState<StoreSlide | null>(null);
   const pdfStageRef = useRef<HTMLDivElement>(null);
 
+  const [isCopilotSidebarOpen, setIsCopilotSidebarOpen] = useState(true);
+  const [copilotCustomPrompt, setCopilotCustomPrompt] = useState('');
+  const stageViewportRef = useRef<HTMLDivElement>(null);
+  const [stageDimensions, setStageDimensions] = useState<{ width: number; height: number }>({
+    width: 896,
+    height: 504,
+  });
+
+  // Responsive ResizeObserver for the 16:9 Slide Stage so the bottom of the slide is never clipped
+  useEffect(() => {
+    if (view !== 'editor') return;
+    const container = stageViewportRef.current;
+    if (!container) return;
+
+    const updateStageSize = () => {
+      const rect = container.getBoundingClientRect();
+      const maxAllowedHeight = Math.max(240, window.innerHeight - 110 - (showNotes ? 185 : 24));
+      const availH = Math.max(240, Math.min(rect.height - 24, maxAllowedHeight));
+      const availW = Math.max(320, rect.width - 32);
+
+      let targetW = availW;
+      let targetH = Math.round((targetW * 9) / 16);
+
+      if (targetH > availH) {
+        targetH = availH;
+        targetW = Math.round((targetH * 16) / 9);
+      }
+
+      setStageDimensions({
+        width: Math.max(320, Math.min(targetW, 1160)),
+        height: Math.max(180, Math.min(targetH, 652)),
+      });
+    };
+
+    updateStageSize();
+    const ro = new ResizeObserver(() => updateStageSize());
+    ro.observe(container);
+    window.addEventListener('resize', updateStageSize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateStageSize);
+    };
+  }, [view, isCopilotSidebarOpen, showNotes]);
+
   // Sync saved decks count
   useEffect(() => {
     setSavedDecksCount(storageService.getSavedDecks().length);
@@ -188,24 +234,106 @@ function App() {
     }
   }, [user, setUser]);
 
-  // Feature 9: Inspect URL query params (?deck=... or ?id=...) to load shared presentation & record view telemetry
+  // Feature 9: Inspect URL query params (?deck=..., ?id=..., ?share=...) to load shared presentation & record view telemetry
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const sharedId = params.get('deck') || params.get('id');
-    if (sharedId) {
-      const found = storageService.getSavedDecks().find((d) => d.id === sharedId);
-      if (found) {
-        storageService.recordDeckView(found.id, found.slides?.length || 8);
-        loadPresentation(found.id);
-        setSlides(found.slides);
-        setTopic(found.topic);
-        setDescription(found.description || '');
-        setSelectedTemplate(found.selectedTemplate || 'startup');
-        setCurrentSlide(0);
-        setView('editor');
-        toast.success(`Opened shared presentation: "${found.topic}"`);
+    const sharedId = params.get('deck') || params.get('id') || '';
+    const shareToken = params.get('share') || '';
+    const sharedTopicParam = params.get('topic') || '';
+
+    if (!sharedId && !shareToken) return;
+
+    let isCancelled = false;
+
+    const activateSharedDeck = (deck: Presentation) => {
+      if (isCancelled || !deck || !Array.isArray(deck.slides) || deck.slides.length === 0) return;
+      storageService.saveDeck(deck);
+      storageService.recordDeckView(deck.id, deck.slides.length || 8, 'Shared Link Visitor');
+      useSlideStore.setState({
+        presentations: storageService.getSavedDecks(),
+        currentPresentationId: deck.id,
+      });
+      setSlides(deck.slides);
+      setTopic(deck.topic || 'Shared Presentation');
+      setDescription(deck.description || '');
+      setSelectedTemplate(deck.selectedTemplate || 'editorial');
+      setCurrentSlide(0);
+      setView('editor');
+      setSavedDecksCount(storageService.getSavedDecks().length);
+      toast.success(`Opened shared presentation: "${deck.topic}"`);
+    };
+
+    const resolveSharedDeck = async () => {
+      // 1. Try stateless URL-encoded share payload (?share=...)
+      if (shareToken) {
+        const decoded = storageService.decodeSharePayload(shareToken);
+        if (decoded) {
+          activateSharedDeck(decoded);
+          return;
+        }
       }
-    }
+
+      // 2. Try local & demo storage lookup by ID (?deck=... or ?id=...)
+      if (sharedId) {
+        const localFound = storageService.getDeckById(sharedId);
+        if (localFound) {
+          activateSharedDeck(localFound);
+          return;
+        }
+
+        // 3. Try server-side shared deck registry (/api/share-deck/:id)
+        try {
+          const controller = new AbortController();
+          const timer = window.setTimeout(() => controller.abort(), 2200);
+          const res = await fetch(`/api/share-deck/${encodeURIComponent(sharedId)}`, {
+            signal: controller.signal,
+          });
+          window.clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.deck && Array.isArray(data.deck.slides) && data.deck.slides.length > 0) {
+              activateSharedDeck(data.deck as Presentation);
+              return;
+            }
+          }
+        } catch {
+          // Ignore network errors and proceed to deterministic synthesis
+        }
+
+        // 4. Fallback: synthesize a rich presentation from the shared ID/topic so shared URLs never fail
+        const humanizedTopic = sanitizeTopicText(
+          sharedTopicParam ||
+            sharedId
+              .replace(/^(deck|demo)-/i, '')
+              .replace(/-[0-9]{10,}.*$/, '')
+              .replace(/[-_]+/g, ' ')
+              .trim() ||
+            'Executive Strategy & Architecture Overview'
+        );
+        const synthesizedSlides = synthesizeBespokePresentation(
+          humanizedTopic,
+          'Shared executive presentation deck',
+          8,
+          'executive',
+          'gemini-2.5-flash'
+        );
+        activateSharedDeck({
+          id: sharedId,
+          topic: humanizedTopic,
+          description: 'Shared executive presentation deck',
+          selectedTemplate: 'editorial',
+          slides: synthesizedSlides,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      }
+    };
+
+    resolveSharedDeck();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [loadPresentation, setCurrentSlide, setDescription, setSelectedTemplate, setSlides, setTopic, setView]);
 
   // Feature 10: Real-time cross-tab StorageEvent listener
@@ -328,15 +456,24 @@ function App() {
     tone?: string;
     descriptionOverride?: string;
     model?: AIModelEngine;
+    normalizedTopic?: string;
+    audience?: string;
+    angle?: string;
+    outline?: any[];
   }) => {
-    if (!topic.trim()) {
+    const rawOrNormalized = options?.normalizedTopic || topic;
+    const cleanTopic = sanitizeTopicText(rawOrNormalized);
+    if (!cleanTopic) {
       toast.error('Please enter a presentation topic');
       return;
+    }
+    if (cleanTopic !== topic) {
+      setTopic(cleanTopic);
     }
 
     const effectiveDescription =
       options?.descriptionOverride !== undefined ? options.descriptionOverride : description;
-    const targetSlideCount = options?.slideCount || 8;
+    const targetSlideCount = options?.outline?.length || options?.slideCount || 8;
     const targetTone = options?.tone || 'executive';
     const targetModel = options?.model || selectedModel;
 
@@ -357,28 +494,19 @@ function App() {
     }, 40);
 
     try {
-      const hardTimeoutFallback = new Promise<any[]>((resolve) => {
-        window.setTimeout(() => {
-          resolve(
-            synthesizeBespokePresentation(
-              topic,
-              effectiveDescription,
-              targetSlideCount,
-              targetTone,
-              targetModel
-            )
-          );
-        }, 2500);
-      });
-
-      const generatedSlides = await Promise.race([
-        generatePresentation(topic, effectiveDescription, selectedTemplate, {
+      const generatedSlides = await generatePresentation(
+        cleanTopic,
+        effectiveDescription,
+        selectedTemplate,
+        {
           slideCount: targetSlideCount,
           tone: targetTone,
           model: targetModel,
-        }),
-        hardTimeoutFallback,
-      ]);
+          audience: options?.audience,
+          angle: options?.angle,
+          outline: options?.outline,
+        }
+      );
 
       const elapsed = performance.now() - startTime;
       if (elapsed < totalDurationMs) {
@@ -403,7 +531,7 @@ function App() {
       window.clearInterval(progressInterval);
       console.error(error);
       const fallbackSlides = synthesizeBespokePresentation(
-        topic,
+        cleanTopic,
         effectiveDescription,
         targetSlideCount,
         targetTone,
@@ -479,6 +607,9 @@ function App() {
     setPdfExportProgress({ current: 1, total: slides.length });
     toast.info('Preparing widescreen PDF export...');
     try {
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await document.fonts.ready;
+      }
       const { exportPresentationToPdf } = await import('./lib/exportPdf');
       await exportPresentationToPdf(
         slides,
@@ -489,7 +620,10 @@ function App() {
         },
         async (slide) => {
           setExportingSlide(slide);
-          await new Promise((resolve) => setTimeout(resolve, 300));
+          if (typeof document !== 'undefined' && document.fonts?.ready) {
+            await document.fonts.ready;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 260));
           return pdfStageRef.current;
         }
       );
@@ -500,6 +634,81 @@ function App() {
     } finally {
       setIsExportingPdf(false);
       setExportingSlide(null);
+    }
+  };
+
+  const handleExportJson = () => {
+    if (slides.length === 0) {
+      toast.error('No slides to export');
+      return;
+    }
+    try {
+      const deckPayload = {
+        id: currentPresentationId || `deck-${Date.now()}`,
+        topic: topic || 'Untitled Presentation',
+        description,
+        selectedTemplate,
+        aiEngine: selectedModel,
+        exportedAt: new Date().toISOString(),
+        slides,
+      };
+      const blob = new Blob([JSON.stringify(deckPayload, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const slug =
+        (topic || 'slideai-deck')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'slideai-deck';
+      link.href = url;
+      link.download = `${slug}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success('Exported presentation as JSON!');
+    } catch {
+      toast.error('Failed to export JSON.');
+    }
+  };
+
+  const handleCustomCopilotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const activeSlide = slides[currentSlide];
+    const instruction = copilotCustomPrompt.trim();
+    if (!activeSlide || !instruction || isGenerating) return;
+
+    setIsGenerating(true);
+    toast.info('Applying AI Copilot instruction...');
+    try {
+      const lower = instruction.toLowerCase();
+      if (lower.includes('investor') || lower.includes('board') || lower.includes('roi')) {
+        await handleCopilotAction('investor');
+      } else if (lower.includes('condense') || lower.includes('short') || lower.includes('tight')) {
+        await handleCopilotAction('condense');
+      } else if (lower.includes('metric') || lower.includes('kpi') || lower.includes('hook')) {
+        await handleCopilotAction('metrics');
+      } else if (lower.includes('split')) {
+        await handleCopilotAction('split');
+      } else {
+        const result = await rewriteSlideContent(
+          activeSlide.content,
+          `${activeSlide.title} — ${instruction}`,
+          activeSlide.type,
+          topic
+        );
+        updateSlideTitle(activeSlide.id, result.title);
+        updateSlideContent(activeSlide.id, result.content);
+        savePresentation();
+        toast.success('Updated slide via AI Copilot!');
+      }
+      setCopilotCustomPrompt('');
+    } catch {
+      toast.error('Failed to apply Copilot instruction.');
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -525,17 +734,46 @@ function App() {
   };
 
   const handleShare = (id?: string) => {
-    if (!currentPresentationId) {
+    if (!currentPresentationId && slides.length > 0) {
       savePresentation();
     }
+    const stateSnapshot = useSlideStore.getState();
     const latestId =
-      typeof id === 'string'
-        ? id
-        : useSlideStore.getState().currentPresentationId || 'demo-ai-infrastructure';
-    const url = `${window.location.origin}${window.location.pathname}?deck=${latestId}`;
+      typeof id === 'string' && id.trim()
+        ? id.trim()
+        : stateSnapshot.currentPresentationId || 'demo-orbitai-startup';
+
+    const existingDeck = storageService.getDeckById(latestId);
+    const deckToShare: Presentation = existingDeck || {
+      id: latestId,
+      topic: stateSnapshot.topic || 'Executive Presentation',
+      description: stateSnapshot.description || '',
+      selectedTemplate: stateSnapshot.selectedTemplate || 'editorial',
+      aiEngine: stateSnapshot.selectedModel || 'gemini-2.5-flash',
+      slides: stateSnapshot.slides || [],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+
+    // Ensure the deck is persisted locally and registered with the backend share endpoint
+    if (deckToShare.slides && deckToShare.slides.length > 0) {
+      storageService.saveDeck(deckToShare);
+      fetch('/api/share-deck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deck: deckToShare }),
+      }).catch(() => {});
+    }
+
+    const shareToken = storageService.encodeSharePayload(deckToShare);
+    const queryString = shareToken
+      ? `?deck=${encodeURIComponent(latestId)}&share=${encodeURIComponent(shareToken)}`
+      : `?deck=${encodeURIComponent(latestId)}`;
+    const url = `${window.location.origin}${window.location.pathname}${queryString}`;
+
     setShareDeckId(latestId);
     setShareUrl(url);
-    storageService.recordDeckView(latestId, slides.length || 8);
+    storageService.recordDeckView(latestId, deckToShare.slides?.length || slides.length || 8);
     setIsShareModalOpen(true);
     navigator.clipboard.writeText(url).catch(() => {});
     toast.success('Public share link copied & engagement analytics updated!');
@@ -631,150 +869,287 @@ function App() {
 
   if (view === 'editor') {
     return (
-      <div className="h-screen bg-[#F2F6F5] text-[#152036] overflow-hidden flex flex-col pt-16 font-sans relative">
+      <div className="h-screen bg-[#F2F6F5] text-[#152036] overflow-hidden flex flex-col pt-14 font-sans relative">
         <CursorRing />
 
-        {/* ── Top Daylight Studio Header Bar ── */}
-        <header className="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-xl z-[60] flex items-center justify-between px-4 sm:px-6 border-b border-slate-200/90 shadow-[0_2px_12px_rgba(21,32,54,0.03)]">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={resetGenerator}
-              className="w-9 h-9 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 flex items-center justify-center transition-colors text-slate-600 hover:text-[#152036] cursor-pointer"
-              title="Back to Studio Home"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
+        {/* ── Single 56px (h-14) Top Contextual Header Bar ── */}
+        <header
+          style={{ height: '56px' }}
+          className="fixed top-0 left-0 right-0 h-14 bg-white/95 backdrop-blur-xl z-[60] flex items-center justify-between gap-2 px-3 sm:px-4 border-b border-slate-200/90 shadow-[0_1px_6px_rgba(21,32,54,0.04)]"
+        >
+          {/* LEFT: Back to Studio, Editable Deck Title & Saved Status Indicator */}
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
             <button
               type="button"
               onClick={resetGenerator}
-              className="flex items-center gap-2.5 text-left cursor-pointer group"
-              title="SlideAI Studio Home"
+              className="h-8 px-2.5 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 inline-flex items-center gap-1.5 transition-colors text-slate-700 hover:text-[#152036] text-xs font-semibold cursor-pointer shrink-0"
+              title="Back to Studio Home"
             >
-              <Logo size="md" className="group-hover:scale-105 transition-transform duration-200" />
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Studio</span>
             </button>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-2">
+
+            <div className="flex items-center gap-1.5 min-w-0">
+              <input
+                type="text"
+                value={topic}
+                onChange={(e) => {
+                  setTopic(e.target.value);
+                  savePresentation();
+                }}
+                placeholder="Untitled Presentation"
+                aria-label="Editable Deck Title"
+                className="h-8 px-2.5 rounded-lg bg-transparent hover:bg-slate-100 focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#2563EB] text-xs sm:text-sm font-bold text-[#152036] tracking-tight w-[130px] sm:w-[190px] xl:w-[230px] truncate focus:outline-none transition-all"
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  savePresentation();
+                  setSavedDecksCount(storageService.getSavedDecks().length);
+                  toast.success('Presentation saved');
+                }}
+                className="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50/90 hover:bg-emerald-100/80 border border-emerald-200/80 text-[10px] font-mono font-semibold text-emerald-700 transition-colors cursor-pointer shrink-0"
+                title="Saved to local studio library (click to sync)"
+              >
                 <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] font-semibold">
-                  SlideAI Studio Editor
-                </span>
-              </div>
-              <span className="text-sm font-semibold text-[#152036] tracking-tight truncate max-w-[160px] sm:max-w-[300px]">
-                {topic || 'Untitled Presentation'}
-              </span>
+                <span>Saved</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSavedDecksOpen(true)}
+                className="hidden 2xl:inline-flex h-8 px-2 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-semibold text-slate-700 items-center gap-1 transition-colors cursor-pointer shrink-0"
+                title="Open Saved Presentations"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span className="font-mono text-[10px] text-[#2563EB]">{savedDecksCount}</span>
+              </button>
             </div>
           </div>
 
-          {/* Right Header Controls */}
-          <div className="flex items-center gap-2">
-            {/* Feature 2: Active AI Engine Selector Badge in Editor */}
+          {/* CENTER: Contextual Slide Controls (Layout Morph, Theme, Typography, Add Block/Visual) */}
+          <div className="hidden md:flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1">
+            {/* 1. Slide Layout Morph Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="hidden lg:flex h-9 px-3 rounded-xl bg-[#FAF8F5] hover:bg-blue-50/60 border border-slate-200/90 text-xs font-semibold text-[#152036] items-center gap-1.5 transition-all cursor-pointer"
-                  title="Active AI Synthesis Engine"
+                  className="h-8 px-2.5 text-[11px] font-semibold bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[#152036] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+                  title="Morph Slide Layout Type"
                 >
-                  <Cpu className="w-3.5 h-3.5 text-[#2563EB]" />
-                  <span>{activeEngineMeta.name}</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-blue-50 text-[#2563EB] text-[10px] font-mono">
-                    {activeEngineMeta.badge}
+                  <Layers className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                  <span className="capitalize">
+                    Layout: {slides[currentSlide]?.type || 'content'}
                   </span>
-                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                  <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-64 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]">
+              <DropdownMenuContent
+                align="center"
+                className="w-60 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]"
+              >
                 <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-1.5">
-                  Multi-Model AI Engine
+                  Smart Layout Morphing (Preserves Data)
                 </DropdownMenuLabel>
-                {AI_ENGINE_OPTIONS.map((eng) => (
+                {[
+                  { type: 'title' as const, icon: <PanelTop className="w-4 h-4" />, label: 'Title Cover' },
+                  { type: 'bullet' as const, icon: <ListChecks className="w-4 h-4" />, label: 'Executive Bullets' },
+                  { type: 'content' as const, icon: <Layout className="w-4 h-4" />, label: 'Content Cards' },
+                  { type: 'image' as const, icon: <Image className="w-4 h-4" />, label: 'Split Visual + Copy' },
+                  { type: 'chart' as const, icon: <BarChart3 className="w-4 h-4" />, label: 'Live Telemetry Chart' },
+                  { type: 'comparison' as const, icon: <Columns className="w-4 h-4" />, label: 'Comparison Matrix' },
+                  { type: 'process' as const, icon: <RefreshCw className="w-4 h-4" />, label: 'Process Roadmap' },
+                  { type: 'timeline' as const, icon: <Clock className="w-4 h-4" />, label: 'Milestone Timeline' },
+                  { type: 'perspective' as const, icon: <Sparkles className="w-4 h-4" />, label: '3D Perspective Stage' },
+                  { type: 'quote' as const, icon: <Quote className="w-4 h-4" />, label: 'Executive Pull-Quote' },
+                  { type: 'quiz' as const, icon: <Zap className="w-4 h-4" />, label: 'Interactive Knowledge Check' },
+                  { type: 'conclusion' as const, icon: <Check className="w-4 h-4" />, label: 'Strategic Summary' },
+                ].map((item) => (
                   <DropdownMenuItem
-                    key={eng.id}
+                    key={item.type}
                     onClick={() => {
-                      setSelectedModel(eng.id);
-                      toast.success(`Switched active AI engine to ${eng.name}`);
+                      if (slides[currentSlide]) {
+                        morphSlideLayout(slides[currentSlide].id, item.type);
+                        toast.success(`Morphed slide to ${item.label} without losing content`);
+                      }
                     }}
-                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer ${
-                      selectedModel === eng.id
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      slides[currentSlide]?.type === item.type
                         ? 'bg-[#2563EB] text-white'
                         : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <div>
-                      <div className="font-semibold">{eng.name}</div>
-                      <div
-                        className={`text-[10px] ${
-                          selectedModel === eng.id ? 'text-blue-100' : 'text-slate-400'
-                        }`}
-                      >
-                        {eng.provider} · {eng.badge}
-                      </div>
-                    </div>
-                    {selectedModel === eng.id && <Check className="w-3.5 h-3.5" />}
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {slides[currentSlide]?.type === item.type && (
+                      <Check className="w-3.5 h-3.5 ml-auto" />
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Feature 4: Brand Kit Modal Trigger */}
+            {/* 2. Theme Selector & Brand Kit */}
+            <ThemeSwitcher />
+
             <button
               type="button"
               onClick={() => setIsBrandKitModalOpen(true)}
-              className={`h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                 brandKit.enabled
                   ? 'bg-blue-50 border-blue-200 text-[#2563EB]'
-                  : 'bg-[#F2F6F5] hover:bg-slate-200/70 border-slate-200/90 text-[#152036]'
+                  : 'bg-[#F2F6F5] hover:bg-slate-200/80 border-slate-200/90 text-slate-700'
               }`}
               title="Configure Brand Kit & Design Tokens"
             >
-              <Palette className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span className="hidden md:inline">Brand Kit</span>
+              <Palette className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span className="hidden xl:inline">Brand</span>
             </button>
 
-            {/* Feature 8: Stock Photos & Vector Icons Drawer Trigger */}
+            {/* 3. Typography, Structure & Smart Block Controls (SlideAI Design System) */}
+            <SlideDesignToolbar onOpenAiImageModal={() => setIsImageModalOpen(true)} />
+
+            {/* 4. Media Library & Speaker Notes Toggle */}
             <button
               type="button"
               onClick={() => setIsMediaLibraryOpen(true)}
-              className="h-9 px-3 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Open Curated Stock Photography & Vector Icon Library"
+              className="h-8 px-2.5 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-semibold text-slate-700 hover:text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              title="Browse Curated Stock Photography & Vector Icons"
             >
-              <Image className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span className="hidden md:inline">Media & Icons</span>
+              <Image className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span className="hidden 2xl:inline">Media</span>
             </button>
 
             <button
+              type="button"
+              onClick={() => setShowNotes(!showNotes)}
+              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                showNotes
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  : 'bg-[#F2F6F5] hover:bg-slate-200/80 border-slate-200/90 text-slate-700'
+              }`}
+              title="Toggle Presenter Notes & Teleprompter Script"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span className="hidden xl:inline">Notes</span>
+            </button>
+          </div>
+
+          {/* RIGHT: AI Copilot Drawer Toggle, Present, Share & Unified Export ▾ Dropdown */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsCopilotSidebarOpen((prev) => !prev)}
+              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                isCopilotSidebarOpen
+                  ? 'bg-blue-50 border-blue-200 text-[#2563EB]'
+                  : 'bg-[#F2F6F5] hover:bg-slate-200/80 border-slate-200/90 text-[#152036]'
+              }`}
+              title="Toggle Collapsible AI Copilot Sidebar"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span className="hidden sm:inline">AI Copilot</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
-                savePresentation();
-                setSavedDecksCount(storageService.getSavedDecks().length);
-                toast.success('Presentation saved to local library');
+                setPresenterMode(true);
+                if (!document.fullscreenElement) {
+                  document.documentElement.requestFullscreen().catch(() => {});
+                }
               }}
-              className="h-9 px-3 rounded-xl bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Save presentation to local storage"
+              className="h-8 px-3 rounded-lg bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] hover:text-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+              title="Launch Fullscreen Presenter & Teleprompter Mode (F)"
             >
-              <Check className="w-3.5 h-3.5 text-[#10B981]" />
-              <span className="hidden sm:inline">Save</span>
+              <Play className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+              <span className="hidden sm:inline">Present</span>
             </button>
 
             <button
-              onClick={() => setIsSavedDecksOpen(true)}
-              className="h-9 px-3 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Open Saved Presentations & Demos"
-            >
-              <FolderOpen className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span className="hidden xl:inline">Decks</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-white text-[#2563EB] text-[10px] font-bold border border-slate-200">
-                {savedDecksCount}
-              </span>
-            </button>
-
-            <button
+              type="button"
               onClick={() => handleShare()}
-              className="h-9 px-3.5 rounded-xl bg-[#152036] hover:bg-[#2563EB] text-xs font-semibold text-white flex items-center gap-1.5 transition-all cursor-pointer"
-              title="Share Presentation & View DocSend Analytics"
+              className="h-8 px-3 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-xs font-semibold text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+              title="Share Presentation & View Engagement Analytics"
             >
-              <Share2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Share & Analytics</span>
+              <Share2 className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span className="hidden sm:inline">Share</span>
             </button>
+
+            {/* Unified Export ▾ Dropdown (Export Native .PPTX, Export Print-Ready .PDF, Export JSON) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  disabled={isExportingPptx || isExportingPdf || isGenerating}
+                  className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+                  title="Export Presentation (.PPTX, .PDF, .JSON)"
+                >
+                  {isExportingPptx || isExportingPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>Export</span>
+                  <ChevronDown className="w-3 h-3 opacity-80 shrink-0" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-60 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]"
+              >
+                <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-3 py-1.5">
+                  Unified Studio Export
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={handleDownload}
+                  disabled={isExportingPptx}
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-[#152036] hover:bg-blue-50 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Download className="w-4 h-4 text-[#2563EB]" />
+                    <div>
+                      <div>Export Native .PPTX</div>
+                      <div className="text-[10px] font-normal text-slate-500">
+                        Editable widescreen PowerPoint
+                      </div>
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleExportPdf}
+                  disabled={isExportingPdf}
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-[#152036] hover:bg-blue-50 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <FileText className="w-4 h-4 text-indigo-600" />
+                    <div>
+                      <div>Export Print-Ready .PDF</div>
+                      <div className="text-[10px] font-normal text-slate-500">
+                        High-DPI 16:9 widescreen document
+                      </div>
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleExportJson}
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-[#152036] hover:bg-slate-100 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Copy className="w-4 h-4 text-emerald-600" />
+                    <div>
+                      <div>Export JSON</div>
+                      <div className="text-[10px] font-normal text-slate-500">
+                        Structured SlideAI schema backup
+                      </div>
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
@@ -784,309 +1159,130 @@ function App() {
           </Suspense>
         )}
 
-        {/* ── Main Daylight Workspace: Left White Filmstrip Rail + Center Alabaster Dot-Grid Stage ── */}
+        {/* ── Clean 2-Zone Workspace: Left Filmstrip + Unobstructed 16:9 Stage + Collapsible AI Copilot Drawer ── */}
         <div className="flex flex-1 overflow-hidden relative z-10">
-          {/* Left Crisp White Filmstrip Rail */}
-          <aside className="hidden md:flex w-72 border-r border-slate-200/90 bg-white flex-col p-4 overflow-y-auto shrink-0">
-            <div className="flex items-center justify-between mb-4 px-1">
-              <div className="flex items-center gap-2">
+          {/* ZONE 1A: Left Crisp White Filmstrip Rail */}
+          <aside className="hidden md:flex w-60 border-r border-slate-200/90 bg-white flex-col p-3 overflow-y-auto shrink-0">
+            <div className="flex items-center justify-between mb-2.5 px-1">
+              <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-                <span className="text-xs font-semibold text-[#152036]">
-                  Slide Filmstrip
-                </span>
+                <span className="text-xs font-bold text-[#152036]">Slides</span>
               </div>
-              <span className="text-[11px] font-mono font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full">
-                {slides.length} slides
-              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleSlideChange(Math.max(0, currentSlide - 1))}
+                  disabled={currentSlide === 0}
+                  className="w-6 h-6 rounded-md hover:bg-slate-100 flex items-center justify-center text-slate-600 disabled:opacity-30 cursor-pointer"
+                  title="Previous Slide (←)"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-[11px] font-mono font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-md">
+                  {String(currentSlide + 1).padStart(2, '0')}/{String(slides.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))}
+                  disabled={currentSlide === slides.length - 1}
+                  className="w-6 h-6 rounded-md hover:bg-slate-100 flex items-center justify-center text-slate-600 disabled:opacity-30 cursor-pointer"
+                  title="Next Slide (→)"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragEnd={handleDragEnd}
-            >
-              <SortableContext
-                items={slides.map((s) => s.id)}
-                strategy={verticalListSortingStrategy}
+            {/* Compact Slide Action Strip (+ Add, Duplicate, Delete) */}
+            <div className="grid grid-cols-3 gap-1 mb-3 p-1 rounded-xl bg-[#F2F6F5] border border-slate-200/80">
+              <button
+                type="button"
+                onClick={() => addSlide(currentSlide)}
+                className="h-7 rounded-lg hover:bg-white text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                title="Add Slide After Current"
               >
-                <div className="flex flex-col gap-2.5">
-                  {slides.map((slide, index) => (
-                    <SortableThumbnail
-                      key={slide.id}
-                      slide={slide}
-                      index={index}
-                      isActive={currentSlide === index}
-                      onClick={() => handleSlideChange(index)}
-                    />
-                  ))}
-                </div>
-              </SortableContext>
-            </DndContext>
+                <Plus className="w-3 h-3 text-[#10B981]" />
+                <span>Add</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => duplicateSlide(currentSlide)}
+                className="h-7 rounded-lg hover:bg-white text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                title="Duplicate Current Slide"
+              >
+                <Copy className="w-3 h-3 text-[#2563EB]" />
+                <span>Copy</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteSlide(currentSlide);
+                  toast.success('Slide removed');
+                }}
+                disabled={slides.length <= 1}
+                className="h-7 rounded-lg hover:bg-red-50 text-[11px] font-semibold text-slate-600 hover:text-red-600 flex items-center justify-center gap-1 transition-colors disabled:opacity-30 cursor-pointer"
+                title="Delete Current Slide"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Del</span>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto pr-0.5 space-y-2">
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={slides.map((s) => s.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="flex flex-col gap-2">
+                    {slides.map((slide, index) => (
+                      <SortableThumbnail
+                        key={slide.id}
+                        slide={slide}
+                        index={index}
+                        isActive={currentSlide === index}
+                        onClick={() => handleSlideChange(index)}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            </div>
 
             <button
+              type="button"
               onClick={() => addSlide(currentSlide)}
-              className="mt-4 w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-[#2563EB] bg-[#F8FAFC] hover:bg-blue-50/50 text-xs font-semibold text-slate-600 hover:text-[#2563EB] flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="mt-3 w-full py-2 rounded-xl border border-dashed border-slate-300 hover:border-[#2563EB] bg-[#F8FAFC] hover:bg-blue-50/50 text-xs font-semibold text-slate-600 hover:text-[#2563EB] flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
             >
-              <Plus className="w-4 h-4 text-[#2563EB]" />
+              <Plus className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>Add New Slide</span>
             </button>
           </aside>
 
-          {/* Center Slide Stage on #F2F6F5 Daylight Dot-Grid */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-5 pb-32 flex flex-col items-center daylight-dot-grid">
-            <div className="max-w-5xl w-full space-y-3.5">
-              {/* Row 1: Primary Slide Editing & Smart Layout Morphing Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-xs backdrop-blur-xl">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    onClick={() => addSlide(currentSlide)}
-                    className="h-8 px-2.5 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-[#10B981]" />
-                    <span>Add</span>
-                  </button>
-                  <button
-                    onClick={() => duplicateSlide(currentSlide)}
-                    className="h-8 px-2.5 text-xs font-semibold text-slate-600 hover:text-[#152036] hover:bg-slate-100 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span>Duplicate</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      deleteSlide(currentSlide);
-                      toast.success('Slide removed');
-                    }}
-                    disabled={slides.length <= 1}
-                    className="h-8 px-2.5 text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-30 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
-                  </button>
-
-                  <div className="w-px h-5 bg-slate-200 mx-1" />
-
-                  {/* Feature 7: Instant Slide Layout Morphing Dropdown + Quick Pills */}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button className="h-8 px-3 text-xs font-semibold bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-[#152036] rounded-xl flex items-center gap-1.5 transition-all cursor-pointer">
-                        <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
-                        <span className="capitalize">
-                          Morph Layout: {slides[currentSlide]?.type || 'Content'}
-                        </span>
-                        <ChevronDown className="w-3 h-3 text-slate-400" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-60 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]">
-                      <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-1.5">
-                        Smart Layout Morphing (Preserves Data)
-                      </DropdownMenuLabel>
-                      {[
-                        { type: 'title' as const, icon: <PanelTop className="w-4 h-4" />, label: 'Title Cover' },
-                        { type: 'bullet' as const, icon: <ListChecks className="w-4 h-4" />, label: 'Executive Bullets' },
-                        { type: 'content' as const, icon: <Layout className="w-4 h-4" />, label: 'Content Cards' },
-                        { type: 'image' as const, icon: <Image className="w-4 h-4" />, label: 'Split Visual + Copy' },
-                        { type: 'chart' as const, icon: <BarChart3 className="w-4 h-4" />, label: 'Live Telemetry Chart' },
-                        { type: 'comparison' as const, icon: <Columns className="w-4 h-4" />, label: 'Comparison Matrix' },
-                        { type: 'process' as const, icon: <RefreshCw className="w-4 h-4" />, label: 'Process Roadmap' },
-                        { type: 'timeline' as const, icon: <Clock className="w-4 h-4" />, label: 'Milestone Timeline' },
-                        { type: 'perspective' as const, icon: <Sparkles className="w-4 h-4" />, label: '3D Perspective Stage' },
-                        { type: 'quote' as const, icon: <Quote className="w-4 h-4" />, label: 'Executive Pull-Quote' },
-                        { type: 'quiz' as const, icon: <Zap className="w-4 h-4" />, label: 'Interactive Knowledge Check' },
-                        { type: 'conclusion' as const, icon: <Check className="w-4 h-4" />, label: 'Strategic Summary' },
-                      ].map((item) => (
-                        <DropdownMenuItem
-                          key={item.type}
-                          onClick={() => {
-                            if (slides[currentSlide]) {
-                              morphSlideLayout(slides[currentSlide].id, item.type);
-                              toast.success(`Morphed slide to ${item.label} without losing content`);
-                            }
-                          }}
-                          className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
-                            slides[currentSlide]?.type === item.type
-                              ? 'bg-[#2563EB] text-white'
-                              : 'text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          {item.icon}
-                          <span>{item.label}</span>
-                          {slides[currentSlide]?.type === item.type && (
-                            <Check className="w-3.5 h-3.5 ml-auto" />
-                          )}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-
-                {/* Right: Media Library, AI Image Studio, Speaker Notes & AI Rewrite */}
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setIsMediaLibraryOpen(true)}
-                    className="h-8 px-3 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] flex items-center gap-1.5 transition-all cursor-pointer"
-                    title="Browse Unsplash Photos & Vector Icons"
-                  >
-                    <Image className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span className="hidden sm:inline">Photos & Icons</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsImageModalOpen(true)}
-                    className="h-8 px-3 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] flex items-center gap-1.5 transition-all cursor-pointer"
-                    title="Generate custom AI visual for this slide"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span className="hidden sm:inline">AI Visual</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowNotes(!showNotes)}
-                    className={`h-8 px-3 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${
-                      showNotes
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                        : 'bg-[#F2F6F5] border-slate-200/90 text-slate-600 hover:text-[#152036]'
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span className="hidden lg:inline">Notes</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isGenerating || !slides[currentSlide]}
-                    onClick={async () => {
-                      const slide = slides[currentSlide];
-                      if (!slide) return;
-                      setIsGenerating(true);
-                      toast.info('Synthesizing slide copy...');
-                      try {
-                        const result = await rewriteSlideContent(
-                          slide.content,
-                          slide.title,
-                          slide.type,
-                          topic
-                        );
-                        updateSlideTitle(slide.id, result.title);
-                        updateSlideContent(slide.id, result.content);
-                        savePresentation();
-                        toast.success('Slide synthesized!');
-                      } catch {
-                        toast.error('Synthesis failed');
-                      } finally {
-                        setIsGenerating(false);
-                      }
-                    }}
-                    className="h-8 px-3.5 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    {isGenerating ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Wand2 className="w-3.5 h-3.5" />
-                    )}
-                    <span>AI Rewrite</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Row 2: Feature 5 Slide-Level AI Copilot Action Bar + Feature 7 Instant Morph Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#FAF8F5]/95 border border-slate-200/80 shadow-2xs">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#2563EB] px-2 py-0.5 rounded-md bg-blue-50 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" />
-                    AI Copilot
-                  </span>
-
-                  {[
-                    {
-                      id: 'investor' as const,
-                      label: 'Rewrite for Investor',
-                      icon: TrendingUp,
-                    },
-                    {
-                      id: 'condense' as const,
-                      label: 'Tighten & Condense',
-                      icon: Minimize2,
-                    },
-                    {
-                      id: 'metrics' as const,
-                      label: 'Strengthen Hook + Metrics',
-                      icon: BarChart3,
-                    },
-                    {
-                      id: 'split' as const,
-                      label: 'Split into 2 Slides',
-                      icon: Split,
-                    },
-                    {
-                      id: 'qa_notes' as const,
-                      label: 'Investor Q&A in Notes',
-                      icon: HelpCircle,
-                    },
-                  ].map((btn) => {
-                    const Icon = btn.icon;
-                    const isBusy = copilotBusyAction === btn.id;
-                    return (
-                      <button
-                        key={btn.id}
-                        type="button"
-                        disabled={Boolean(copilotBusyAction)}
-                        onClick={() => handleCopilotAction(btn.id)}
-                        className="h-7 px-2.5 rounded-lg bg-white hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-[11px] font-semibold text-[#152036] hover:text-[#2563EB] inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="w-3 h-3 animate-spin text-[#2563EB]" />
-                        ) : (
-                          <Icon className="w-3 h-3 text-[#2563EB]" />
-                        )}
-                        <span>{btn.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Quick 1-Click Layout Morph Pills */}
-                <div className="hidden xl:flex items-center gap-1">
-                  {[
-                    { type: 'image' as const, label: 'Visual' },
-                    { type: 'chart' as const, label: 'Chart' },
-                    { type: 'comparison' as const, label: 'Compare' },
-                    { type: 'process' as const, label: 'Process' },
-                    { type: 'quote' as const, label: 'Quote' },
-                  ].map((pill) => {
-                    const isCurrent = slides[currentSlide]?.type === pill.type;
-                    return (
-                      <button
-                        key={pill.type}
-                        type="button"
-                        onClick={() => {
-                          if (slides[currentSlide]) {
-                            morphSlideLayout(slides[currentSlide].id, pill.type);
-                            toast.success(`Morphed slide to ${pill.label} layout`);
-                          }
-                        }}
-                        className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
-                          isCurrent
-                            ? 'bg-[#152036] text-white'
-                            : 'text-slate-500 hover:bg-slate-200/70 hover:text-[#152036]'
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* ── Active 16:9 Slide Stage Framed in Crisp Gallery Shadow ── */}
-              <TiltCard maxTilt={2} scale={1.003} glare={false} className="w-full rounded-3xl">
-                <div className="bg-white p-2.5 sm:p-3.5 rounded-3xl border border-slate-200/90 shadow-[0_25px_70px_rgba(21,32,54,0.09)]">
+          {/* ZONE 2: Unobstructed 16:9 Slide Stage in Responsive ResizeObserver Container */}
+          <main
+            ref={stageViewportRef}
+            className="flex-1 overflow-hidden px-3 sm:px-6 py-3 flex flex-col items-center justify-center daylight-dot-grid relative"
+          >
+            <div
+              style={{
+                width: `${stageDimensions.width}px`,
+                maxWidth: '100%',
+                maxHeight: 'calc(100vh - 110px)',
+                aspectRatio: '16 / 9',
+              }}
+              className="relative flex items-center justify-center transition-all duration-150"
+            >
+              <TiltCard maxTilt={1.5} scale={1.001} glare={false} className="w-full h-full rounded-2xl">
+                <div className="w-full h-full bg-white p-2 rounded-2xl border border-slate-200/90 shadow-[0_20px_60px_rgba(21,32,54,0.09)] flex flex-col">
                   <div
                     id="slide-preview-container"
-                    className="relative aspect-video bg-white rounded-2xl overflow-hidden border border-slate-200/70 group/preview"
+                    style={{ aspectRatio: '16 / 9', maxHeight: 'calc(100vh - 126px)' }}
+                    className="relative w-full h-full bg-white rounded-xl overflow-hidden border border-slate-200/70 group/preview"
                   >
                     <AnimatePresence mode="wait" custom={slideDirection}>
                       <motion.div
@@ -1097,7 +1293,7 @@ function App() {
                         animate="center"
                         exit="exit"
                         transition={{
-                          duration: 0.25,
+                          duration: 0.22,
                           ease: [0.22, 1, 0.36, 1] as any,
                         }}
                         className="w-full h-full"
@@ -1114,208 +1310,334 @@ function App() {
                     </AnimatePresence>
 
                     {/* Subtle Keyboard Shortcut Hint on Hover */}
-                    <div className="absolute top-4 right-4 opacity-0 group-hover/preview:opacity-95 transition-opacity pointer-events-none bg-white/90 border border-slate-200 backdrop-blur-md text-[#152036] text-[10px] font-mono px-3 py-1 rounded-full shadow-sm flex items-center gap-2">
+                    <div
+                      data-export-ignore="true"
+                      className="absolute top-3 right-3 opacity-0 group-hover/preview:opacity-95 transition-opacity pointer-events-none bg-white/90 border border-slate-200 backdrop-blur-md text-[#152036] text-[10px] font-mono px-2.5 py-1 rounded-full shadow-xs flex items-center gap-1.5"
+                    >
                       <span className="text-[#2563EB] font-semibold">← / →</span> Navigate
                       <span className="text-slate-300">·</span>
-                      <span className="text-[#10B981] font-semibold">F</span> Fullscreen
+                      <span className="text-[#10B981] font-semibold">F</span> Present
                     </div>
                   </div>
                 </div>
               </TiltCard>
+            </div>
 
-              {/* Speaker Notes Panel */}
-              {showNotes && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-md"
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <Quote className="w-4 h-4 text-[#2563EB]" />
-                      <span className="text-xs font-semibold text-[#152036]">
-                        Presenter Teleprompter & Investor Q&A Script
-                      </span>
-                    </div>
+            {/* Collapsible Speaker Notes Panel (Only when toggled open) */}
+            {showNotes && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                style={{ width: `${stageDimensions.width}px`, maxWidth: '100%' }}
+                className="mt-2.5 bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-md shrink-0"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <Quote className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span className="text-xs font-semibold text-[#152036]">
+                      Presenter Teleprompter &amp; Investor Q&amp;A Script
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCopilotAction('qa_notes')}
+                      className="h-7 px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[11px] font-semibold text-[#2563EB] flex items-center gap-1 cursor-pointer"
+                    >
+                      <HelpCircle className="w-3 h-3" /> Investor Q&amp;A
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard
+                          ?.writeText(slides[currentSlide]?.speakerNotes || '')
+                          .catch(() => {});
+                        toast.success('Notes copied to clipboard');
+                      }}
+                      className="h-7 px-2.5 rounded-lg bg-[#F2F6F5] border border-slate-200 text-[11px] font-medium text-slate-600 hover:text-[#152036] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" /> Copy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRefineScript}
+                      disabled={isGenerating}
+                      className="h-7 px-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-[11px] font-semibold text-white flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3 h-3" /> Polish Script
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowNotes(false)}
+                      className="h-7 w-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                      title="Close Notes"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <Textarea
+                  value={slides[currentSlide]?.speakerNotes || ''}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+                    const newSlides = [...slides];
+                    newSlides[currentSlide] = {
+                      ...newSlides[currentSlide],
+                      speakerNotes: e.target.value,
+                    };
+                    setSlides(newSlides);
+                  }}
+                  placeholder="Add talking points, teleprompter cues, or investor Q&A prep for this slide..."
+                  className="w-full h-20 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs leading-relaxed text-[#152036] p-2.5 focus-visible:ring-1 focus-visible:ring-[#2563EB] resize-none"
+                />
+              </motion.div>
+            )}
+          </main>
+
+          {/* ZONE 1B: Collapsible AI Copilot Sidebar Drawer */}
+          <AnimatePresence initial={false}>
+            {isCopilotSidebarOpen && (
+              <motion.aside
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: 280, opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeInOut' }}
+                className="hidden lg:flex border-l border-slate-200/90 bg-white flex-col overflow-hidden shrink-0"
+              >
+                <div className="w-[280px] p-3.5 flex flex-col h-full overflow-y-auto space-y-4">
+                  {/* Sidebar Header */}
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleCopilotAction('qa_notes')}
-                        className="h-8 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-[#2563EB] flex items-center gap-1.5 cursor-pointer"
+                      <div className="w-6 h-6 rounded-lg bg-blue-50 border border-blue-200/80 flex items-center justify-center text-[#2563EB]">
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-[#152036] leading-none">
+                          AI Copilot
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                          Slide {String(currentSlide + 1).padStart(2, '0')} Assistant
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsCopilotSidebarOpen(false)}
+                      className="w-6 h-6 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                      title="Collapse AI Copilot Sidebar"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Active AI Model Selector */}
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+                      Active Synthesis Engine
+                    </span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="w-full h-8 px-2.5 rounded-xl bg-[#FAF8F5] hover:bg-blue-50/50 border border-slate-200/90 text-[11px] font-semibold text-[#152036] flex items-center justify-between transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-1.5 truncate">
+                            <Cpu className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                            <span className="truncate">{activeEngineMeta.badge}</span>
+                          </span>
+                          <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="w-64 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]"
                       >
-                        <HelpCircle className="w-3.5 h-3.5" /> Generate Investor Q&A
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard
-                            ?.writeText(slides[currentSlide]?.speakerNotes || '')
-                            .catch(() => {});
-                          toast.success('Notes copied to clipboard');
-                        }}
-                        className="h-8 px-3 rounded-lg bg-[#F2F6F5] border border-slate-200 text-xs font-medium text-slate-600 hover:text-[#152036] flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Copy className="w-3 h-3" /> Copy
-                      </button>
-                      <button
-                        onClick={handleRefineScript}
-                        disabled={isGenerating}
-                        className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                      >
-                        <Sparkles className="w-3 h-3" /> AI Polish Script
-                      </button>
+                        <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-1.5">
+                          Multi-Model AI Engine
+                        </DropdownMenuLabel>
+                        {AI_ENGINE_OPTIONS.map((eng) => (
+                          <DropdownMenuItem
+                            key={eng.id}
+                            onClick={() => {
+                              setSelectedModel(eng.id);
+                              toast.success(`Switched active AI engine to ${eng.name}`);
+                            }}
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer ${
+                              selectedModel === eng.id
+                                ? 'bg-[#2563EB] text-white'
+                                : 'text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            <div>
+                              <div className="font-semibold">{eng.name}</div>
+                              <div
+                                className={`text-[10px] ${
+                                  selectedModel === eng.id ? 'text-blue-100' : 'text-slate-400'
+                                }`}
+                              >
+                                {eng.provider} · {eng.badge}
+                              </div>
+                            </div>
+                            {selectedModel === eng.id && <Check className="w-3.5 h-3.5" />}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  {/* Slide-Level Quick Copilot Actions */}
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+                      1-Click Slide Refinements
+                    </span>
+                    <div className="flex flex-col gap-1.5">
+                      {[
+                        {
+                          id: 'investor' as const,
+                          label: 'Rewrite for Investor',
+                          desc: 'Sharpen thesis, moat & board ROI',
+                          icon: TrendingUp,
+                        },
+                        {
+                          id: 'condense' as const,
+                          label: 'Tighten & Condense',
+                          desc: 'Punchy high-impact executive copy',
+                          icon: Minimize2,
+                        },
+                        {
+                          id: 'metrics' as const,
+                          label: 'Strengthen Hook + Metrics',
+                          desc: 'Highlight quantified KPIs & benchmarks',
+                          icon: BarChart3,
+                        },
+                        {
+                          id: 'split' as const,
+                          label: 'Split into 2 Slides',
+                          desc: 'Break dense points into 2 focused slides',
+                          icon: Split,
+                        },
+                        {
+                          id: 'qa_notes' as const,
+                          label: 'Generate Speaker Q&A',
+                          desc: 'Synthesize tough board questions in notes',
+                          icon: HelpCircle,
+                        },
+                      ].map((btn) => {
+                        const Icon = btn.icon;
+                        const isBusy = copilotBusyAction === btn.id;
+                        return (
+                          <button
+                            key={btn.id}
+                            type="button"
+                            disabled={Boolean(copilotBusyAction)}
+                            onClick={() => handleCopilotAction(btn.id)}
+                            className="w-full p-2 rounded-xl bg-[#FAF8F5] hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 text-left flex items-start gap-2.5 transition-all cursor-pointer disabled:opacity-50 group"
+                          >
+                            <div className="w-6 h-6 rounded-lg bg-white border border-slate-200/90 group-hover:border-blue-200 flex items-center justify-center shrink-0 mt-0.5">
+                              {isBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />
+                              ) : (
+                                <Icon className="w-3.5 h-3.5 text-[#2563EB]" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-[#152036] group-hover:text-[#2563EB]">
+                                {btn.label}
+                              </div>
+                              <div className="text-[10px] text-slate-500 leading-tight">
+                                {btn.desc}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                  <Textarea
-                    value={slides[currentSlide]?.speakerNotes || ''}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
-                      const newSlides = [...slides];
-                      newSlides[currentSlide] = {
-                        ...newSlides[currentSlide],
-                        speakerNotes: e.target.value,
-                      };
-                      setSlides(newSlides);
-                    }}
-                    placeholder="Add talking points, teleprompter cues, or investor Q&A prep for this slide..."
-                    className="w-full min-h-[120px] bg-[#F8FAFC] border border-slate-200 rounded-xl text-sm leading-relaxed text-[#152036] p-4 focus-visible:ring-1 focus-visible:ring-[#2563EB] resize-none"
-                  />
-                </motion.div>
-              )}
-            </div>
-          </div>
+
+                  {/* Quick Layout Switcher Pills */}
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+                      Instant Slide Archetype
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { type: 'content' as const, label: 'Bento Cards' },
+                        { type: 'image' as const, label: 'Split Visual' },
+                        { type: 'chart' as const, label: 'Live Chart' },
+                        { type: 'comparison' as const, label: 'Comparison' },
+                        { type: 'process' as const, label: 'Roadmap' },
+                        { type: 'quote' as const, label: 'Pull-Quote' },
+                      ].map((pill) => {
+                        const isCurrent = slides[currentSlide]?.type === pill.type;
+                        return (
+                          <button
+                            key={pill.type}
+                            type="button"
+                            onClick={() => {
+                              if (slides[currentSlide]) {
+                                morphSlideLayout(slides[currentSlide].id, pill.type);
+                                toast.success(`Morphed slide to ${pill.label} layout`);
+                              }
+                            }}
+                            className={`h-7 px-2 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
+                              isCurrent
+                                ? 'bg-[#152036] border-[#152036] text-white'
+                                : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-100 hover:text-[#152036]'
+                            }`}
+                          >
+                            {pill.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Freeform Custom Copilot Instruction Input */}
+                  <form onSubmit={handleCustomCopilotSubmit} className="mt-auto pt-3 border-t border-slate-100 space-y-2">
+                    <label className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold block">
+                      Custom Slide Instruction
+                    </label>
+                    <Textarea
+                      value={copilotCustomPrompt}
+                      onChange={(e) => setCopilotCustomPrompt(e.target.value)}
+                      placeholder="e.g., Emphasize enterprise security & SOC2 metrics..."
+                      className="w-full h-16 bg-[#FAF8F5] border border-slate-200 rounded-xl text-xs text-[#152036] p-2.5 resize-none focus-visible:ring-1 focus-visible:ring-[#2563EB]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isGenerating || !copilotCustomPrompt.trim()}
+                      className="w-full h-8 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {isGenerating ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>Apply with AI Copilot</span>
+                    </button>
+                  </form>
+                </div>
+              </motion.aside>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* ── FLOATING DAYLIGHT FROSTED BOTTOM TOOLBAR ── */}
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] max-w-[96vw]">
-          <div className="bg-white/95 border border-slate-200/90 backdrop-blur-xl shadow-[0_16px_40px_rgba(21,32,54,0.12)] rounded-2xl px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-2.5 overflow-x-auto scrollbar-none">
-            {/* 1. Prev / Next Slide Navigation */}
-            <div className="flex items-center gap-1 bg-[#F2F6F5] border border-slate-200/80 rounded-xl p-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleSlideChange(Math.max(0, currentSlide - 1))}
-                disabled={currentSlide === 0}
-                className="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-[#152036] disabled:opacity-30 transition-colors cursor-pointer"
-                title="Previous Slide (←)"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-2 text-xs font-mono text-[#2563EB] font-semibold whitespace-nowrap">
-                {String(currentSlide + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))}
-                disabled={currentSlide === slides.length - 1}
-                className="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-[#152036] disabled:opacity-30 transition-colors cursor-pointer"
-                title="Next Slide (→)"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="h-5 w-px bg-slate-200 shrink-0" />
-
-            {/* 2. AI Image Studio */}
-            <button
-              type="button"
-              onClick={() => setIsImageModalOpen(true)}
-              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 text-xs font-semibold text-[#152036] hover:text-[#2563EB] inline-flex items-center gap-2 whitespace-nowrap transition-all shrink-0 cursor-pointer"
-              title="Open AI Image Studio"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-              <span className="hidden sm:inline">AI Image Studio</span>
-            </button>
-
-            {/* 3. Theme Switcher */}
-            <div className="shrink-0">
-              <ThemeSwitcher />
-            </div>
-
-            {/* 4. Speaker Notes Toggle */}
-            <button
-              type="button"
-              onClick={() => setShowNotes(!showNotes)}
-              className={`h-9 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-all shrink-0 cursor-pointer ${
-                showNotes
-                  ? 'bg-blue-50 border-blue-200 text-[#2563EB]'
-                  : 'bg-[#F2F6F5] hover:bg-slate-200/70 border-slate-200/90 text-[#152036]'
-              }`}
-              title="Toggle Speaker Notes"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-              <span className="hidden lg:inline">Notes</span>
-            </button>
-
-            {/* 5. Present (Voice & Teleprompter Mode) */}
-            <button
-              type="button"
-              onClick={() => {
-                setPresenterMode(true);
-                if (!document.fullscreenElement) {
-                  document.documentElement.requestFullscreen().catch(() => {});
-                }
-              }}
-              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] hover:text-emerald-700 inline-flex items-center gap-2 whitespace-nowrap transition-all shrink-0 cursor-pointer"
-              title="Launch Voice & Teleprompter Presenter Mode (F)"
-            >
-              <Play className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
-              <span className="hidden sm:inline">Present</span>
-            </button>
-
-            <div className="h-5 w-px bg-slate-200 shrink-0" />
-
-            {/* 6. Export PDF */}
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              disabled={isExportingPdf || isGenerating}
-              className="h-9 px-3.5 rounded-xl bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 disabled:opacity-50 cursor-pointer"
-              title="Export Presentation as Widescreen PDF"
-            >
-              {isExportingPdf ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB] shrink-0" />
-              ) : (
-                <FileText className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-              )}
-              <span>Export PDF</span>
-            </button>
-
-            {/* 7. Export PPTX */}
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={isGenerating || isExportingPdf || isExportingPptx}
-              className="h-9 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all shrink-0 shadow-sm disabled:opacity-50 cursor-pointer"
-              title="Export Presentation as PowerPoint (.pptx)"
-            >
-              {isExportingPptx ? (
-                <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
-              ) : (
-                <Download className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span>{isExportingPptx ? 'Exporting...' : 'Export PPTX'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Offscreen Stage for PDF Rendering */}
+        {/* Dedicated Offscreen Print Container (1920x1080 Fixed Coordinate Space) */}
         {isExportingPdf && exportingSlide && (
           <div
             ref={pdfStageRef}
+            data-pdf-print-stage="true"
+            className="pdf-print-stage"
             style={{
               position: 'fixed',
-              left: 0,
+              left: '-9999px',
               top: 0,
-              width: '1200px',
-              height: '675px',
-              zIndex: 9998,
+              width: '1920px',
+              height: '1080px',
               overflow: 'hidden',
               backgroundColor: '#FFFFFF',
             }}
           >
-            <div style={{ width: '1200px', height: '675px', position: 'relative' }}>
-              <SlideRenderer slide={exportingSlide} />
-            </div>
+            <SlideRenderer slide={exportingSlide} />
           </div>
         )}
 

@@ -68,7 +68,11 @@ export function ChartEditor({
   };
 
   return (
-    <div className="w-full h-full flex flex-col justify-between min-h-[210px] select-none">
+    <div
+      data-chart-root="true"
+      style={{ flex: 1, minHeight: 0 }}
+      className="w-full h-full flex-1 min-h-0 flex flex-col justify-between select-none overflow-visible"
+    >
       {/* Top Legend & 4-Mode Chart Switcher Header (Bar, Line, Area, Pie/Donut) */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2 border-b border-current/10 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -90,8 +94,9 @@ export function ChartEditor({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div data-export-ignore="true" className="flex items-center gap-1.5 shrink-0">
           <div
+            data-export-ignore="true"
             className={`inline-flex items-center p-0.5 rounded-xl border ${
               theme.isDark
                 ? 'bg-slate-950/60 border-white/15'
@@ -110,6 +115,7 @@ export function ChartEditor({
                 <button
                   key={mode.id}
                   type="button"
+                  data-export-ignore="true"
                   onClick={() => updateChartType(slideId, mode.id)}
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
                     active
@@ -129,6 +135,7 @@ export function ChartEditor({
           {safeData.length < 6 && (
             <button
               type="button"
+              data-export-ignore="true"
               onClick={addDataPoint}
               className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
                 theme.isDark
@@ -145,8 +152,12 @@ export function ChartEditor({
 
       {/* 1. BAR CHART MODE */}
       {activeMode === 'bar' && (
-        <div className="relative flex-1 flex flex-col justify-between pt-2 pb-1 px-2 min-h-[170px]">
-          <div className="absolute inset-x-2 top-8 bottom-9 pointer-events-none flex flex-col justify-between z-0">
+        <div
+          data-chart-container="true"
+          style={{ flex: 1, minHeight: 0, marginBottom: '24px' }}
+          className="relative flex-1 min-h-0 mb-6 flex flex-col justify-between pt-2 pb-2 px-2 overflow-visible"
+        >
+          <div className="absolute inset-x-2 top-8 bottom-11 pointer-events-none flex flex-col justify-between z-0">
             {[100, 50, 0].map((pct) => (
               <div
                 key={pct}
@@ -157,23 +168,24 @@ export function ChartEditor({
             ))}
           </div>
 
-          <div className="relative z-10 flex items-end justify-around gap-3 sm:gap-5 flex-1 w-full px-2">
+          <div className="relative z-10 flex items-end justify-around gap-3 sm:gap-5 flex-1 min-h-0 w-full px-2">
             {safeData.map((point, i) => {
               const val = Number(point.value) || 0;
               const pct = Math.round((val / totalVal) * 100);
-              const barHeightPx = Math.max(Math.round((val / maxVal) * 96), 14);
+              const barHeightPx = Math.max(Math.round((val / maxVal) * 90), 14);
 
               return (
                 <div
                   key={i}
-                  className="flex-1 min-w-0 max-w-[150px] flex flex-col items-center justify-end h-full group/bar relative"
+                  className="flex-1 min-w-0 max-w-[180px] flex flex-col items-center justify-end h-full group/bar relative overflow-visible"
                 >
                   <div className="flex items-center gap-1 mb-1.5 shrink-0">
                     <input
                       type="number"
+                      data-chart-value-input="true"
                       value={point.value}
                       onChange={(e) => updateValue(i, parseInt(e.target.value, 10) || 0)}
-                      className={`w-14 text-center outline-none text-xs font-mono font-bold tabular-nums rounded-lg py-0.5 px-1 transition-all border ${
+                      className={`w-14 text-center outline-none text-xs font-mono font-bold tabular-nums leading-normal rounded-lg py-1 px-1 transition-all border ${
                         theme.isDark
                           ? 'bg-slate-950/85 text-white border-white/25 focus:border-[#00A3FF]'
                           : 'bg-white text-[#0F172A] border-slate-300 focus:border-[#2563EB] shadow-2xs'
@@ -192,19 +204,20 @@ export function ChartEditor({
 
                   <div className="w-full flex justify-center items-end">
                     <div
-                      className={`w-full max-w-[48px] bg-gradient-to-t ${theme.accentGradient} rounded-t-xl transition-all duration-300 group-hover/bar:brightness-110 shadow-md relative overflow-hidden`}
+                      className={`w-full max-w-[52px] bg-gradient-to-t ${theme.accentGradient} rounded-t-xl transition-all duration-300 group-hover/bar:brightness-110 shadow-md relative overflow-hidden`}
                       style={{ height: `${barHeightPx}px` }}
                     >
                       <div className="absolute inset-x-0 top-0 h-1.5 bg-white/30" />
                     </div>
                   </div>
 
-                  <div className="w-full mt-2 flex items-center justify-center gap-0.5 min-w-0 shrink-0">
+                  <div className="w-full mt-2.5 pt-0.5 pb-1 flex items-center justify-center gap-0.5 min-w-0 shrink-0 overflow-visible">
                     <input
                       value={point.label}
                       title={point.label}
+                      data-chart-label-input="true"
                       onChange={(e) => updateLabel(i, e.target.value)}
-                      className={`w-full min-w-0 bg-transparent text-center outline-none text-xs font-semibold truncate rounded-md px-1.5 py-0.5 border border-transparent transition-colors ${
+                      className={`w-full min-w-0 bg-transparent text-center outline-none text-xs font-semibold leading-normal rounded-md px-1.5 py-1 border border-transparent transition-colors overflow-visible ${
                         theme.isDark
                           ? 'text-slate-100 hover:bg-white/10 focus:bg-slate-900 focus:border-white/30'
                           : 'text-[#0F172A] hover:bg-slate-200/60 focus:bg-white focus:border-slate-300'
@@ -213,6 +226,7 @@ export function ChartEditor({
                     {safeData.length > 2 && (
                       <button
                         type="button"
+                        data-export-ignore="true"
                         onClick={() => removeDataPoint(i)}
                         className="opacity-0 group-hover/bar:opacity-100 p-0.5 rounded text-red-400 hover:text-red-500 transition-opacity shrink-0 cursor-pointer"
                         title="Remove column"
@@ -230,7 +244,11 @@ export function ChartEditor({
 
       {/* 2. LINE OR AREA CHART MODE (with live inline data point editing strip) */}
       {(activeMode === 'line' || activeMode === 'area') && (
-        <div className="relative flex-1 flex flex-col justify-between pt-1 pb-1 px-2 min-h-[170px]">
+        <div
+          data-chart-container="true"
+          style={{ flex: 1, minHeight: 0, marginBottom: '24px' }}
+          className="relative flex-1 min-h-0 mb-6 flex flex-col justify-between pt-1 pb-2 px-2 overflow-visible"
+        >
           <svg
             viewBox="0 0 680 120"
             className="w-full h-[115px] overflow-visible"
@@ -319,11 +337,11 @@ export function ChartEditor({
           </svg>
 
           {/* Editable Data Row Strip below Line/Area SVG */}
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2 pb-1 overflow-visible">
             {safeData.map((point, i) => (
               <div
                 key={i}
-                className={`flex items-center justify-between gap-1 px-2 py-1 rounded-lg border ${
+                className={`flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border ${
                   theme.isDark
                     ? 'bg-slate-950/60 border-white/15'
                     : 'bg-white/90 border-slate-200/90'
@@ -331,14 +349,16 @@ export function ChartEditor({
               >
                 <input
                   value={point.label}
+                  data-chart-label-input="true"
                   onChange={(e) => updateLabel(i, e.target.value)}
-                  className={`w-full min-w-0 bg-transparent text-[11px] font-semibold truncate outline-none ${theme.titleColor}`}
+                  className={`w-full min-w-0 bg-transparent text-[11px] font-semibold leading-normal outline-none ${theme.titleColor}`}
                 />
                 <input
                   type="number"
                   value={point.value}
+                  data-chart-value-input="true"
                   onChange={(e) => updateValue(i, parseInt(e.target.value, 10) || 0)}
-                  className={`w-12 text-right bg-transparent text-[11px] font-mono font-bold outline-none ${theme.bodyColor}`}
+                  className={`w-12 text-right bg-transparent text-[11px] font-mono font-bold leading-normal outline-none ${theme.bodyColor}`}
                 />
               </div>
             ))}
@@ -348,7 +368,11 @@ export function ChartEditor({
 
       {/* 3. PIE / DONUT CHART MODE (with live interactive segments & editable table) */}
       {activeMode === 'pie' && (
-        <div className="relative flex-1 flex flex-col sm:flex-row items-center justify-between gap-6 pt-1 pb-1 px-3 min-h-[170px]">
+        <div
+          data-chart-container="true"
+          style={{ flex: 1, minHeight: 0, marginBottom: '24px' }}
+          className="relative flex-1 min-h-0 mb-6 flex flex-col sm:flex-row items-center justify-between gap-6 pt-1 pb-2 px-3 overflow-visible"
+        >
           {/* SVG Donut Chart */}
           <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
             <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
@@ -411,16 +435,18 @@ export function ChartEditor({
                     />
                     <input
                       value={point.label}
+                      data-chart-label-input="true"
                       onChange={(e) => updateLabel(i, e.target.value)}
-                      className={`w-full min-w-0 bg-transparent text-xs font-semibold truncate outline-none ${theme.titleColor}`}
+                      className={`w-full min-w-0 bg-transparent text-xs font-semibold leading-normal outline-none ${theme.titleColor}`}
                     />
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <input
                       type="number"
                       value={point.value}
+                      data-chart-value-input="true"
                       onChange={(e) => updateValue(i, parseInt(e.target.value, 10) || 0)}
-                      className={`w-14 text-right text-xs font-mono font-bold rounded px-1 py-0.5 border outline-none ${
+                      className={`w-14 text-right text-xs font-mono font-bold leading-normal rounded px-1 py-0.5 border outline-none ${
                         theme.isDark
                           ? 'bg-slate-900 border-white/20 text-white'
                           : 'bg-slate-50 border-slate-200 text-[#152036]'
@@ -432,6 +458,7 @@ export function ChartEditor({
                     {safeData.length > 2 && (
                       <button
                         type="button"
+                        data-export-ignore="true"
                         onClick={() => removeDataPoint(i)}
                         className="opacity-0 group-hover/pie:opacity-100 text-red-400 hover:text-red-500 cursor-pointer"
                       >

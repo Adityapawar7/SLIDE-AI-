@@ -15,7 +15,6 @@ import {
   Play,
   Layers,
   CheckCircle2,
-  Scale,
   X,
 } from 'lucide-react';
 
@@ -32,6 +31,10 @@ interface LandingPageProps {
     tone?: string;
     model?: any;
     descriptionOverride?: string;
+    normalizedTopic?: string;
+    audience?: string;
+    angle?: string;
+    outline?: any[];
   }) => void;
   isGenerating: boolean;
   generationProgress: number;
@@ -862,137 +865,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* UIVERSE-INSPIRED DARK MULTI-COLUMN FOOTER */}
-      <footer className="relative z-10 bg-[#0B0B0E] text-white pt-16 pb-12 px-6 sm:px-10 border-t border-white/[0.06]">
+      {/* SLIDEAI AUTHENTIC PRODUCT FOOTER */}
+      <footer className="relative z-10 bg-[#0B0F19] text-white pt-16 pb-12 px-6 sm:px-10 border-t border-white/[0.08]">
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-8">
-            {/* Left Brand & License Column */}
-            <div className="md:col-span-4 space-y-5">
-              {/* Wordmark with gradient underline under first letters */}
+            {/* Left Brand Column */}
+            <div className="md:col-span-4 space-y-4">
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="inline-flex items-center gap-2.5 group cursor-pointer text-left"
               >
                 <Logo size="sm" className="group-hover:scale-105 transition-transform duration-200" />
-                <span className="inline-flex items-baseline font-sans font-extrabold text-[26px] tracking-tight leading-none select-none">
-                  <span className="relative inline-flex flex-col">
-                    <span className="bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] bg-clip-text text-transparent">
-                      sl
-                    </span>
-                    <span className="h-[3px] w-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#38BDF8] mt-0.5" />
-                  </span>
-                  <span className="text-white">ideai</span>
+                <span className="font-sans font-extrabold text-[22px] tracking-tight text-white">
+                  SlideAI Studio
                 </span>
               </button>
 
-              {/* Tagline with vertical divider */}
-              <div className="flex items-center gap-2.5 text-[14px] text-[#9CA3AF]">
-                <span>SlideAI</span>
-                <span className="h-4 w-[1.5px] bg-[#6B7280]" aria-hidden="true" />
-                <span>The universe of UI &amp; presentations</span>
-              </div>
+              <p className="text-[13px] leading-[1.65] text-slate-400 max-w-[300px]">
+                Executive presentation synthesis engine powered by a 2-stage agentic pipeline, spatial 16:9 typography, and zero-latency native PPTX &amp; PDF exports.
+              </p>
 
-              {/* MIT License Block */}
-              <div className="space-y-1.5 pt-1">
-                <div className="flex items-center gap-2 text-[14px] font-bold text-white">
-                  <Scale className="w-4 h-4 text-white stroke-[2]" />
-                  <span>MIT License</span>
-                </div>
-                <p className="text-[13px] leading-[1.6] text-[#9CA3AF] max-w-[270px]">
-                  All content (UI elements &amp; slide decks) on this site are published under the{' '}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setFooterModal({
-                        title: 'MIT Open Content License',
-                        category: 'LICENSE',
-                        body: 'Permission is hereby granted, free of charge, to any person obtaining a copy of the slide templates, UI components, and generated decks on SlideAI to use, copy, modify, merge, publish, distribute, and export (.pptx / .pdf) for personal or commercial use without restriction.',
-                      })
-                    }
-                    className="underline underline-offset-2 text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
-                  >
-                    MIT License
-                  </button>
-                  .
-                </p>
-              </div>
-
-              {/* Social Icons Row (Instagram, Twitter, Discord) */}
-              <div className="flex items-center gap-5 pt-2">
-                <button
-                  type="button"
-                  aria-label="Instagram"
-                  onClick={() =>
-                    setFooterModal({
-                      title: 'SlideAI on Instagram',
-                      category: 'COMMUNITY',
-                      body: 'Follow @slideai.studio for daily spatial presentation showcases, typography breakdowns, and interactive deck templates.',
-                    })
-                  }
-                  className="text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
-                >
-                  <svg className="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="Twitter"
-                  onClick={() =>
-                    setFooterModal({
-                      title: 'SlideAI on Twitter / X',
-                      category: 'COMMUNITY',
-                      body: 'Stay updated with real-time product releases, AI prompt engineering tips, and new presentation themes at @SlideAI.',
-                    })
-                  }
-                  className="text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
-                >
-                  <svg className="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z" />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="Discord"
-                  onClick={() =>
-                    setFooterModal({
-                      title: 'SlideAI Discord Community',
-                      category: 'COMMUNITY',
-                      body: 'Join designers, founders, and storytellers sharing custom slide themes, data visualization layouts, and AI narrative workflows.',
-                    })
-                  }
-                  className="text-[#9CA3AF] hover:text-white transition-colors cursor-pointer"
-                >
-                  <svg className="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
-                  </svg>
-                </button>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.05] border border-white/10 text-[11px] font-mono text-slate-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>SlideAI Design System v2.5</span>
               </div>
             </div>
 
-            {/* Column 2: Tools */}
-            <div className="md:col-span-2 space-y-4">
-              <h4 className="text-[15px] font-bold text-white tracking-tight">Tools</h4>
-              <ul className="space-y-3 text-[14px] text-[#9CA3AF]">
+            {/* Column 1: Product */}
+            <div className="md:col-span-2 space-y-3.5">
+              <h4 className="text-xs font-mono uppercase tracking-wider font-semibold text-white">
+                Product
+              </h4>
+              <ul className="space-y-2.5 text-[13px] text-slate-400">
                 <li>
                   <button
                     type="button"
                     onClick={focusGeneratorInput}
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    SuperSample.dev
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('generator')}
-                    className="hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    SlideSynthesizer.ai
+                    AI Deck Generator
                   </button>
                 </li>
                 <li>
@@ -1001,56 +913,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     onClick={() => scrollToSection('themes-showcase')}
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    ThemeStudio.dev
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onLoadDemoDeck && DEMO_DECKS.length > 0) {
-                        onLoadDemoDeck(DEMO_DECKS[0]);
-                      } else {
-                        scrollToSection('demo-decks-section');
-                      }
-                    }}
-                    className="hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    LivePresenter.io
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Column 3: Resources */}
-            <div className="md:col-span-2 space-y-4">
-              <h4 className="text-[15px] font-bold text-white tracking-tight">Resources</h4>
-              <ul className="space-y-3 text-[14px] text-[#9CA3AF]">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('themes-showcase')}
-                    className="hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    Design Systems
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('generator')}
-                    className="hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    Cssbuttons.io
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('how-it-works')}
-                    className="hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    Neumorphism.io
+                    SlideAI Design System
                   </button>
                 </li>
                 <li>
@@ -1059,29 +922,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     onClick={() => scrollToSection('demo-decks-section')}
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Browsergames.gg
+                    Executive Templates
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('pricing')}
+                    className="hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    Studio Pricing
                   </button>
                 </li>
               </ul>
             </div>
 
-            {/* Column 4: Information */}
-            <div className="md:col-span-2 space-y-4">
-              <h4 className="text-[15px] font-bold text-white tracking-tight">Information</h4>
-              <ul className="space-y-3 text-[14px] text-[#9CA3AF]">
+            {/* Column 2: Features */}
+            <div className="md:col-span-2 space-y-3.5">
+              <h4 className="text-xs font-mono uppercase tracking-wider font-semibold text-white">
+                Features
+              </h4>
+              <ul className="space-y-2.5 text-[13px] text-slate-400">
                 <li>
                   <button
                     type="button"
-                    onClick={() =>
-                      setFooterModal({
-                        title: 'SlideAI Engineering & Design Blog',
-                        category: 'INFORMATION',
-                        body: 'Explore articles on spatial 16:9 typography, zero-latency client-side PPTX compilation, and structured AI narrative synthesis.',
-                      })
-                    }
+                    onClick={() => scrollToSection('how-it-works')}
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Blog
+                    2-Stage Agentic Outline
                   </button>
                 </li>
                 <li>
@@ -1089,14 +957,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     onClick={() =>
                       setFooterModal({
-                        title: 'Post & Deck Guidelines',
-                        category: 'INFORMATION',
-                        body: 'Keep slide headlines concise (under 10 words), pair quantitative claims with chart slides, and maintain WCAG AA contrast across all theme palettes.',
+                        title: 'Native .PPTX & Widescreen .PDF Export',
+                        category: 'FEATURES',
+                        body: 'Compile editable widescreen 16:9 PowerPoint (.pptx) presentations, high-DPI print-ready PDFs, and structured JSON decks directly in the browser.',
                       })
                     }
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Post Guidelines
+                    Native PPTX &amp; PDF Export
                   </button>
                 </li>
                 <li>
@@ -1104,14 +972,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     onClick={() =>
                       setFooterModal({
-                        title: 'Give Feedback',
-                        category: 'FEEDBACK',
-                        body: 'Have an idea for a new slide archetype, chart layout, or export format? We review all studio feedback directly to shape upcoming releases.',
+                        title: 'Slide-Level AI Copilot',
+                        category: 'FEATURES',
+                        body: 'Refine individual slides with 1-click executive rewrites, KPI card conversions, Bento grid morphing, and automated speaker Q&A prep.',
                       })
                     }
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Give feedback
+                    AI Copilot Sidebar
                   </button>
                 </li>
                 <li>
@@ -1119,51 +987,92 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     onClick={() =>
                       setFooterModal({
-                        title: 'Report a Bug',
-                        category: 'SUPPORT',
-                        body: 'If you encounter layout clipping or export issues in a specific deck, include the slide layout type and active theme name so our team can reproduce and patch it immediately.',
+                        title: 'Multi-Format Document Ingestion',
+                        category: 'FEATURES',
+                        body: 'Upload PDF, DOCX, Markdown, CSV, or paste web URLs to extract structured domain arguments and metrics into an executive deck.',
                       })
                     }
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Report bug
+                    Document &amp; URL to Deck
                   </button>
                 </li>
               </ul>
             </div>
 
-            {/* Column 5: Legal */}
-            <div className="md:col-span-2 space-y-4">
-              <h4 className="text-[15px] font-bold text-white tracking-tight">Legal</h4>
-              <ul className="space-y-3 text-[14px] text-[#9CA3AF]">
+            {/* Column 3: Security */}
+            <div className="md:col-span-2 space-y-3.5">
+              <h4 className="text-xs font-mono uppercase tracking-wider font-semibold text-white">
+                Security
+              </h4>
+              <ul className="space-y-2.5 text-[13px] text-slate-400">
                 <li>
                   <button
                     type="button"
                     onClick={() =>
                       setFooterModal({
-                        title: 'Terms and Conditions',
-                        category: 'LEGAL',
-                        body: 'By using SlideAI Studio, you retain full ownership of all presentations, prompts, and exported PPTX/PDF decks created in the workspace.',
+                        title: 'Enterprise Data Security',
+                        category: 'SECURITY',
+                        body: 'All AI synthesis calls execute over encrypted server-side proxy endpoints. Your API credentials are never exposed in client bundles.',
                       })
                     }
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Terms and Conditions
+                    Security Overview
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFooterModal({
+                        title: 'Zero Training Guarantee',
+                        category: 'SECURITY',
+                        body: 'Your proprietary documents, financial metrics, and presentation outlines are never used to train foundation models.',
+                      })
+                    }
+                    className="hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    Zero Model Training
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFooterModal({
+                        title: 'Local-First Persistence',
+                        category: 'SECURITY',
+                        body: 'Presentations are stored in isolated browser storage with optional encrypted share payloads and instant JSON portability.',
+                      })
+                    }
+                    className="hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    Data Governance
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 4: Legal (Privacy Policy & Terms of Service) */}
+            <div className="md:col-span-2 space-y-3.5">
+              <h4 className="text-xs font-mono uppercase tracking-wider font-semibold text-white">
+                Legal
+              </h4>
+              <ul className="space-y-2.5 text-[13px] text-slate-400">
                 <li>
                   <button
                     type="button"
                     onClick={() =>
                       setFooterModal({
                         title: 'Privacy Policy',
-                        category: 'LEGAL',
-                        body: 'Your saved presentations are persisted locally in your browser storage. Prompts sent for AI synthesis are processed securely via server-side API routes without third-party tracking.',
+                        category: 'PRIVACY POLICY',
+                        body: 'SlideAI respects your privacy. Saved decks and brand kits remain under your control in local storage, and AI requests are processed ephemerally without third-party advertising trackers.',
                       })
                     }
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Privacy policy
+                    Privacy Policy
                   </button>
                 </li>
                 <li>
@@ -1171,14 +1080,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     onClick={() =>
                       setFooterModal({
-                        title: 'Cookie Policy',
-                        category: 'LEGAL',
-                        body: 'SlideAI uses strictly necessary local storage keys to remember your saved decks, active theme preference, and session state.',
+                        title: 'Terms of Service',
+                        category: 'TERMS OF SERVICE',
+                        body: 'You retain 100% commercial ownership and copyright of all slide decks, visual assets, and exported PPTX/PDF presentations created with SlideAI Studio.',
                       })
                     }
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Cookie policy
+                    Terms of Service
                   </button>
                 </li>
                 <li>
@@ -1186,23 +1095,80 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     type="button"
                     onClick={() =>
                       setFooterModal({
-                        title: 'Disclaimer',
+                        title: 'Acceptable Use & Attribution',
                         category: 'LEGAL',
-                        body: 'AI-generated slide metrics and narrative points are synthesized from your prompt and should be verified before executive or financial distribution.',
+                        body: 'Generated presentations are licensed for unrestricted commercial, board, academic, and investor distribution.',
                       })
                     }
                     className="hover:text-white transition-colors cursor-pointer text-left"
                   >
-                    Disclaimer
+                    Commercial License
                   </button>
                 </li>
               </ul>
             </div>
           </div>
 
-          {/* Bottom Copyright Line */}
-          <div className="mt-14 pt-2 text-[13px] text-[#6B7280]">
-            2026 Pixel Galaxies. All rights reserved. - SlideAI.io
+          {/* Bottom Copyright Bar */}
+          <div className="mt-12 pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] text-slate-400">
+            <div>
+              &copy; {new Date().getFullYear()} SlideAI Studio. All rights reserved.
+            </div>
+            <div className="flex items-center gap-6">
+              <button
+                type="button"
+                onClick={() => scrollToSection('generator')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Product
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('how-it-works')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Features
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setFooterModal({
+                    title: 'Enterprise Data Security',
+                    category: 'SECURITY',
+                    body: 'All AI synthesis calls execute over encrypted server-side proxy endpoints.',
+                  })
+                }
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Security
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setFooterModal({
+                    title: 'Privacy Policy',
+                    category: 'PRIVACY POLICY',
+                    body: 'SlideAI respects your privacy and never sells or tracks presentation content.',
+                  })
+                }
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setFooterModal({
+                    title: 'Terms of Service',
+                    category: 'TERMS OF SERVICE',
+                    body: 'You retain 100% commercial ownership of all presentations created in SlideAI.',
+                  })
+                }
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Terms of Service
+              </button>
+            </div>
           </div>
         </div>
       </footer>

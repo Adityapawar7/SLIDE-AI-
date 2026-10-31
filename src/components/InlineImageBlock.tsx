@@ -71,14 +71,17 @@ export function InlineImageBlock({
           />
 
           {/* Top-Left AI Badge */}
-          <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#152036]/85 backdrop-blur-md border border-white/20 text-[9px] font-mono font-bold uppercase tracking-widest text-white">
+          <div
+            data-export-ignore="true"
+            className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#152036]/85 backdrop-blur-md border border-white/20 text-[9px] font-mono font-bold uppercase tracking-widest text-white"
+          >
             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
             <span className="truncate">AI Visual</span>
           </div>
 
           {/* Bottom-Left Contained Caption Pill Overlay */}
           <div
-            className={`absolute bottom-2.5 left-2.5 z-10 max-w-[85%] overflow-hidden rounded-xl border px-3 py-1.5 backdrop-blur-md shadow-md ${
+            className={`absolute bottom-2.5 left-2.5 z-10 max-w-[88%] overflow-hidden rounded-xl border px-3 py-1.5 backdrop-blur-md shadow-md ${
               isDark
                 ? 'bg-[#0F172A]/88 border-white/20 text-slate-100'
                 : 'bg-white/92 border-slate-300/90 text-[#0F172A]'
@@ -86,18 +89,22 @@ export function InlineImageBlock({
           >
             <EditableText
               as="p"
-              initialValue={block.caption || block.prompt || 'Click to edit caption...'}
+              initialValue={block.caption || block.prompt || 'Slide visual'}
               onSave={(val) => onCaptionChange?.(val)}
-              className={`text-xs font-semibold truncate leading-snug ${
+              className={`text-xs font-semibold leading-snug whitespace-normal break-words ${
                 isDark ? 'text-slate-100' : 'text-[#0F172A]'
               }`}
             />
           </div>
 
           {/* Hover Action Overlay */}
-          <div className="absolute inset-0 bg-[#152036]/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 z-20">
+          <div
+            data-export-ignore="true"
+            className="absolute inset-0 bg-[#152036]/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 z-20"
+          >
             <button
               type="button"
+              data-export-ignore="true"
               onClick={() => setIsZoomed(true)}
               className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-all hover:scale-105 cursor-pointer shadow-lg"
               title="View full size"
@@ -107,6 +114,7 @@ export function InlineImageBlock({
 
             <button
               type="button"
+              data-export-ignore="true"
               onClick={() => {
                 if (onEditImage) {
                   onEditImage(block);
@@ -124,6 +132,7 @@ export function InlineImageBlock({
             {onDelete && (
               <button
                 type="button"
+                data-export-ignore="true"
                 onClick={onDelete}
                 className="p-2.5 rounded-xl bg-red-600/85 hover:bg-red-500 text-white transition-all hover:scale-105 cursor-pointer shadow-lg"
                 title="Remove image block"

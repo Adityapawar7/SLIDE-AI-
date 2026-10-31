@@ -3,6 +3,7 @@ import { type Slide, useSlideStore } from '@/store/slideStore';
 import { EditableText } from '../EditableText';
 import { ChartEditor } from '../ChartEditor';
 import { BackgroundDecor } from './BackgroundDecor';
+import { SlideKickerHeader, SlideCalloutFooter } from './SlideChrome';
 import { themes } from './SlideTheme';
 
 interface SlideProps {
@@ -22,6 +23,11 @@ export function ChartSlide({ slide }: SlideProps) {
       <BackgroundDecor selectedTemplate={selectedTemplate} slideId={slide.id} />
 
       <div className="relative z-10 shrink-0">
+        <SlideKickerHeader
+          slide={slide}
+          theme={theme}
+          defaultKicker={`0${slide.id} · QUANTITATIVE TELEMETRY & BENCHMARKS`}
+        />
         <EditableText
           as="h3"
           initialValue={slide.title}
@@ -30,9 +36,11 @@ export function ChartSlide({ slide }: SlideProps) {
         />
       </div>
 
-      {/* Main Chart Card — Contained with generous headroom so labels never clip */}
+      {/* Main Chart Card — flex: 1; min-height: 0; margin-bottom: 24px so x-axis labels never clip */}
       <div
-        className={`${theme.cardClass} rounded-3xl px-6 py-4 flex-1 min-h-0 flex flex-col justify-center relative w-full overflow-hidden shadow-xl z-10`}
+        data-chart-container="true"
+        style={{ flex: 1, minHeight: 0, marginBottom: '24px' }}
+        className={`${theme.cardClass} rounded-3xl px-6 py-5 flex-1 min-h-0 mb-6 flex flex-col justify-between relative w-full overflow-visible shadow-xl z-10`}
       >
         <ChartEditor
           slideId={slide.id}
@@ -58,13 +66,15 @@ export function ChartSlide({ slide }: SlideProps) {
                   as="span"
                   initialValue={typeof item === 'string' ? item : item.caption || item.prompt || ''}
                   onSave={(val) => updateSlideContentItem(slide.id, i, val)}
-                  className="w-full block font-semibold leading-snug break-words line-clamp-2"
+                  className="w-full block font-semibold leading-snug whitespace-normal break-words"
                 />
               </div>
             </li>
           ))}
         </ul>
       )}
+
+      <SlideCalloutFooter slide={slide} theme={theme} />
     </div>
   );
 }

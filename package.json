@@ -72,7 +72,6 @@
     "zustand": "^5.0.11"
   },
   "devDependencies": {
-    "@electron-forge/cli": "^7.11.1",
     "@eslint/js": "^9.39.1",
     "@types/express": "^5.0.6",
     "@types/node": "^24.10.1",
@@ -82,9 +81,6 @@
     "autoprefixer": "^10.4.23",
     "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
-    "electron": "^40.8.0",
-    "electron-builder": "^26.8.1",
-    "electron-packager": "^17.1.2",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
@@ -97,28 +93,5 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
-  },
-  "build": {
-    "appId": "com.slideai.app",
-    "productName": "Slide AI",
-    "directories": {
-      "output": "dist-electron"
-    },
-    "win": {
-      "target": [
-        "dir",
-        "zip"
-      ]
-    },
-    "mac": {
-      "target": null
-    },
-    "linux": {
-      "target": null
-    },
-    "files": [
-      "dist/**/*",
-      "electron/**/*"
-    ]
   }
 }

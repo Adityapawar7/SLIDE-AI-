@@ -6,6 +6,7 @@ import { StockMediaSearch } from './StockMediaSearch';
 import { GenerateImageModal } from './GenerateImageModal';
 import { generateAIImage } from '@/api/generate';
 import { generateProceduralSlideImage } from '@/lib/proceduralImageGenerator';
+import { buildDynamicSlideSvgMarkup } from '@/lib/exportPptx';
 import { themes } from './slides/SlideTheme';
 import { toast } from 'sonner';
 
@@ -42,7 +43,11 @@ export function EditableImage({
   } = useSlideStore();
 
   const theme = themes[selectedTemplate] || themes.aurora;
-  const targetSlide = slides.find((s) => s.id === slideId);
+  const slideIndex = Math.max(
+    0,
+    slides.findIndex((s) => s.id === slideId)
+  );
+  const targetSlide = slides[slideIndex] || slides.find((s) => s.id === slideId);
 
   const defaultPrompt =
     imagePrompt ||
@@ -55,7 +60,9 @@ export function EditableImage({
 
   const [showInlineStudio, setShowInlineStudio] = useState(false);
   const [inlinePrompt, setInlinePrompt] = useState(defaultPrompt);
-  const [inlineStyle, setInlineStyle] = useState<string>('System Architecture Diagram');
+  const [inlineStyle, setInlineStyle] = useState<string>(
+    targetSlide?.visualStyle || 'System Architecture Diagram'
+  );
   const [isGeneratingInline, setIsGeneratingInline] = useState(false);
   const [customGeneratedUrl, setCustomGeneratedUrl] = useState<string | null>(null);
 
@@ -69,17 +76,44 @@ export function EditableImage({
   // Reset local override if slide changes
   useEffect(() => {
     setCustomGeneratedUrl(null);
-  }, [slideId]);
+    if (targetSlide?.visualStyle) {
+      setInlineStyle(targetSlide.visualStyle);
+    }
+  }, [slideId, targetSlide?.visualStyle]);
+
+  const hasCustomImage =
+    Boolean(customGeneratedUrl) ||
+    Boolean(targetSlide?.isCustomImage && image) ||
+    Boolean(
+      image &&
+        (image.startsWith('data:image/jpeg') ||
+          image.startsWith('data:image/jpg') ||
+          image.startsWith('data:image/webp') ||
+          image.startsWith('http://') ||
+          image.startsWith('https://'))
+    );
 
   const resolvedImageSrc =
     customGeneratedUrl ||
-    (image && !image.startsWith('data:image/svg+xml') && image.startsWith('data:image/jpeg')
+    (hasCustomImage && image
       ? image
       : generateProceduralSlideImage(
           inlinePrompt || defaultPrompt,
           selectedTemplate,
           inlineStyle
         ));
+
+  const dynamicSvgMarkup = !hasCustomImage
+    ? buildDynamicSlideSvgMarkup(
+        {
+          ...(targetSlide || { id: slideId, title: topic, content: [] }),
+          imagePrompt: inlinePrompt || defaultPrompt,
+          visualStyle: inlineStyle,
+        },
+        selectedTemplate,
+        slideIndex
+      )
+    : '';
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -161,7 +195,7 @@ export function EditableImage({
         >
           <IconComponent className="w-1/3 h-1/3 text-[#2563EB] opacity-85" />
         </div>
-      ) : (
+      ) : hasCustomImage ? (
         <img
           src={resolvedImageSrc}
           alt={cleanCaption}
@@ -178,15 +212,24 @@ export function EditableImage({
           }}
           className="w-full h-full object-cover transition-transform duration-500 group-hover/image:scale-[1.02]"
         />
+      ) : (
+        <div
+          className="w-full h-full [&>svg]:w-full [&>svg]:h-full [&>svg]:object-cover transition-transform duration-500 group-hover/image:scale-[1.02]"
+          dangerouslySetInnerHTML={{ __html: dynamicSvgMarkup }}
+        />
       )}
 
       {/* Top-Right Studio Controls + Bottom-Left Unclipped Caption Pill */}
       {!showInlineStudio && (
         <>
           {/* Top-right action bar: AI Prompt & AI Image Studio */}
-          <div className="absolute top-3.5 right-3.5 z-20 flex items-center gap-2 max-w-[90%]">
+          <div
+            data-export-ignore="true"
+            className="absolute top-3.5 right-3.5 z-20 flex items-center gap-2 max-w-[90%]"
+          >
             <button
               type="button"
+              data-export-ignore="true"
               onClick={() => setShowInlineStudio(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 hover:bg-[#2563EB] text-[#152036] hover:text-white border border-slate-200/90 shadow-lg text-[11px] font-semibold transition-all cursor-pointer backdrop-blur-md whitespace-nowrap shrink-0"
               title="Edit AI Image Prompt & Style"
@@ -197,6 +240,7 @@ export function EditableImage({
 
             <button
               type="button"
+              data-export-ignore="true"
               onClick={() => setShowAIModal(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#152036]/90 hover:bg-[#2563EB] text-white border border-white/20 shadow-lg text-[11px] font-semibold transition-all cursor-pointer backdrop-blur-md whitespace-nowrap shrink-0"
               title="Open Full AI Image Studio"
@@ -206,8 +250,9 @@ export function EditableImage({
             </button>
           </div>
 
-          {/* Bottom-Left Image Caption Pill — Strictly contained, max-w-[85%], truncate, rounded border, backdrop-blur */}
+          {/* Bottom-Left Image Caption Pill — Editor-only interactive Click to Edit badge */}
           <div
+            data-export-ignore="true"
             onClick={() => setShowInlineStudio(true)}
             role="button"
             tabIndex={0}
@@ -221,9 +266,10 @@ export function EditableImage({
             }`}
             title="Click to customize visual prompt or style"
           >
-            <div className="flex items-center gap-2 mb-0.5 min-w-0">
+            <div data-export-ignore="true" className="flex items-center gap-2 mb-0.5 min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
               <span
+                data-export-ignore="true"
                 className={`text-[10px] font-mono font-bold uppercase tracking-wider truncate ${
                   theme.isDark ? 'text-[#38BDF8]' : 'text-[#2563EB]'
                 }`}
@@ -241,9 +287,13 @@ export function EditableImage({
           </div>
 
           {/* Hover Quick Action Bar at Top-Left */}
-          <div className="absolute top-3.5 left-3.5 z-20 opacity-0 group-hover/image:opacity-100 transition-opacity duration-200 flex items-center gap-1.5">
+          <div
+            data-export-ignore="true"
+            className="absolute top-3.5 left-3.5 z-20 opacity-0 group-hover/image:opacity-100 transition-opacity duration-200 flex items-center gap-1.5"
+          >
             <button
               type="button"
+              data-export-ignore="true"
               onClick={() => setShowStockSearch(true)}
               className="flex items-center gap-1.5 bg-white/95 hover:bg-white px-2.5 py-1.5 rounded-xl text-[#152036] border border-slate-200 shadow-md transition-all text-[11px] font-semibold cursor-pointer whitespace-nowrap"
             >
@@ -251,7 +301,10 @@ export function EditableImage({
               <span>Library</span>
             </button>
 
-            <label className="flex items-center gap-1.5 bg-white/95 hover:bg-white px-2.5 py-1.5 rounded-xl text-[#152036] border border-slate-200 shadow-md transition-all cursor-pointer text-[11px] font-semibold whitespace-nowrap">
+            <label
+              data-export-ignore="true"
+              className="flex items-center gap-1.5 bg-white/95 hover:bg-white px-2.5 py-1.5 rounded-xl text-[#152036] border border-slate-200 shadow-md transition-all cursor-pointer text-[11px] font-semibold whitespace-nowrap"
+            >
               <Upload className="w-3 h-3 text-[#10B981]" />
               <span>Upload</span>
               <input
@@ -268,6 +321,7 @@ export function EditableImage({
       {/* INLINE AI IMAGE PROMPT STUDIO OVERLAY */}
       {showInlineStudio && (
         <div
+          data-export-ignore="true"
           className="absolute inset-0 z-30 bg-white/98 backdrop-blur-xl p-5 flex flex-col justify-between text-[#152036] animate-fade-in overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >

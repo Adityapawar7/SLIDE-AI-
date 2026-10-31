@@ -1,5 +1,6 @@
 export interface Theme {
   color: string;
+  bgHex: string;
   accentGradient: string;
   cardClass: string;
   font: string;
@@ -19,6 +20,7 @@ export interface Theme {
 export const themes: Record<string, Theme> = {
   aurora: {
     color: 'from-[#0B041D] via-[#15082E] to-[#091526]',
+    bgHex: '#0D0221',
     accentGradient: 'from-[#7B2FF7] to-[#00A3FF]',
     cardClass: 'glass-aurora',
     font: "'Plus Jakarta Sans', 'Inter', sans-serif",
@@ -36,6 +38,7 @@ export const themes: Record<string, Theme> = {
   },
   royale: {
     color: 'from-[#08080A] via-[#121217] to-[#0A0908]',
+    bgHex: '#08080A',
     accentGradient: 'from-[#D4A843] to-[#9A7020]',
     cardClass: 'obsidian-card',
     font: "'Playfair Display', Georgia, serif",
@@ -53,6 +56,7 @@ export const themes: Record<string, Theme> = {
   },
   editorial: {
     color: 'from-[#F7F4EE] via-[#F2EDE2] to-[#EAE3D5]',
+    bgHex: '#F5F0E8',
     accentGradient: 'from-[#9A3412] to-[#1C1917]',
     cardClass: 'glass-light-slide',
     font: "'Playfair Display', Georgia, serif",
@@ -70,6 +74,7 @@ export const themes: Record<string, Theme> = {
   },
   ocean: {
     color: 'from-[#020B16] via-[#041C38] to-[#020B16]',
+    bgHex: '#0A101D',
     accentGradient: 'from-[#00B4D8] to-[#2563EB]',
     cardClass: 'glass',
     font: "'Plus Jakarta Sans', 'Inter', sans-serif",
@@ -87,6 +92,7 @@ export const themes: Record<string, Theme> = {
   },
   paper: {
     color: 'from-[#F6F0E6] via-[#EFE7DA] to-[#E6DCCA]',
+    bgHex: '#F4EDE4',
     accentGradient: 'from-[#7C3F1D] to-[#3D2B1F]',
     cardClass: 'glass-light-slide',
     font: "'Playfair Display', Georgia, serif",
@@ -104,6 +110,7 @@ export const themes: Record<string, Theme> = {
   },
   holo: {
     color: 'from-[#06060F] via-[#110926] to-[#050814]',
+    bgHex: '#030308',
     accentGradient: 'from-[#FF0080] to-[#7928CA]',
     cardClass: 'glass',
     font: "'Plus Jakarta Sans', 'Inter', sans-serif",
@@ -121,6 +128,7 @@ export const themes: Record<string, Theme> = {
   },
   cinema: {
     color: 'from-[#090204] via-[#1A040B] to-[#070106]',
+    bgHex: '#050005',
     accentGradient: 'from-[#DC143C] to-[#9F1239]',
     cardClass: 'glass',
     font: "'Playfair Display', Georgia, serif",
@@ -138,6 +146,7 @@ export const themes: Record<string, Theme> = {
   },
   arctic: {
     color: 'from-[#F8FAFC] via-[#F1F5F9] to-[#EFF6FF]',
+    bgHex: '#F8FAFC',
     accentGradient: 'from-[#0055CC] to-[#00A3FF]',
     cardClass: 'glass-light-slide',
     font: "'Plus Jakarta Sans', 'Inter', sans-serif",
@@ -155,6 +164,7 @@ export const themes: Record<string, Theme> = {
   },
   dusk: {
     color: 'from-[#180C02] via-[#281104] to-[#160B1D]',
+    bgHex: '#1A0D00',
     accentGradient: 'from-[#E8720C] to-[#B45309]',
     cardClass: 'glass',
     font: "'Plus Jakarta Sans', 'Inter', sans-serif",
