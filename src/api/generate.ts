@@ -355,9 +355,9 @@ export function buildDomainGroundedOutline(params: {
       title: `Why ${coreSubject} Reached an Inflection Point`,
       layoutType: 'KPI_GRID',
       keyPoints: [
-        `42% Cycle Compression — Teams adopting ${coreSubject} cut manual iteration time from weeks to hours (Industry Workflow Study)`,
-        `2.7x Output Consistency — Standardized prompting and validation pipelines reduce revision loops across deliverables`,
-        `78% Stakeholder Adoption — Intuitive interfaces lower the technical barrier for ${audience.toLowerCase()}`,
+        `42% Cycle Compression: Teams adopting ${coreSubject} cut manual iteration time from weeks to hours (Industry Workflow Study)`,
+        `2.7x Output Consistency: Standardized prompting and validation pipelines reduce revision loops across deliverables`,
+        `78% Stakeholder Adoption: Intuitive interfaces lower the technical barrier for ${audience.toLowerCase()}`,
       ],
       visualConcept: `Three high-contrast quantitative benchmark cards highlighting cycle time, quality consistency, and adoption rate`,
     },
@@ -376,7 +376,7 @@ export function buildDomainGroundedOutline(params: {
       layoutType: 'DATA_CHART',
       keyPoints: [
         `Measured throughput gains across four maturity stages: Baseline Manual, Assisted Drafting, Agentic Scoping, and Full Workflow Integration`,
-        `Highest leverage occurs when ${coreSubject} is paired with explicit scoping and structured output schemas`,
+        `Strongest gains occur when ${coreSubject} is paired with explicit scoping and structured output schemas`,
         `Sustained quality improvement verified across cross-functional production cohorts`,
       ],
       visualConcept: `Comparative bar/area telemetry chart tracking productivity index from Baseline (32) to Full Agentic Workflow (168)`,
@@ -414,7 +414,7 @@ export function buildDomainGroundedOutline(params: {
       title: ` High-Impact Use Cases for ${audience}`,
       layoutType: 'SPLIT_VISUAL',
       keyPoints: [
-        `Strategic Briefings & Board Decks: Transform raw research memos into structured executive narratives in minutes`,
+        `Strategic Briefings & Board Decks: Transform raw research memos into structured executive narratives`,
         `Technical & Product Enablement: Standardize architecture reviews, rollout guides, and onboarding documentation`,
         `Client & Investor Proposals: Tailor messaging and quantitative proof points to specific decision-maker priorities`,
       ],
@@ -424,9 +424,9 @@ export function buildDomainGroundedOutline(params: {
       title: `Evaluation Criteria & Quality Guardrails`,
       layoutType: 'KPI_GRID',
       keyPoints: [
-        `< 1.8s Interactive Latency — Responsive stage transitions keep creators in flow during outline and slide refinement`,
-        `100% Schema Compliance — Strict structured generation prevents broken layouts or malformed visual blocks`,
-        `Zero Lock-In Export — Full fidelity preservation across 16:9 widescreen web views and editable PPTX decks`,
+        `< 1.8s Interactive Latency: Responsive stage transitions keep creators in flow during outline and slide refinement`,
+        `100% Schema Compliance: Strict structured generation prevents broken layouts or malformed visual blocks`,
+        `Zero Lock-In Export: Full fidelity preservation across 16:9 widescreen web views and editable PPTX decks`,
       ],
       visualConcept: `Governance and quality scorecard displaying latency, schema reliability, and export fidelity metrics`,
     },
@@ -500,7 +500,7 @@ export function buildDomainGroundedOutline(params: {
   };
 }
 
-function enrichSlidesWithVisuals(slides: any[], template: string = 'editorial') {
+function enrichSlidesWithVisuals(slides: any[], template: string = 'aesthetics') {
   return slides.map((slide, idx) => {
     const safeId = typeof slide.id === 'number' ? slide.id : idx + 1;
     const needsVisual =
@@ -510,7 +510,7 @@ function enrichSlidesWithVisuals(slides: any[], template: string = 'editorial') 
     if (needsVisual && (!slide.image || slide.image.startsWith('data:image/svg+xml'))) {
       const prompt =
         slide.imagePrompt ||
-        `${slide.title || 'Architectural Visual'} — ${
+        `${slide.title || 'Architectural Visual'}: ${
           Array.isArray(slide.content) && typeof slide.content[0] === 'string'
             ? slide.content[0]
             : '16:9 Studio Visual'
@@ -649,7 +649,7 @@ export async function generatePresentationOutline(params: {
 export function mapStructuredSlideToStoreSlide(
   rawSlide: Partial<StructuredDeckSlide> & Record<string, any>,
   idx: number,
-  template: string = 'editorial'
+  template: string = 'aesthetics'
 ) {
   const stepNum = String(idx + 1).padStart(2, '0');
   const agenticLayout = String(rawSlide.layout || '').toUpperCase() as AgenticLayoutType;
@@ -700,7 +700,7 @@ export function mapStructuredSlideToStoreSlide(
       slideLayout = 'kpi-cards';
       if (metrics.length > 0) {
         finalContent = metrics.map(
-          (m) => `${m.value} · ${m.label} — ${m.context || 'Validated domain benchmark'}`
+          (m) => `${m.value} · ${m.label}: ${m.context || 'Validated domain benchmark'}`
         );
       }
       break;
@@ -767,7 +767,7 @@ export function mapStructuredSlideToStoreSlide(
     rawSlide.takeaway ||
     rawSlide.callout ||
     (slideType !== 'title' && finalContent[0]
-      ? `Takeaway — ${finalContent[0].replace(/^(?:0?\d+[\s.·:-]+)+/, '').slice(0, 130)}`
+      ? `Takeaway: ${finalContent[0].replace(/^(?:0?\d+[\s.·:-]+)+/, '').slice(0, 130)}`
       : undefined);
 
   const imagePrompt =
@@ -812,7 +812,7 @@ export function synthesizeDeckFromOutlinePlan(params: {
   const audience = params.audience || 'Executive Stakeholders';
   const angle = params.angle || 'Strategic Overview & Adoption Roadmap';
   const depth = params.deckDepth || (params.outline?.length ?? 8);
-  const template = params.template || 'editorial';
+  const template = params.template || 'aesthetics';
 
   const plan =
     Array.isArray(params.outline) && params.outline.length > 0
@@ -897,7 +897,7 @@ export function synthesizeDeckFromOutlinePlan(params: {
       .filter(Boolean)
       .join(' ');
 
-    const imagePrompt = `${item.visualConcept || item.title} — tailored to the ${template} color palette, clean architectural composition, 16:9 widescreen studio render`;
+    const imagePrompt = `${item.visualConcept || item.title}: tailored to the ${template} color palette, clean architectural composition, 16:9 widescreen studio render`;
 
     return {
       slideNumber: idx + 1,
@@ -1060,7 +1060,7 @@ export function synthesizeBespokePresentation(
     audience: tone === 'technical' ? 'Technical Builders' : 'Executive Stakeholders',
     angle: suggestedAngles[0],
     deckDepth: slideCount,
-    template: 'editorial',
+    template: 'aesthetics',
     model,
     description,
   });
@@ -1104,7 +1104,7 @@ export async function refineSpeakerNotes(
   const cleanTopic = (topic || 'our strategic initiative').trim();
 
   if (!base) {
-    return `[Pacing: Measured & Confident] Let's focus on "${cleanTitle}" as a core pillar of ${cleanTopic}. Notice how the spatial layout highlights our primary value driver—giving stakeholders immediate clarity on both near-term execution and long-term impact. [Pause for emphasis before transitioning to the next slide.]`;
+    return `[Pacing: Measured & Confident] Let's focus on "${cleanTitle}" as a core pillar of ${cleanTopic}. Notice how the spatial layout highlights our primary value driver, giving stakeholders immediate clarity on both near-term execution and long-term impact. [Pause for emphasis before transitioning to the next slide.]`;
   }
 
   if (base.includes('[Executive Cue:')) {
@@ -1164,8 +1164,8 @@ export async function rewriteSlideContent(
         if (!text) return text;
         const stripped = text.replace(/^[•\-*]\s*/, '');
         const capitalized = stripped.charAt(0).toUpperCase() + stripped.slice(1);
-        if (idx === 0 && !capitalized.includes('—') && capitalized.length < 95) {
-          return `${capitalized} — driving measurable velocity and operational clarity.`;
+        if (idx === 0 && !capitalized.includes(':') && capitalized.length < 95) {
+          return `${capitalized}: driving measurable velocity and operational clarity.`;
         }
         return capitalized;
       })
@@ -1247,7 +1247,7 @@ export async function generateAIImage(options: GenerateImageOptions): Promise<Ge
   const cleanPrompt = (options.prompt || 'System Architecture & Visual Flow').trim();
   const style = options.style || '3D Isometric Render';
   const aspectRatio = options.aspectRatio || '16:9';
-  const theme = options.theme || 'editorial';
+  const theme = options.theme || 'aesthetics';
 
   try {
     const response = await fetchWithStrictTimeout(
@@ -1793,7 +1793,7 @@ export function runSlideCopilotTransform(
       const clean = s.replace(/^[•\-*]\s*/, '');
       if (idx === 0) return `Defensible moat & category leadership: ${clean}`;
       if (idx === 1) return `Capital-efficient expansion: ${clean} driving sustained enterprise retention`;
-      return `Compounding unit economics: ${clean} with scalable operating leverage`;
+      return `Compounding unit economics: ${clean} with scalable operating margins`;
     });
     return {
       title: investorTitle,
@@ -1824,10 +1824,10 @@ export function runSlideCopilotTransform(
 
   if (action === 'metrics') {
     const metricPrefixes = [
-      '42% Cycle Compression — ',
-      '2.7x Throughput Gain — ',
-      '78% Stakeholder Adoption — ',
-      '< 1.8s Response Latency — ',
+      '42% Cycle Compression: ',
+      '2.7x Throughput Gain: ',
+      '78% Stakeholder Adoption: ',
+      '< 1.8s Response Latency: ',
     ];
     const metricBullets = safeStrings.map((s, idx) => {
       const clean = s.replace(/^[•\-*]\s*/, '');

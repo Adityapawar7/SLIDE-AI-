@@ -1,183 +1,71 @@
+import { AESTHETICS_THEME } from '@/constants/themes';
+
 export interface Theme {
-  color: string;
+  id: 'aesthetics';
+  label: string;
+  subtitle: string;
+  description: string;
+  bg: string;
   bgHex: string;
-  accentGradient: string;
-  cardClass: string;
-  font: string;
-  pattern: string;
+  bgAltHex: string;
+  bgContrastHex: string;
+  surfaceCardHex: string;
+  surfaceTintedHex: string;
+  borderHex: string;
   accent: string;
+  accentSecondary: string;
+  accentYellow: string;
+  accentGradient: string;
+  color: string;
+  text: string;
   titleColor: string;
   bodyColor: string;
   mutedColor: string;
-  borderColor: string;
-  badgeBg: string;
-  badgeText: string;
-  surfaceBg: string;
-  hoverBg: string;
+  cardBg: string;
+  border: string;
+  cardClass: string;
+  pillClass: string;
+  font: string;
+  headingWeight: string;
+  bodyWeight: string;
   isDark: boolean;
 }
 
-export const themes: Record<string, Theme> = {
-  aurora: {
-    color: 'from-[#0B041D] via-[#15082E] to-[#091526]',
-    bgHex: '#0D0221',
-    accentGradient: 'from-[#7B2FF7] to-[#00A3FF]',
-    cardClass: 'glass-aurora',
-    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
-    pattern: 'pattern-grain',
-    accent: '#00A3FF',
-    titleColor: 'text-white',
-    bodyColor: 'text-slate-100',
-    mutedColor: 'text-slate-300',
-    borderColor: 'border-white/20',
-    badgeBg: 'bg-white/12 border-white/20',
-    badgeText: 'text-white',
-    surfaceBg: 'bg-slate-900/75',
-    hoverBg: 'hover:bg-white/15',
-    isDark: true,
-  },
-  royale: {
-    color: 'from-[#08080A] via-[#121217] to-[#0A0908]',
-    bgHex: '#08080A',
-    accentGradient: 'from-[#D4A843] to-[#9A7020]',
-    cardClass: 'obsidian-card',
-    font: "'Playfair Display', Georgia, serif",
-    pattern: 'none',
-    accent: '#D4A843',
-    titleColor: 'text-[#FAF3E0]',
-    bodyColor: 'text-[#F0E4C8]',
-    mutedColor: 'text-[#D0C098]',
-    borderColor: 'border-[#D4A843]/35',
-    badgeBg: 'bg-[#D4A843]/15 border-[#D4A843]/40',
-    badgeText: 'text-[#FAF3E0]',
-    surfaceBg: 'bg-[#14141A]/90',
-    hoverBg: 'hover:bg-[#D4A843]/20',
-    isDark: true,
-  },
-  editorial: {
-    color: 'from-[#F7F4EE] via-[#F2EDE2] to-[#EAE3D5]',
-    bgHex: '#F5F0E8',
-    accentGradient: 'from-[#9A3412] to-[#1C1917]',
-    cardClass: 'glass-light-slide',
-    font: "'Playfair Display', Georgia, serif",
-    pattern: 'pattern-academic',
-    accent: '#9A3412',
-    titleColor: 'text-[#151515]',
-    bodyColor: 'text-[#262626]',
-    mutedColor: 'text-[#57534E]',
-    borderColor: 'border-[#1C1917]/15',
-    badgeBg: 'bg-[#1C1917]/8 border-[#1C1917]/20',
-    badgeText: 'text-[#151515]',
-    surfaceBg: 'bg-white/92',
-    hoverBg: 'hover:bg-[#1C1917]/8',
-    isDark: false,
-  },
-  ocean: {
-    color: 'from-[#020B16] via-[#041C38] to-[#020B16]',
-    bgHex: '#0A101D',
-    accentGradient: 'from-[#00B4D8] to-[#2563EB]',
-    cardClass: 'glass',
-    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
-    pattern: 'none',
-    accent: '#00FFC8',
-    titleColor: 'text-white',
-    bodyColor: 'text-slate-100',
-    mutedColor: 'text-cyan-200/80',
-    borderColor: 'border-cyan-400/25',
-    badgeBg: 'bg-cyan-500/15 border-cyan-400/30',
-    badgeText: 'text-cyan-100',
-    surfaceBg: 'bg-[#041830]/85',
-    hoverBg: 'hover:bg-cyan-500/20',
-    isDark: true,
-  },
-  paper: {
-    color: 'from-[#F6F0E6] via-[#EFE7DA] to-[#E6DCCA]',
-    bgHex: '#F4EDE4',
-    accentGradient: 'from-[#7C3F1D] to-[#3D2B1F]',
-    cardClass: 'glass-light-slide',
-    font: "'Playfair Display', Georgia, serif",
-    pattern: 'none',
-    accent: '#7C3F1D',
-    titleColor: 'text-[#231710]',
-    bodyColor: 'text-[#36251B]',
-    mutedColor: 'text-[#614838]',
-    borderColor: 'border-[#3D2B1F]/18',
-    badgeBg: 'bg-[#3D2B1F]/10 border-[#3D2B1F]/25',
-    badgeText: 'text-[#231710]',
-    surfaceBg: 'bg-[#FFFDF9]/92',
-    hoverBg: 'hover:bg-[#3D2B1F]/10',
-    isDark: false,
-  },
-  holo: {
-    color: 'from-[#06060F] via-[#110926] to-[#050814]',
-    bgHex: '#030308',
-    accentGradient: 'from-[#FF0080] to-[#7928CA]',
-    cardClass: 'glass',
-    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
-    pattern: 'pattern-holographic',
-    accent: '#FF0080',
-    titleColor: 'text-white',
-    bodyColor: 'text-slate-100',
-    mutedColor: 'text-pink-200/80',
-    borderColor: 'border-white/20',
-    badgeBg: 'bg-white/12 border-white/25',
-    badgeText: 'text-white',
-    surfaceBg: 'bg-slate-900/80',
-    hoverBg: 'hover:bg-white/15',
-    isDark: true,
-  },
-  cinema: {
-    color: 'from-[#090204] via-[#1A040B] to-[#070106]',
-    bgHex: '#050005',
-    accentGradient: 'from-[#DC143C] to-[#9F1239]',
-    cardClass: 'glass',
-    font: "'Playfair Display', Georgia, serif",
-    pattern: 'none',
-    accent: '#DC143C',
-    titleColor: 'text-white',
-    bodyColor: 'text-slate-100',
-    mutedColor: 'text-rose-200/80',
-    borderColor: 'border-rose-500/30',
-    badgeBg: 'bg-rose-500/15 border-rose-400/30',
-    badgeText: 'text-rose-100',
-    surfaceBg: 'bg-[#160409]/85',
-    hoverBg: 'hover:bg-rose-500/20',
-    isDark: true,
-  },
-  arctic: {
-    color: 'from-[#F8FAFC] via-[#F1F5F9] to-[#EFF6FF]',
-    bgHex: '#F8FAFC',
-    accentGradient: 'from-[#0055CC] to-[#00A3FF]',
-    cardClass: 'glass-light-slide',
-    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
-    pattern: 'pattern-grid-blue',
-    accent: '#0055CC',
-    titleColor: 'text-[#0F172A]',
-    bodyColor: 'text-[#1E293B]',
-    mutedColor: 'text-[#475569]',
-    borderColor: 'border-slate-300/90',
-    badgeBg: 'bg-blue-50 border-blue-200',
-    badgeText: 'text-[#0055CC]',
-    surfaceBg: 'bg-white/95',
-    hoverBg: 'hover:bg-blue-50/80',
-    isDark: false,
-  },
-  dusk: {
-    color: 'from-[#180C02] via-[#281104] to-[#160B1D]',
-    bgHex: '#1A0D00',
-    accentGradient: 'from-[#E8720C] to-[#B45309]',
-    cardClass: 'glass',
-    font: "'Plus Jakarta Sans', 'Inter', sans-serif",
-    pattern: 'none',
-    accent: '#E8720C',
-    titleColor: 'text-white',
-    bodyColor: 'text-amber-50',
-    mutedColor: 'text-amber-200/80',
-    borderColor: 'border-amber-500/30',
-    badgeBg: 'bg-amber-500/15 border-amber-400/30',
-    badgeText: 'text-amber-100',
-    surfaceBg: 'bg-[#211005]/85',
-    hoverBg: 'hover:bg-amber-500/20',
-    isDark: true,
-  },
+export const aestheticsSlideTheme: Theme = {
+  id: 'aesthetics',
+  label: AESTHETICS_THEME.label,
+  subtitle: AESTHETICS_THEME.subtitle,
+  description: AESTHETICS_THEME.description,
+  bg: 'bg-[#FAF6EF]',
+  bgHex: AESTHETICS_THEME.palette.background,
+  bgAltHex: AESTHETICS_THEME.palette.backgroundAlt,
+  bgContrastHex: AESTHETICS_THEME.palette.backgroundContrast,
+  surfaceCardHex: AESTHETICS_THEME.palette.surfaceCard,
+  surfaceTintedHex: AESTHETICS_THEME.palette.surfaceTinted,
+  borderHex: AESTHETICS_THEME.palette.border,
+  accent: AESTHETICS_THEME.palette.accentPrimary,
+  accentSecondary: AESTHETICS_THEME.palette.accentSecondary,
+  accentYellow: AESTHETICS_THEME.palette.accentYellow,
+  accentGradient: 'from-[#FA541C] to-[#FFA940]',
+  color: 'from-[#FA541C] to-[#FFA940]',
+  text: 'text-[#1C1917]',
+  titleColor: 'text-[#1C1917]',
+  bodyColor: 'text-[#1C1917]',
+  mutedColor: 'text-[#78716C]',
+  cardBg: 'bg-[#FFFFFF] shadow-sm',
+  border: 'border-[#F0E6D8]',
+  cardClass: 'bg-[#FFFFFF] border border-[#F0E6D8] rounded-2xl shadow-sm',
+  pillClass: 'bg-[#FFF0E6] text-[#FA541C] border border-[#FFA940]/40 rounded-full',
+  font: 'Plus Jakarta Sans, sans-serif',
+  headingWeight: '800',
+  bodyWeight: '400',
+  isDark: false,
 };
+
+export const themes: Record<string, Theme> = {
+  aesthetics: aestheticsSlideTheme,
+};
+
+export function getSlideTheme(_templateId?: string): Theme {
+  return aestheticsSlideTheme;
+}

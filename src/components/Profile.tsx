@@ -160,7 +160,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
   const [orgInput, setOrgInput] = useState(user?.organization || 'SlideAI Workspace');
   const [defaultToneInput, setDefaultToneInput] = useState(user?.defaultTone || 'executive');
   const [defaultThemeInput, setDefaultThemeInput] = useState(
-    user?.defaultTheme || selectedTemplate || 'startup'
+    user?.defaultTheme || selectedTemplate || 'aesthetics'
   );
 
   useEffect(() => {
@@ -170,7 +170,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
       setRoleInput(user.role || 'Product & Strategy Lead');
       setOrgInput(user.organization || 'SlideAI Workspace');
       setDefaultToneInput(user.defaultTone || 'executive');
-      setDefaultThemeInput(user.defaultTheme || selectedTemplate || 'startup');
+      setDefaultThemeInput(user.defaultTheme || selectedTemplate || 'aesthetics');
     }
   }, [user, selectedTemplate]);
 
@@ -391,12 +391,12 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#152036] relative overflow-x-hidden font-sans pb-24">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#152036] relative overflow-x-hidden font-sans pb-24">
       <CursorRing />
       <div className="fixed inset-0 architectural-grid pointer-events-none z-0 opacity-60" />
 
       {/* Top Editorial Navigation Header */}
-      <header className="sticky top-0 z-30 bg-[#FAF8F5]/90 backdrop-blur-xl border-b border-slate-200/80">
+      <header className="sticky top-0 z-30 bg-[#F8FAFC]/90 backdrop-blur-xl border-b border-slate-200/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -442,7 +442,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
         <section className="bg-white rounded-3xl border border-slate-200/90 shadow-[0_12px_36px_-12px_rgba(21,32,54,0.06)] p-6 sm:p-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-              <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-slate-200 bg-[#F2F6F5] shrink-0 shadow-xs">
+              <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-slate-200 bg-[#F8FAFC] shrink-0 shadow-xs">
                 <img
                   src={
                     user.avatar ||
@@ -502,7 +502,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
               <button
                 type="button"
                 onClick={() => setIsBrandKitModalOpen(true)}
-                className="px-4 py-2.5 rounded-full bg-[#F2F6F5] hover:bg-blue-50 border border-slate-200/90 text-xs font-semibold text-[#152036] hover:text-[#2563EB] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-full bg-[#F8FAFC] hover:bg-blue-50 border border-slate-200/90 text-xs font-semibold text-[#152036] hover:text-[#2563EB] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Palette className="w-3.5 h-3.5 text-[#2563EB]" />
                 <span>Brand Kit</span>
@@ -510,7 +510,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
               <button
                 type="button"
                 onClick={() => setActiveTab('edit-profile')}
-                className="px-4 py-2.5 rounded-full bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-full bg-[#F8FAFC] hover:bg-slate-200/70 border border-slate-200/90 text-xs font-semibold text-[#152036] transition-colors cursor-pointer"
               >
                 Edit Profile
               </button>
@@ -519,7 +519,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
 
           {/* 4 Real Workspace Metrics */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 pt-6 border-t border-slate-100">
-            <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80">
+            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
                 <span>Saved Decks</span>
                 <FolderOpen className="w-4 h-4 text-[#2563EB]" />
@@ -532,7 +532,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80">
+            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
                 <span>Total Slides Created</span>
                 <Layers className="w-4 h-4 text-[#10B981]" />
@@ -545,7 +545,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80">
+            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
                 <span>Current Default Theme</span>
                 <Palette className="w-4 h-4 text-[#2563EB]" />
@@ -558,7 +558,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80">
+            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
                 <span>Account Plan</span>
                 <CreditCard className="w-4 h-4 text-[#2563EB]" />
@@ -625,7 +625,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[#152036] text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-[#FAF8F5] hover:text-[#152036]'
+                      : 'text-slate-600 hover:bg-[#F8FAFC] hover:text-[#152036]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -691,13 +691,13 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                         placeholder="Filter saved decks..."
                         value={deckSearch}
                         onChange={(e) => setDeckSearch(e.target.value)}
-                        className="pl-9 h-9 bg-[#FAF8F5] border-slate-200 text-xs rounded-xl"
+                        className="pl-9 h-9 bg-[#F8FAFC] border-slate-200 text-xs rounded-xl"
                       />
                     </div>
                   </div>
 
                   {filteredDecks.length === 0 ? (
-                    <div className="text-center py-14 px-4 rounded-2xl bg-[#FAF8F5] border border-dashed border-slate-200 space-y-3">
+                    <div className="text-center py-14 px-4 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-200 space-y-3">
                       <FolderOpen className="w-8 h-8 text-slate-400 mx-auto" />
                       <div className="space-y-1">
                         <h3 className="text-sm font-semibold text-[#152036]">
@@ -737,7 +737,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                         return (
                           <div
                             key={deck.id}
-                            className="group rounded-2xl border border-slate-200/90 bg-[#FAF8F5]/60 hover:bg-white hover:border-slate-300 p-5 flex flex-col justify-between gap-4 transition-all shadow-2xs"
+                            className="group rounded-2xl border border-slate-200/90 bg-[#F8FAFC]/60 hover:bg-white hover:border-slate-300 p-5 flex flex-col justify-between gap-4 transition-all shadow-2xs"
                           >
                             <div className="space-y-2.5">
                               <div className="flex items-center justify-between gap-2">
@@ -878,7 +878,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 space-y-1">
+                    <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 space-y-1">
                       <span className="text-[11px] text-slate-500">Organization Name</span>
                       <div className="text-base font-bold text-[#152036]">
                         {brandKit.companyName}
@@ -888,7 +888,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                       </span>
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 space-y-2">
+                    <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 space-y-2">
                       <span className="text-[11px] text-slate-500">Brand Hex Tokens</span>
                       <div className="flex items-center gap-3">
                         <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold">
@@ -908,7 +908,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 space-y-1">
+                    <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 space-y-1">
                       <span className="text-[11px] text-slate-500">Typography Pairing</span>
                       <div className="text-xs font-semibold text-[#152036] truncate">
                         {brandKit.headingFont.split(',')[0]}
@@ -919,7 +919,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80">
+                  <div className="flex items-center justify-between p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
                     <div>
                       <div className="text-xs font-semibold text-[#152036]">
                         Toggle Brand Watermark on All Presentations
@@ -972,7 +972,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                   </div>
 
                   {/* Portable JSON Workspace Backup */}
-                  <div className="p-5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <h3 className="text-sm font-semibold text-[#152036]">
                         Portable Workspace Snapshot (.JSON)
@@ -1037,7 +1037,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                             }))
                           }
                           placeholder="https://xyzcompany.supabase.co"
-                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-10 text-xs font-mono"
+                          className="bg-[#F8FAFC] border-slate-200 rounded-xl h-10 text-xs font-mono"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -1054,7 +1054,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                             }))
                           }
                           placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-10 text-xs font-mono"
+                          className="bg-[#F8FAFC] border-slate-200 rounded-xl h-10 text-xs font-mono"
                         />
                       </div>
                     </div>
@@ -1106,7 +1106,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           value={nameInput}
                           onChange={(e) => setNameInput(e.target.value)}
                           placeholder="Your full name"
-                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-11 text-sm"
+                          className="bg-[#F8FAFC] border-slate-200 rounded-xl h-11 text-sm"
                         />
                       </div>
 
@@ -1129,7 +1129,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           value={roleInput}
                           onChange={(e) => setRoleInput(e.target.value)}
                           placeholder="e.g., Founder, Product Lead"
-                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-11 text-sm"
+                          className="bg-[#F8FAFC] border-slate-200 rounded-xl h-11 text-sm"
                         />
                       </div>
 
@@ -1140,7 +1140,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           value={orgInput}
                           onChange={(e) => setOrgInput(e.target.value)}
                           placeholder="e.g., Acme Corp"
-                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-11 text-sm"
+                          className="bg-[#F8FAFC] border-slate-200 rounded-xl h-11 text-sm"
                         />
                       </div>
 
@@ -1153,7 +1153,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           value={avatarInput}
                           onChange={(e) => setAvatarInput(e.target.value)}
                           placeholder="https://..."
-                          className="bg-[#FAF8F5] border-slate-200 rounded-xl h-11 text-sm"
+                          className="bg-[#F8FAFC] border-slate-200 rounded-xl h-11 text-sm"
                         />
                       </div>
                     </div>
@@ -1182,7 +1182,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
                                   selected
                                     ? 'bg-blue-50/70 border-[#2563EB] text-[#152036]'
-                                    : 'bg-[#FAF8F5] border-slate-200/90 hover:border-slate-300 text-[#152036]'
+                                    : 'bg-[#F8FAFC] border-slate-200/90 hover:border-slate-300 text-[#152036]'
                                 }`}
                               >
                                 <div className="flex items-center justify-between">
@@ -1211,7 +1211,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                                 className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
                                   selected
                                     ? 'bg-blue-50/80 border-[#2563EB] text-[#152036] font-semibold'
-                                    : 'bg-[#FAF8F5] border-slate-200/80 hover:border-slate-300 text-slate-700'
+                                    : 'bg-[#F8FAFC] border-slate-200/80 hover:border-slate-300 text-slate-700'
                                 }`}
                               >
                                 <span className="text-xs truncate">{tpl.name}</span>
@@ -1288,7 +1288,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           value={currentPassword}
                           onChange={(e) => setCurrentPassword(e.target.value)}
                           placeholder="••••••••"
-                          className="pl-10 bg-[#FAF8F5] border-slate-200 rounded-xl h-11 text-sm"
+                          className="pl-10 bg-[#F8FAFC] border-slate-200 rounded-xl h-11 text-sm"
                         />
                       </div>
                     </div>
@@ -1302,7 +1302,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder="Minimum 4 characters"
-                          className="pl-10 bg-[#FAF8F5] border-slate-200 rounded-xl h-11 text-sm"
+                          className="pl-10 bg-[#F8FAFC] border-slate-200 rounded-xl h-11 text-sm"
                         />
                       </div>
                     </div>
@@ -1318,7 +1318,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           placeholder="Re-enter new password"
-                          className="pl-10 bg-[#FAF8F5] border-slate-200 rounded-xl h-11 text-sm"
+                          className="pl-10 bg-[#F8FAFC] border-slate-200 rounded-xl h-11 text-sm"
                         />
                       </div>
                     </div>
@@ -1375,7 +1375,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                       <button
                         type="button"
                         onClick={onNavigatePricing}
-                        className="px-4 py-2 rounded-full bg-[#FAF8F5] hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-[#2563EB] transition-colors cursor-pointer"
+                        className="px-4 py-2 rounded-full bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-[#2563EB] transition-colors cursor-pointer"
                       >
                         Compare Full Pricing Page →
                       </button>
@@ -1391,7 +1391,7 @@ export function Profile({ onBack, onOpenDeck, onNavigatePricing }: ProfileProps)
                           className={`rounded-2xl p-5 border flex flex-col justify-between transition-all ${
                             isCurrent
                               ? 'bg-blue-50/40 border-2 border-[#2563EB] shadow-xs'
-                              : 'bg-[#FAF8F5] border-slate-200/90'
+                              : 'bg-[#F8FAFC] border-slate-200/90'
                           }`}
                         >
                           <div className="space-y-4">

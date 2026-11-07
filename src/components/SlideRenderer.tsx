@@ -24,7 +24,7 @@ interface SlideRendererProps {
 
 function QuoteSlide({ slide }: { slide: Slide }) {
   const { selectedTemplate, updateSlideTitle, updateSlideContentItem } = useSlideStore();
-  const theme = themes[selectedTemplate] || themes.editorial;
+  const theme = themes[selectedTemplate] || themes.aesthetics;
   const quoteText =
     typeof slide.content[0] === 'string'
       ? slide.content[0]
@@ -36,22 +36,25 @@ function QuoteSlide({ slide }: { slide: Slide }) {
 
   return (
     <div
-      className="p-14 h-full flex flex-col justify-between relative overflow-hidden"
+      className="p-14 h-full flex flex-col justify-between relative overflow-hidden bg-[#FA541C]"
       style={{ fontFamily: theme.font }}
     >
-      <BackgroundDecor selectedTemplate={selectedTemplate} slideId={slide.id} />
+      {/* High-Contrast Section Divider / Editorial Quote Slide */}
+      <BackgroundDecor
+        selectedTemplate={selectedTemplate}
+        slideId={slide.id}
+        variant="contrast"
+      />
 
       <div className="relative z-10 flex items-center gap-3">
-        <div
-          className={`w-10 h-10 rounded-2xl bg-gradient-to-br ${theme.accentGradient} flex items-center justify-center text-white shadow-md`}
-        >
+        <div className="w-10 h-10 rounded-full bg-[#FAF6EF] flex items-center justify-center text-[#FA541C] shadow-sm">
           <Quote className="w-5 h-5" />
         </div>
         <EditableText
           as="span"
-          initialValue={slide.title || 'Guiding Principle'}
+          initialValue={slide.title || '04 · HIGH-CONTRAST SECTION DIVIDER'}
           onSave={(val) => updateSlideTitle(slide.id, val)}
-          className={`text-sm font-mono uppercase tracking-widest font-bold ${theme.mutedColor}`}
+          className="text-xs font-mono uppercase tracking-widest font-extrabold px-3.5 py-1 rounded-full bg-white/20 text-white border border-white/30"
         />
       </div>
 
@@ -60,16 +63,17 @@ function QuoteSlide({ slide }: { slide: Slide }) {
           as="blockquote"
           initialValue={quoteText}
           onSave={(val) => updateSlideContentItem(slide.id, 0, val)}
-          className={`text-4xl md:text-5xl font-bold italic leading-[1.2] tracking-tight ${theme.titleColor}`}
+          style={{ fontWeight: 800 }}
+          className="text-4xl md:text-5xl font-extrabold leading-[1.14] tracking-tight text-white"
         />
       </div>
 
-      <div className="relative z-10 pt-6 border-t border-current/10 flex items-center justify-between">
+      <div className="relative z-10 pt-5 border-t border-white/25 flex items-center justify-between">
         <EditableText
           as="p"
           initialValue={attribution}
           onSave={(val) => updateSlideContentItem(slide.id, 1, val)}
-          className={`text-lg font-semibold ${theme.bodyColor}`}
+          className="text-lg font-bold text-[#FAF6EF]"
         />
       </div>
     </div>
@@ -79,7 +83,7 @@ function QuoteSlide({ slide }: { slide: Slide }) {
 export function SlideRenderer({ slide }: SlideRendererProps) {
   if (!slide || typeof slide !== 'object') {
     return (
-      <div className="w-full h-full flex items-center justify-center p-8 text-on-surface/40 font-mono text-sm">
+      <div className="w-full h-full flex items-center justify-center p-8 text-[#78716C] font-mono text-sm bg-[#FAF6EF]">
         Slide unavailable
       </div>
     );

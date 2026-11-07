@@ -27,28 +27,28 @@ const FONT_PAIRINGS = [
     label: 'Editorial Serif & Sans',
     headingFont: 'Newsreader, Georgia, serif',
     bodyFont: 'Plus Jakarta Sans, sans-serif',
-    sample: 'Aa — Newsreader & Plus Jakarta Sans',
+    sample: 'Aa: Newsreader & Plus Jakarta Sans',
   },
   {
     id: 'executive',
     label: 'Classic Playfair & Inter',
     headingFont: 'Playfair Display, Georgia, serif',
     bodyFont: 'Inter, system-ui, sans-serif',
-    sample: 'Aa — Playfair Display & Inter',
+    sample: 'Aa: Playfair Display & Inter',
   },
   {
     id: 'geometric',
     label: 'Modern Geometric Studio',
     headingFont: 'Plus Jakarta Sans, sans-serif',
     bodyFont: 'Plus Jakarta Sans, sans-serif',
-    sample: 'Aa — Plus Jakarta Sans Geometric',
+    sample: 'Aa: Plus Jakarta Sans Geometric',
   },
   {
     id: 'technical',
     label: 'Technical Architecture & Mono',
     headingFont: 'Inter, system-ui, sans-serif',
     bodyFont: 'JetBrains Mono, monospace',
-    sample: 'Aa — Inter & JetBrains Mono',
+    sample: 'Aa: Inter & JetBrains Mono',
   },
 ];
 
@@ -137,7 +137,7 @@ export function BrandKitModal({ isOpen, onClose }: BrandKitModalProps) {
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
-            className="relative w-full max-w-2xl bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(21,32,54,0.16)] overflow-y-auto max-h-[90vh] font-sans text-[#152036]"
+            className="relative w-full max-w-2xl bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)] overflow-y-auto max-h-[90vh] font-sans text-[#152036]"
           >
             {/* Header */}
             <div className="flex items-center justify-between pb-5 border-b border-slate-100">
@@ -183,7 +183,7 @@ export function BrandKitModal({ isOpen, onClose }: BrandKitModalProps) {
                   onClick={() =>
                     setFormState((prev) => ({ ...prev, enabled: !prev.enabled }))
                   }
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors duration-150 cursor-pointer border ${
                     formState.enabled
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                       : 'bg-white border-slate-200 text-slate-500'
@@ -349,7 +349,7 @@ export function BrandKitModal({ isOpen, onClose }: BrandKitModalProps) {
                             bodyFont: pair.bodyFont,
                           }))
                         }
-                        className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                        className={`p-3.5 rounded-2xl border text-left transition-colors duration-150 cursor-pointer ${
                           isSelected
                             ? 'bg-blue-50/70 border-[#2563EB] text-[#152036]'
                             : 'bg-[#FAF8F5] border-slate-200/90 hover:border-slate-300 text-[#152036]'
@@ -439,7 +439,7 @@ export function BrandKitModal({ isOpen, onClose }: BrandKitModalProps) {
                   <button
                     type="button"
                     onClick={handleSaveAndApplyAll}
-                    className="px-5 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                    className="px-5 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-2 shadow-2xs transition-colors duration-150 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Apply Brand Kit to All Slides</span>

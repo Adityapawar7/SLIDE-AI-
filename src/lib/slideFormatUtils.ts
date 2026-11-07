@@ -41,13 +41,13 @@ export const SLIDEAI_FONT_PAIRS: FontPairConfig[] = [
   },
   {
     id: 'jakarta-modern',
-    name: 'Modern Studio Sans',
-    badge: 'Jakarta + Inter',
-    headingFontCss: "'Plus Jakarta Sans', 'Inter', sans-serif",
-    bodyFontCss: "'Inter', 'Plus Jakarta Sans', sans-serif",
+    name: 'Aesthetics Poster Sans',
+    badge: 'Plus Jakarta Sans 800/400',
+    headingFontCss: 'Plus Jakarta Sans, sans-serif',
+    bodyFontCss: 'Plus Jakarta Sans, sans-serif',
     pptxHeadingFont: 'Trebuchet MS',
     pptxBodyFont: 'Arial',
-    description: 'Clean Silicon Valley product aesthetic with balanced geometric proportions',
+    description: 'Rounded editorial poster typography (800 display headings + 400 body copy)',
   },
   {
     id: 'outfit-geometric',
@@ -157,15 +157,12 @@ export const SLIDEAI_VISUAL_STYLES: {
   },
 ];
 
-export function getFontPairConfig(fontPairId?: string, template?: string): FontPairConfig {
+export function getFontPairConfig(fontPairId?: string, _template?: string): FontPairConfig {
   if (fontPairId) {
     const found = SLIDEAI_FONT_PAIRS.find((f) => f.id === fontPairId);
     if (found) return found;
   }
-  if (template === 'editorial' || template === 'paper' || template === 'royale' || template === 'cinema') {
-    return SLIDEAI_FONT_PAIRS[0]; // editorial-serif
-  }
-  return SLIDEAI_FONT_PAIRS[1]; // jakarta-modern
+  return SLIDEAI_FONT_PAIRS[1]; // jakarta-modern (Plus Jakarta Sans 800 / 400)
 }
 
 export interface ParsedKpiCard {
@@ -243,7 +240,7 @@ export function convertContentToKpiCards(
 ): string[] {
   if (!Array.isArray(items) || items.length === 0) {
     return [
-      `Benchmark · ${slideTitle} — Quantified performance and operational telemetry`,
+      `Benchmark · ${slideTitle}: Quantified performance and operational telemetry`,
     ];
   }
 
@@ -263,7 +260,7 @@ export function convertContentToKpiCards(
         new RegExp(`^${parsed.metric.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[:·—-]?\\s*`, 'i'),
         ''
       );
-      return `${parsed.metric} · ${heading} — ${cleanBody}`;
+      return `${parsed.metric} · ${heading}: ${cleanBody}`;
     }
 
     const heading = parsed.heading || `Key Driver 0${idx + 1}`;
@@ -287,9 +284,9 @@ export function synthesizeSlideCallout(
     .trim();
 
   if (rawFirst && rawFirst.length > 18) {
-    return `Takeaway — ${rawFirst}`;
+    return `Takeaway: ${rawFirst}`;
   }
-  return `Takeaway — ${cleanTitle} aligns strategy, execution, and measurable outcomes.`;
+  return `Takeaway: ${cleanTitle} aligns strategy, execution, and measurable outcomes.`;
 }
 
 /**
@@ -298,24 +295,18 @@ export function synthesizeSlideCallout(
 export function getCardVariantClasses(
   variant: SlideCardVariant | undefined,
   themeCardClass: string,
-  isDark: boolean
+  _isDark: boolean
 ): string {
   switch (variant) {
     case 'solid':
-      return isDark
-        ? 'bg-slate-900/95 border border-white/15 shadow-xl'
-        : 'bg-white border border-slate-200/95 shadow-[0_12px_32px_rgba(15,23,42,0.07)]';
+      return 'bg-[#FFFFFF] border border-[#F0E6D8] shadow-sm rounded-2xl';
     case 'bordered':
-      return isDark
-        ? 'bg-slate-950/40 border-2 border-white/25 shadow-none'
-        : 'bg-white/60 border-2 border-slate-300/90 shadow-none';
+      return 'bg-[#FFF9F2] border-2 border-[#FA541C]/35 shadow-none rounded-2xl';
     case 'minimal':
-      return isDark
-        ? 'bg-transparent border-l-2 border-white/30 rounded-none pl-5 shadow-none'
-        : 'bg-transparent border-l-2 border-slate-400/70 rounded-none pl-5 shadow-none';
+      return 'bg-[#FFFFFF] border border-[#F0E6D8] rounded-xl p-4 shadow-none';
     case 'glass':
     default:
-      return `${themeCardClass} shadow-lg`;
+      return `${themeCardClass} shadow-sm`;
   }
 }
 

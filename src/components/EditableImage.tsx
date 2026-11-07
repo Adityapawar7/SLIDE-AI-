@@ -42,7 +42,7 @@ export function EditableImage({
     savePresentation,
   } = useSlideStore();
 
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = themes[selectedTemplate] || themes.aesthetics;
   const slideIndex = Math.max(
     0,
     slides.findIndex((s) => s.id === slideId)

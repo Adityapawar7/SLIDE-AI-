@@ -14,7 +14,7 @@ interface SortableThumbnailProps {
 
 export function SortableThumbnail({ slide, index, isActive, onClick }: SortableThumbnailProps) {
   const { selectedTemplate } = useSlideStore();
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = themes[selectedTemplate] || themes.aesthetics;
 
   const {
     attributes,
@@ -41,10 +41,10 @@ export function SortableThumbnail({ slide, index, isActive, onClick }: SortableT
       {...attributes}
       {...listeners}
       onClick={onClick}
-      className={`group relative w-full rounded-xl border transition-all duration-200 cursor-pointer overflow-hidden p-2.5 text-left shrink-0 ${
+      className={`group relative w-full rounded-xl border transition-colors duration-150 cursor-pointer p-2 text-left shrink-0 ${
         isActive
-          ? 'bg-blue-50/70 border-[#2563EB] shadow-[0_6px_20px_rgba(37,99,235,0.12)]'
-          : 'bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/80'
+          ? 'bg-blue-50/70 border-[#2563EB] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
+          : 'bg-white border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/80'
       }`}
     >
       {/* Active Left Rail Bar */}
@@ -56,7 +56,7 @@ export function SortableThumbnail({ slide, index, isActive, onClick }: SortableT
       )}
 
       {/* Top Row: Slide Number + Layout Tag + Active Dot */}
-      <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+      <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
         <span
           className={`text-[10px] font-mono uppercase tracking-wider truncate ${
             isActive ? 'text-[#2563EB] font-semibold' : 'text-slate-500'
@@ -67,26 +67,16 @@ export function SortableThumbnail({ slide, index, isActive, onClick }: SortableT
         {isActive && <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />}
       </div>
 
-      {/* Miniature 16:9 Theme-Aware Slide Preview */}
+      {/* Miniature 16:9 Theme-Aware Slide Preview (outer 12px - 8px padding = 4px rounded) */}
       <div
-        className={`w-full aspect-[16/9] rounded-lg p-2.5 flex flex-col justify-between border overflow-hidden relative bg-gradient-to-br ${
-          theme.color
-        } ${
-          isActive
-            ? 'border-[#2563EB]/40 shadow-xs'
-            : theme.isDark
-            ? 'border-white/10'
-            : 'border-slate-200/90'
+        className={`w-full aspect-[16/9] rounded p-2.5 flex flex-col justify-between border relative bg-[#FAF6EF] ${
+          isActive ? 'border-[#2563EB]/40' : 'border-[#F0E6D8]'
         }`}
       >
         <div className="space-y-1 relative z-10">
-          <div
-            className={`h-1 w-7 rounded-full bg-gradient-to-r ${theme.accentGradient}`}
-          />
-          <h4
-            className={`text-[11px] font-semibold leading-snug line-clamp-1 ${theme.titleColor}`}
-          >
-            {slide.title || 'Untitled Slide'}
+          <div className="h-1 w-7 rounded-full bg-[#FA541C]" />
+          <h4 className={`text-[11px] font-semibold leading-snug line-clamp-1 ${theme.titleColor}`}>
+            {slide.title || 'Untitled slide'}
           </h4>
         </div>
 
@@ -96,16 +86,8 @@ export function SortableThumbnail({ slide, index, isActive, onClick }: SortableT
           </p>
         ) : (
           <div className="space-y-1 relative z-10">
-            <div
-              className={`h-1 w-3/4 rounded-full ${
-                theme.isDark ? 'bg-white/20' : 'bg-slate-400/30'
-              }`}
-            />
-            <div
-              className={`h-1 w-1/2 rounded-full ${
-                theme.isDark ? 'bg-white/15' : 'bg-slate-400/25'
-              }`}
-            />
+            <div className="h-1 w-3/4 rounded-full bg-slate-400/30" />
+            <div className="h-1 w-1/2 rounded-full bg-slate-400/25" />
           </div>
         )}
       </div>

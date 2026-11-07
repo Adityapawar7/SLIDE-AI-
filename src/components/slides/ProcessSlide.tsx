@@ -3,8 +3,10 @@ import { type Slide, useSlideStore } from '@/store/slideStore';
 import { isImageBlock } from '@/types';
 import { EditableText } from '../EditableText';
 import { InlineImageBlock } from '../InlineImageBlock';
-import { BackgroundDecor } from './BackgroundDecor';
-import { themes } from './SlideTheme';
+import { BackgroundDecor, CardCornerPetal, SparkleDashAccent } from './BackgroundDecor';
+import { SlideKickerHeader } from './SlideChrome';
+import { getSlideTheme } from './SlideTheme';
+import { parseCardKpiAndHeading } from '@/lib/slideFormatUtils';
 
 interface SlideProps {
   slide: Slide;
@@ -18,7 +20,7 @@ export function ProcessSlide({ slide }: SlideProps) {
     removeSlideContentItem,
     updateSlideImageBlockCaption,
   } = useSlideStore();
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = getSlideTheme(selectedTemplate);
   const fontStyle = { fontFamily: theme.font };
 
   const count = slide.content.length;
@@ -30,19 +32,27 @@ export function ProcessSlide({ slide }: SlideProps) {
       : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
 
   return (
-    <div className="p-9 h-full flex flex-col relative overflow-hidden" style={fontStyle}>
+    <div className="p-9 h-full flex flex-col relative overflow-hidden bg-[#FAF6EF]" style={fontStyle}>
       <BackgroundDecor selectedTemplate={selectedTemplate} slideId={slide.id} />
 
-      <div className="relative z-10 mb-6 shrink-0">
+      <div className="relative z-10 mb-5 shrink-0 flex flex-col items-center text-center">
+        <SlideKickerHeader
+          slide={slide}
+          theme={theme}
+          defaultKicker={`0${slide.id} · STEP & PROCESS WORKFLOW`}
+          centered
+        />
         <EditableText
           as="h3"
           initialValue={slide.title}
           onSave={(val) => updateSlideTitle(slide.id, val)}
-          className={`text-3xl md:text-5xl font-black tracking-tight text-center break-words ${theme.titleColor}`}
+          style={{ fontWeight: 800 }}
+          className="text-3xl md:text-5xl font-extrabold tracking-tight text-center break-words text-[#1C1917]"
         />
+        <SparkleDashAccent primaryColor="#FA541C" amberColor="#FFA940" className="mt-2" />
       </div>
 
-      {/* Responsive Equal-Column Grid Container — Zero Horizontal Clipping or Badge Collision */}
+      {/* Step & Process Cards: rounded-2xl, #F0E6D8 borders, numbered pill tags on amber-tinted background, bold mini-titles, and concise body copy */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none flex items-center justify-center relative z-10 px-1 py-1">
         <div className={`grid ${gridColsClass} gap-5 w-full max-w-6xl items-stretch`}>
           {slide.content.map((step, i) => {
@@ -63,55 +73,46 @@ export function ProcessSlide({ slide }: SlideProps) {
               );
             }
 
+            const rawStep = typeof step === 'string' ? step : '';
+            const parsed = parseCardKpiAndHeading(rawStep);
+            const miniTitle = parsed.heading || `Step ${String(i + 1).padStart(2, '0')}`;
+            const bodyCopy = parsed.body || rawStep;
+
             return (
               <div
                 key={i}
-                className={`${theme.cardClass} p-5 rounded-3xl flex flex-col justify-between transition-all duration-300 shadow-lg relative overflow-hidden min-w-0 group`}
+                className="bg-[#FFFFFF] border border-[#F0E6D8] p-5 rounded-2xl flex flex-col justify-between transition-colors duration-150 shadow-sm relative overflow-hidden min-w-0 group"
               >
-                {/* Dedicated Step Header Row — Prevents step numbers/icons from colliding with titles */}
-                <div
-                  className={`flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b shrink-0 ${
-                    theme.isDark ? 'border-white/15' : 'border-slate-300/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-2xl bg-gradient-to-br ${theme.accentGradient} flex items-center justify-center text-sm font-mono font-black shrink-0 shadow-md text-white tabular-nums`}
-                    >
-                      {String(i + 1).padStart(2, '0')}
-                    </div>
-                    <span
-                      className={`text-xs font-mono font-bold uppercase tracking-wider truncate ${theme.mutedColor}`}
-                    >
-                      Phase {String(i + 1).padStart(2, '0')}
-                    </span>
-                  </div>
+                <CardCornerPetal index={i} className="absolute top-0 right-0 w-20 h-20" />
+
+                {/* Numbered Pill Tag on Amber-Tinted Background */}
+                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#F0E6D8] shrink-0 relative z-10">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFF0E6] border border-[#FFA940]/50 text-[#FA541C] text-xs font-mono font-extrabold tabular-nums">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
 
                   {i < slide.content.length - 1 && (
-                    <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                        theme.isDark ? 'bg-white/10 text-white/80' : 'bg-slate-200/80 text-slate-700'
-                      }`}
-                    >
+                    <div className="w-7 h-7 rounded-full bg-[#FFF9F2] border border-[#F0E6D8] text-[#FA541C] flex items-center justify-center shrink-0">
                       <ArrowRight className="w-3.5 h-3.5" />
                     </div>
                   )}
                 </div>
 
-                {/* Step Content Body */}
-                <div className="min-w-0 flex-1 flex flex-col justify-center">
+                {/* Bold Mini-Title + Concise Body Copy */}
+                <div className="min-w-0 flex-1 flex flex-col justify-start relative z-10">
+                  <h4 className="text-base md:text-lg font-extrabold text-[#1C1917] mb-1.5 leading-snug">
+                    {miniTitle}
+                  </h4>
                   <EditableText
                     as="p"
-                    initialValue={typeof step === 'string' ? step : ''}
+                    initialValue={bodyCopy}
                     onSave={(val) => updateSlideContentItem(slide.id, i, val)}
-                    className={`text-base md:text-lg font-semibold w-full leading-relaxed break-words ${theme.bodyColor}`}
+                    className="text-sm md:text-base font-normal text-[#78716C] w-full leading-relaxed break-words"
                   />
                 </div>
 
-                {/* Bottom Accent Progress Bar */}
-                <div
-                  className={`mt-4 h-1 w-12 group-hover:w-full transition-all duration-300 rounded-full bg-gradient-to-r ${theme.accentGradient} opacity-75 shrink-0`}
-                />
+                {/* Bottom Poppy Progress Pill */}
+                <div className="mt-4 h-1.5 w-12 rounded-full bg-[#FA541C] shrink-0 relative z-10" />
               </div>
             );
           })}

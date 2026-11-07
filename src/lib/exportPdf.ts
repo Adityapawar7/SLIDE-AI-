@@ -218,16 +218,16 @@ function drawVectorFallbackSlide(
   slideNumber: number,
   totalSlides: number
 ) {
-  const theme = themes[selectedTemplate] || themes.aurora;
-  const isDark = theme.isDark ?? true;
+  const theme = themes[selectedTemplate] || themes.aesthetics;
+  const isDark = theme.isDark ?? false;
 
-  // Background (1920x1080)
-  const bgColor = isDark ? [15, 15, 26] : [248, 250, 252];
+  // Background (1920x1080) — Warm Cream #FAF6EF
+  const bgColor = isDark ? [28, 25, 23] : [250, 246, 239];
   pdf.setFillColor(bgColor[0], bgColor[1], bgColor[2]);
   pdf.rect(0, 0, PDF_EXPORT_WIDTH, PDF_EXPORT_HEIGHT, 'F');
 
-  // Accent bar
-  pdf.setFillColor(37, 99, 235);
+  // Poppy Orange Accent bar (#FA541C)
+  pdf.setFillColor(250, 84, 28);
   pdf.rect(80, 64, 96, 8, 'F');
 
   // Title
@@ -284,7 +284,7 @@ export async function exportPresentationToPdf(
 
   const JsPdfClass = await getJsPdfConstructor();
   const html2canvas = await getHtml2Canvas().catch(() => null);
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = themes[selectedTemplate] || themes.aesthetics;
 
   const pdf = new JsPdfClass({
     orientation: 'landscape',
@@ -328,7 +328,7 @@ export async function exportPresentationToPdf(
             scale: 1,
             useCORS: true,
             allowTaint: false,
-            backgroundColor: theme.isDark ? '#0B041D' : '#FFFFFF',
+            backgroundColor: slide.type === 'conclusion' ? '#FA541C' : '#FAF6EF',
             logging: false,
             ignoreElements: (el: Element) => (el as HTMLElement).dataset?.exportIgnore === 'true',
             onclone: (clonedDoc: Document, clonedElement: HTMLElement) => {

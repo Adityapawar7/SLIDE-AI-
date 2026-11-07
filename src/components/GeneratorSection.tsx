@@ -6,10 +6,8 @@ import {
   ChevronUp,
   Sparkles,
   SlidersHorizontal,
-  Upload,
   Link2,
   FileText,
-  Cpu,
   X,
   Loader2,
   ArrowLeft,
@@ -92,7 +90,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
   description,
   setDescription,
   selectedTemplate,
-  setSelectedTemplate,
+  setSelectedTemplate: _setSelectedTemplate,
   templates,
   handleGenerate,
   isGenerating,
@@ -123,14 +121,7 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
   const activeTemplate = templates.find((t) => t.id === selectedTemplate) || templates[0];
   const activeEngine =
     AI_ENGINE_OPTIONS.find((m) => m.id === selectedModel) || AI_ENGINE_OPTIONS[0];
-
-  const getPhase = () => {
-    if (generationProgress < 35) return 'outline';
-    if (generationProgress < 75) return 'slides';
-    return 'design';
-  };
-
-  const currentPhase = getPhase();
+  void _setSelectedTemplate;
 
   const getPhaseStatusLabel = () => {
     if (generationProgress < 35) {
@@ -384,130 +375,48 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
   };
 
   return (
-    <div id="generator" className="scroll-mt-28 w-full max-w-4xl mx-auto">
+    <div id="generator" className="scroll-mt-28 w-full max-w-3xl mx-auto">
       <div
-        className={`bg-white/95 backdrop-blur-2xl rounded-3xl border p-6 md:p-8 transition-all duration-300 relative ${
-          isGenerating
-            ? 'border-[#00A3FF]/50 shadow-[0_24px_60px_-15px_rgba(37,99,235,0.16)]'
-            : 'border-white/95 ring-1 ring-slate-200/80 shadow-[0_24px_60px_-15px_rgba(21,32,54,0.08)]'
+        className={`bg-white rounded-3xl border p-5 sm:p-7 transition-colors duration-150 relative shadow-[0_20px_50px_rgba(15,23,42,0.08)] ${
+          isGenerating ? 'border-[#2563EB]' : 'border-white/90'
         }`}
       >
-        {/* Minimalist Studio Header Bar + Multi-Stage Agentic Progress Pill */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-2 text-[#152036] text-xs font-semibold tracking-tight">
-              <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-              AI Presentation Studio
-            </span>
-            <span className="text-slate-300" aria-hidden="true">
-              ·
-            </span>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+        {/* Step Progress Header */}
+        {pipelineStage !== 'prompt' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium">
               <span
-                className={`px-2 py-0.5 rounded-md ${
-                  pipelineStage === 'prompt'
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                1. Prompt
-              </span>
-              <span className="text-slate-300">→</span>
-              <span
-                className={`px-2 py-0.5 rounded-md ${
+                className={`px-2.5 py-1 rounded-full ${
                   pipelineStage === 'scoping'
                     ? 'bg-[#2563EB] text-white'
                     : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                2. Scope Intent
+                1. Scope intent
               </span>
               <span className="text-slate-300">→</span>
               <span
-                className={`px-2 py-0.5 rounded-md ${
+                className={`px-2.5 py-1 rounded-full ${
                   pipelineStage === 'outline'
                     ? 'bg-[#2563EB] text-white'
                     : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                3. Review the Plan
+                2. Review outline
               </span>
             </div>
+            <div className="text-xs font-medium text-slate-500">
+              Engine: <strong className="text-[#0F172A]">{activeEngine.badge}</strong>
+            </div>
           </div>
-
-          <div className="flex items-center gap-3 text-xs font-medium text-slate-500">
-            <span className="inline-flex items-center gap-1.5 text-[#2563EB] font-semibold">
-              <Cpu className="w-3.5 h-3.5" />
-              <span>{activeEngine.badge}</span>
-            </span>
-            <span className="text-slate-300" aria-hidden="true">
-              ·
-            </span>
-            <span>
-              Theme: <strong className="text-[#152036]">{activeTemplate?.name}</strong>
-            </span>
-          </div>
-        </div>
+        )}
 
         {/* ══════════════════════════════════════════════════════════════════════════
             STAGE 0: INITIAL PROMPT & DOCUMENT INGESTION
            ══════════════════════════════════════════════════════════════════════════ */}
         {pipelineStage === 'prompt' && (
-          <form onSubmit={handleStartScoping} className="space-y-5">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label
-                  htmlFor="deck-topic-input"
-                  className="text-xs font-semibold uppercase tracking-wider text-slate-500"
-                >
-                  Presentation Topic or Narrative Brief
-                </label>
-                <span className="text-xs text-slate-400">
-                  Press{' '}
-                  <kbd className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">
-                    ⌘ + Enter
-                  </kbd>{' '}
-                  to scope &amp; plan
-                </span>
-              </div>
-
-              <div className="relative">
-                <textarea
-                  id="deck-topic-input"
-                  rows={3}
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                      handleStartScoping(e);
-                    }
-                  }}
-                  disabled={isGenerating}
-                  placeholder="Describe your presentation topic, target audience, and key takeaways... (e.g., Series A pitch deck for an autonomous cloud security platform)"
-                  className="w-full rounded-2xl bg-[#F8FAFC] hover:bg-white focus:bg-white border border-slate-200/90 focus:border-[#2563EB] px-4 py-3.5 text-[15px] text-[#152036] placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-[#2563EB]/10 transition-all resize-none leading-relaxed"
-                />
-              </div>
-
-              {/* Quick-Start Topic Buttons */}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
-                  Try:
-                </span>
-                {EXAMPLE_PROMPTS.map((item, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={isGenerating}
-                    onClick={() => setTopic(item.prompt)}
-                    className="text-left text-xs font-medium px-3.5 py-1.5 rounded-xl bg-[#F2F6F5] border border-slate-200/90 text-[#152036] hover:bg-[#2563EB]/10 hover:text-[#2563EB] hover:border-[#2563EB]/30 transition-all whitespace-nowrap cursor-pointer"
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* FEATURE 1: Multi-Format Document & URL Ingestion Bar */}
+          <form onSubmit={handleStartScoping} className="space-y-4">
+            {/* Buildify AI Prompt Input Box */}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -520,14 +429,54 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                 const file = e.dataTransfer.files?.[0];
                 if (file) handleFileUpload(file);
               }}
-              className={`rounded-2xl border p-3.5 transition-all ${
-                isDragOver
-                  ? 'bg-blue-50/70 border-[#2563EB] border-dashed'
-                  : 'bg-[#FAF8F5] border-slate-200/90'
+              className={`rounded-2xl bg-[#F4F6FA] border transition-colors duration-150 p-4 ${
+                isDragOver ? 'border-[#2563EB] bg-blue-50/50' : 'border-slate-200/70'
               }`}
             >
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
+              <div className="flex items-start gap-3">
+                <Sparkles className="w-5 h-5 text-[#2563EB] shrink-0 mt-1" />
+                <textarea
+                  id="deck-topic-input"
+                  aria-label="Presentation Topic or Narrative Brief"
+                  rows={3}
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      handleStartScoping(e);
+                    }
+                  }}
+                  disabled={isGenerating}
+                  placeholder="Generate a Series A pitch deck for an autonomous cloud security platform..."
+                  className="w-full bg-transparent border-0 focus:ring-0 p-0 text-[15px] text-[#0F172A] placeholder:text-slate-400 focus:outline-none resize-none leading-relaxed"
+                />
+              </div>
+
+              {/* Ingested document badge if active */}
+              {ingestedSource && (
+                <div className="mt-3 pt-2.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                    <span className="font-semibold text-[#0F172A] truncate max-w-[220px]">
+                      {ingestedSource.sourceName}
+                    </span>
+                    <span className="text-slate-400">·</span>
+                    <span className="text-slate-600">{ingestedSource.wordCount} words parsed</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIngestedSource(null)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-red-600 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Buildify AI Bottom Action Toolbar inside Prompt Box */}
+              <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -543,300 +492,152 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                     type="button"
                     disabled={isGenerating || isIngesting}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-xs font-semibold text-[#152036] hover:text-[#2563EB] shadow-2xs transition-all cursor-pointer shrink-0"
+                    title="Upload PDF, DOCX, MD, TXT, CSV, or JSON"
+                    className="w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-300 flex items-center justify-center text-[#0F172A] transition-colors duration-150 cursor-pointer shrink-0"
                   >
                     {isIngesting ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
                     ) : (
-                      <Upload className="w-3.5 h-3.5 text-[#2563EB]" />
+                      <Plus className="w-4 h-4" />
                     )}
-                    <span>Upload Document</span>
                   </button>
-                  <div className="text-[11px] text-slate-500 leading-tight">
-                    <span className="font-semibold text-[#152036]">PDF, DOCX, MD, TXT, CSV, JSON</span>
-                    <span className="hidden sm:inline"> · Drag &amp; drop to extract outline</span>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvanced(!showAdvanced)}
+                    className="h-9 px-3.5 rounded-full bg-white hover:bg-slate-50 border border-slate-300 text-xs font-medium text-[#0F172A] inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span>Options ({slideCount} slides)</span>
+                  </button>
+
+                  {/* Quick-Try Prompt Pills */}
+                  <div className="hidden sm:flex items-center gap-1.5">
+                    {EXAMPLE_PROMPTS.map((item, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        disabled={isGenerating}
+                        onClick={() => setTopic(item.prompt)}
+                        className="h-9 px-3 rounded-full bg-white/80 hover:bg-white border border-slate-200 text-xs font-medium text-slate-600 hover:text-[#2563EB] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-1 max-w-md">
+                {/* Primary Royal Blue Pill Button (Buildify AI Exact Match) */}
+                <button
+                  type="submit"
+                  disabled={isGenerating}
+                  className="h-10 px-6 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{isGenerating ? 'Generating...' : 'Generate'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Expandable Options Drawer (URL Ingestion, Slide Count, Tone, Model, Notes) */}
+            {showAdvanced && (
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-4 text-left">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                      Slide count
+                    </label>
+                    <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                      {SLIDE_COUNTS.map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          onClick={() => setSlideCount(count)}
+                          className={`py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                            slideCount === count
+                              ? 'bg-[#2563EB] text-white'
+                              : 'text-slate-600 hover:text-[#0F172A]'
+                          }`}
+                        >
+                          {count}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                      Narrative tone
+                    </label>
+                    <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                      {TONES.slice(0, 2).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setTone(item.id)}
+                          className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors truncate cursor-pointer ${
+                            tone === item.id
+                              ? 'bg-[#2563EB] text-white'
+                              : 'text-slate-600 hover:text-[#0F172A]'
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                      AI engine
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={selectedModel}
+                        onChange={(e) => setSelectedModel(e.target.value as AIModelEngine)}
+                        className="w-full appearance-none rounded-xl bg-white border border-slate-200 px-3 py-2 pr-8 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#2563EB] cursor-pointer truncate"
+                      >
+                        {AI_ENGINE_OPTIONS.map((engine) => (
+                          <option key={engine.id} value={engine.id}>
+                            {engine.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
                   <div className="relative flex-1">
                     <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={ingestUrl}
-                      disabled={isGenerating || isIngesting}
                       onChange={(e) => setIngestUrl(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleUrlIngest();
-                        }
-                      }}
-                      placeholder="Or paste web / Notion / memo URL..."
-                      className="w-full h-9 pl-8 pr-3 rounded-xl bg-white border border-slate-200/90 text-xs text-[#152036] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      placeholder="Paste web / Notion / memo URL to extract outline..."
+                      className="w-full h-9 pl-8 pr-3 rounded-xl bg-white border border-slate-200 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
                   <button
                     type="button"
-                    disabled={isGenerating || isIngesting || !ingestUrl.trim()}
+                    disabled={isIngesting || !ingestUrl.trim()}
                     onClick={handleUrlIngest}
-                    className="h-9 px-3.5 rounded-xl bg-[#152036] hover:bg-[#2563EB] disabled:opacity-40 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                    className="h-9 px-4 rounded-xl bg-[#0F172A] hover:bg-[#2563EB] disabled:opacity-40 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
                   >
                     Extract URL
                   </button>
                 </div>
+
+                <textarea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Optional: Paste raw metrics, bullet points, or custom outline notes..."
+                  className="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] resize-none"
+                />
               </div>
-
-              {ingestedSource && (
-                <div className="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
-                    <span className="font-semibold text-[#152036] truncate max-w-[220px]">
-                      {ingestedSource.sourceName}
-                    </span>
-                    <span className="text-slate-400">·</span>
-                    <span className="text-slate-600">{ingestedSource.wordCount} words parsed</span>
-                    {ingestedSource.keyMetrics[0] && (
-                      <>
-                        <span className="text-slate-400 hidden sm:inline">·</span>
-                        <span className="text-[#2563EB] font-medium truncate max-w-[260px] hidden sm:inline">
-                          {ingestedSource.keyMetrics[0]}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIngestedSource(null)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-red-600 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                    <span>Clear</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Controls Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 pt-2 border-t border-slate-100">
-              <div className="lg:col-span-3">
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Slide Count
-                </label>
-                <div className="grid grid-cols-4 gap-1 bg-[#F2F6F5] p-1 rounded-xl border border-slate-200/80">
-                  {SLIDE_COUNTS.map((count) => {
-                    const active = slideCount === count;
-                    return (
-                      <button
-                        key={count}
-                        type="button"
-                        disabled={isGenerating}
-                        onClick={() => setSlideCount(count)}
-                        className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                          active
-                            ? 'bg-white text-[#2563EB] shadow-2xs border border-slate-200/80'
-                            : 'text-slate-600 hover:text-[#152036]'
-                        }`}
-                      >
-                        {count}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="lg:col-span-3">
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Narrative Tone
-                </label>
-                <div className="grid grid-cols-2 gap-1 bg-[#F2F6F5] p-1 rounded-xl border border-slate-200/80">
-                  {TONES.slice(0, 2).map((item) => {
-                    const active = tone === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        disabled={isGenerating}
-                        onClick={() => setTone(item.id)}
-                        className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all truncate cursor-pointer ${
-                          active
-                            ? 'bg-white text-[#2563EB] shadow-2xs border border-slate-200/80'
-                            : 'text-slate-600 hover:text-[#152036]'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="lg:col-span-3">
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  Visual Theme
-                </label>
-                <div className="relative">
-                  <select
-                    value={selectedTemplate}
-                    disabled={isGenerating}
-                    onChange={(e) => setSelectedTemplate(e.target.value)}
-                    className="w-full appearance-none rounded-xl bg-[#F2F6F5] hover:bg-slate-100/80 border border-slate-200/80 px-3 py-2 pr-8 text-xs font-semibold text-[#152036] focus:outline-none focus:border-[#2563EB] transition-colors cursor-pointer"
-                  >
-                    {templates.map((t) => (
-                      <option key={t.id} value={t.id} className="bg-white text-[#152036]">
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-                </div>
-              </div>
-
-              <div className="lg:col-span-3">
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                  AI Model Engine
-                </label>
-                <div className="relative">
-                  <select
-                    value={selectedModel}
-                    disabled={isGenerating}
-                    onChange={(e) => setSelectedModel(e.target.value as AIModelEngine)}
-                    className="w-full appearance-none rounded-xl bg-[#F2F6F5] hover:bg-slate-100/80 border border-slate-200/80 px-3 py-2 pr-8 text-xs font-semibold text-[#2563EB] focus:outline-none focus:border-[#2563EB] transition-colors cursor-pointer truncate"
-                  >
-                    {AI_ENGINE_OPTIONS.map((engine) => (
-                      <option key={engine.id} value={engine.id} className="bg-white text-[#152036]">
-                        {engine.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-                </div>
-              </div>
-            </div>
-
-            {/* Optional Context Expansion */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowAdvanced(!showAdvanced)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-[#2563EB] transition-colors cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>
-                  {showAdvanced
-                    ? 'Hide additional instructions & tones'
-                    : 'Add specific data points, outline notes, or tone'}
-                </span>
-              </button>
-
-              {showAdvanced && (
-                <div className="mt-3 space-y-3 p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-slate-500 mr-1">All Tones:</span>
-                    {TONES.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setTone(item.id)}
-                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                          tone === item.id
-                            ? 'bg-[#2563EB] text-white shadow-2xs'
-                            : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Optional: Paste raw metrics, bullet points, or extracted document outline..."
-                    className="w-full rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-xs text-[#152036] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] resize-none"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Submit Action Bar */}
-            <div className="space-y-4 pt-2">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-                <div className="text-xs text-slate-500">
-                  Powered by <strong className="text-[#152036]">{activeEngine.badge}</strong> ·{' '}
-                  2-Stage Agentic Scoping &amp; Structured Synthesis
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isGenerating}
-                  className={`bal-rect-btn w-full sm:w-auto ${isGenerating ? 'is-generating' : ''}`}
-                >
-                  <div className="wind-line wind-1" />
-                  <div className="wind-line wind-2" />
-                  <div className="wind-line wind-3" />
-                  <div className="wind-line wind-4" />
-                  <div className="cloud cloud-1" />
-                  <div className="cloud cloud-2" />
-
-                  <div className="bird-wrapper">
-                    <svg className="bird-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-                      <g className="wing-right">
-                        <path
-                          style={{ fill: 'var(--bal-bird-primary)' }}
-                          d="M266.298,313.842c0,0,51.495,164.781,122.115,129.471c0,0,35.31,8.828,44.138-26.483c0,0,26.483,0,26.483-35.31c0,0,26.483-8.828,17.655-44.138c0,0,38.253-35.31-80.184-97.839l-131.678,0.736L266.298,313.842z"
-                        />
-                        <path
-                          style={{ fill: 'var(--bal-bird-secondary)' }}
-                          d="M301.76,393.27c-22.227-37.143-35.46-79.428-35.46-79.428l-1.472-73.564l131.678-0.736c22.382,11.817,39.154,22.658,51.659,32.476c-19.908,45.301,77.406,14.268-77.406,65.364C370.759,379.803,331.148,393.87,301.76,393.27z"
-                        />
-                        <path
-                          style={{ fill: 'var(--bal-bird-highlight)' }}
-                          d="M379.586,240.278l-114.022,1.472l-0.736,72.092c0,0,17.342-2.662,33.103-19.127c10.742-11.22,16.122-27.954,32.368-27.954c21.026,0,41.613-7.798,53.663-24.219C382.529,241.787,381.076,241.044,379.586,240.278z"
-                        />
-                      </g>
-                      <g className="wing-left">
-                        <path
-                          style={{ fill: 'var(--bal-bird-primary)' }}
-                          d="M245.702,313.842c0,0-51.495,164.781-122.115,129.471c0,0-35.31,8.828-44.138-26.483c0,0-26.483,0-26.483-35.31c0,0-26.483-8.828-17.655-44.138c0,0-38.253-35.31,80.184-97.839l131.678,0.736L245.702,313.842z"
-                        />
-                        <path
-                          style={{ fill: 'var(--bal-bird-secondary)' }}
-                          d="M210.24,393.27c22.227-37.143,35.46-79.428,35.46-79.428l1.472-73.564l-131.678-0.736c-22.382,11.817-39.154,22.658-51.659,32.476c19.908,45.301,77.406,14.268,77.406,65.364C141.241,379.803,180.852,393.87,210.24,393.27z"
-                        />
-                        <path
-                          style={{ fill: 'var(--bal-bird-highlight)' }}
-                          d="M132.414,240.278l114.022,1.472l0.736,72.092c0,0-17.342-2.662-33.103-19.127c-10.742-11.22-16.122-27.954-32.368-27.954c-21.026,0-41.613-7.798-53.663-24.219C129.471,241.787,130.924,241.044,132.414,240.278z"
-                        />
-                      </g>
-                      <path
-                        style={{ fill: 'var(--bal-bird-secondary)' }}
-                        d="M289.103,115.957c0-25.252-20.996-45.764-33.103-65.471c-12.107,19.708-33.103,40.219-33.103,65.471c0,16.21,17.655,147.862,17.655,147.862h30.897C271.448,263.819,289.103,132.167,289.103,115.957z"
-                      />
-                      <path
-                        style={{ fill: 'var(--bal-bird-primary)' }}
-                        d="M256,428.601c0,0,26.483-52.965,26.483-105.931s-11.034-66.207-11.034-66.207h-30.897c0,0-11.034,13.241-11.034,66.207S256,428.601,256,428.601z"
-                      />
-                      <path
-                        style={{ fill: 'var(--bal-bird-primary)' }}
-                        d="M240.552,256.463c0,0-6.113,7.339-9.704,35.31h50.303c-3.591-27.971-9.704-35.31-9.704-35.31H240.552z"
-                      />
-                      <path
-                        style={{ fill: 'var(--bal-bird-highlight)' }}
-                        d="M256,50.486c-12.107,19.708-33.103,40.219-33.103,65.471c0,3.266,0.742,12.221,2.043,24.252c15.272-19.307,23.699-41.174,31.06-63.241c7.362,22.067,15.788,43.934,31.06,63.241c1.302-12.032,2.043-20.986,2.043-24.252C289.103,90.705,268.107,70.194,256,50.486z"
-                      />
-                    </svg>
-                  </div>
-
-                  <div className="loading-text-group">
-                    <div className="loading-text">GENERATE PPT</div>
-                    <div className="loading-subtext">
-                      {slideCount} Slides · {activeEngine.badge} · {activeTemplate?.name}
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
+            )}
           </form>
         )}
 
@@ -1180,70 +981,49 @@ export const GeneratorSection: React.FC<GeneratorSectionProps> = ({
                   type="button"
                   disabled={isGenerating}
                   onClick={handleConfirmGenerateDeck}
-                  className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#152036] hover:bg-[#2563EB] disabled:opacity-60 text-white text-sm font-bold shadow-[0_12px_30px_-6px_rgba(37,99,235,0.35)] transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#152036] hover:bg-[#2563EB] disabled:opacity-60 text-white text-sm font-bold shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors duration-150 cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4 text-[#00A3FF]" />
                   <span>
                     {isGenerating
-                      ? `Generating Deck · ${Math.round(generationProgress)}%`
-                      : `Generate Deck (${outlineCards.length} Slides)`}
+                      ? `Generating deck · ${Math.round(generationProgress)}%`
+                      : `Generate deck (${outlineCards.length} slides)`}
                   </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
 
               {isGenerating && (
-                <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-3">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#152036]">
-                    <span className="inline-flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-[#2563EB]" />
-                      <span>{getPhaseStatusLabel()}</span>
-                    </span>
-                    <span className="font-mono text-[#2563EB] font-bold">
+                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      {/* Uiverse Preloader by narmesh_sah */}
+                      <div className="preloader shrink-0" aria-hidden="true">
+                        <div className="crack" />
+                        <div className="crack crack2" />
+                        <div className="crack crack3" />
+                        <div className="crack crack4" />
+                        <div className="crack crack5" />
+                      </div>
+                      <div className="text-left">
+                        <div className="text-xs font-bold text-[#0F172A]">
+                          {getPhaseStatusLabel()}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Synthesizing 16:9 slide layouts and executive speaker notes
+                        </div>
+                      </div>
+                    </div>
+                    <span className="font-mono text-sm text-[#2563EB] font-bold tabular-nums">
                       {Math.round(generationProgress)}%
                     </span>
                   </div>
 
-                  <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-[#2563EB] via-[#00A3FF] to-[#10B981] transition-all duration-100 ease-linear rounded-full"
-                      style={{ width: `${Math.max(2, Math.min(100, generationProgress))}%` }}
+                      className="h-full bg-[#2563EB] rounded-full transition-all duration-200"
+                      style={{ width: `${Math.max(4, Math.min(100, generationProgress))}%` }}
                     />
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
-                    <div
-                      className={`flex items-center gap-1.5 font-semibold transition-colors duration-200 ${
-                        currentPhase === 'outline' ? 'text-[#2563EB]' : 'text-[#10B981]'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5 shrink-0" />
-                      <span>1. Approved Plan</span>
-                    </div>
-                    <div
-                      className={`flex items-center gap-1.5 font-semibold transition-colors duration-200 ${
-                        currentPhase === 'slides'
-                          ? 'text-[#2563EB]'
-                          : generationProgress >= 75
-                          ? 'text-[#10B981]'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5 shrink-0" />
-                      <span>2. Structured Synthesis</span>
-                    </div>
-                    <div
-                      className={`flex items-center gap-1.5 font-semibold transition-colors duration-200 ${
-                        generationProgress >= 100
-                          ? 'text-[#10B981]'
-                          : currentPhase === 'design'
-                          ? 'text-[#2563EB]'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5 shrink-0" />
-                      <span>3. Visual Layout</span>
-                    </div>
                   </div>
                 </div>
               )}

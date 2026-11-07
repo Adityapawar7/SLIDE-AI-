@@ -3,7 +3,8 @@ import { isImageBlock, getContentText } from '@/types';
 import { EditableText } from '../EditableText';
 import { InlineImageBlock } from '../InlineImageBlock';
 import { BackgroundDecor } from './BackgroundDecor';
-import { themes } from './SlideTheme';
+import { SlideKickerHeader } from './SlideChrome';
+import { getSlideTheme } from './SlideTheme';
 
 interface SlideProps {
   slide: Slide;
@@ -17,20 +18,22 @@ export function SimpleSlide({ slide }: SlideProps) {
     removeSlideContentItem,
     updateSlideImageBlockCaption,
   } = useSlideStore();
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = getSlideTheme(selectedTemplate);
   const fontStyle = { fontFamily: theme.font };
 
   const imageBlocks = slide.content.filter(isImageBlock);
   const textItems = slide.content.filter((item) => typeof item === 'string');
 
   return (
-    <div className="p-10 h-full flex flex-col relative overflow-hidden" style={fontStyle}>
+    <div className="p-10 h-full flex flex-col relative overflow-hidden bg-[#FAF6EF]" style={fontStyle}>
       <BackgroundDecor selectedTemplate={selectedTemplate} slideId={slide.id} />
+      <SlideKickerHeader slide={slide} theme={theme} />
       <EditableText
         as="h3"
         initialValue={slide.title}
         onSave={(val) => updateSlideTitle(slide.id, val)}
-        className={`text-4xl md:text-5xl font-black mb-6 tracking-tight relative z-10 ${theme.titleColor}`}
+        style={{ fontWeight: 800 }}
+        className="text-4xl md:text-5xl font-extrabold mb-6 tracking-tight relative z-10 text-[#1C1917]"
       />
 
       <div className="flex-grow z-10 flex flex-col gap-6 justify-center">
@@ -39,7 +42,7 @@ export function SimpleSlide({ slide }: SlideProps) {
             as="p"
             initialValue={textItems.map(getContentText).join(' ')}
             onSave={(val) => updateSlideContentItem(slide.id, 0, val)}
-            className={`text-2xl ${theme.bodyColor} leading-relaxed font-light`}
+            className="text-2xl text-[#78716C] leading-relaxed font-medium"
           />
         )}
 

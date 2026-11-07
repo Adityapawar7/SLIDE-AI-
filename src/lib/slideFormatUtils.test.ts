@@ -69,7 +69,7 @@ test('synthesizeSlideCallout produces a grounded takeaway without interpolating 
     'AI Generation Tools'
   );
   assert.doesNotMatch(callout, /around 01 validated/);
-  assert.match(callout, /Takeaway — Intent-Aware Scoping/);
+  assert.match(callout, /Takeaway: Intent-Aware Scoping/);
 });
 
 test('normalizeTopicAndSuggestAngles normalizes misspelled prompts like "ai generaation tool"', () => {
@@ -108,11 +108,11 @@ test('buildDomainGroundedOutline and synthesizeDeckFromOutlinePlan produce struc
 });
 
 test('getFontPairConfig, getCardVariantClasses, and getDensityClasses return valid configurations', () => {
-  const mono = getFontPairConfig('mono-technical', 'editorial');
+  const mono = getFontPairConfig('mono-technical', 'aesthetics');
   assert.equal(mono.id, 'mono-technical');
   assert.equal(mono.pptxHeadingFont, 'Consolas');
 
-  assert.match(getCardVariantClasses('solid', 'glass', false), /bg-white/);
+  assert.match(getCardVariantClasses('solid', 'glass', false), /bg-\[#FFFFFF\]/);
   assert.equal(getDensityClasses('compact').slidePadding, 'p-7');
 });
 
@@ -135,13 +135,10 @@ test('PDF export stage constants and shouldIgnoreExportElement predicate enforce
   assert.equal(shouldIgnoreExportElement(visibleNode), false);
 });
 
-test('PPTX buildThemeAwareChartOptions detects dark vs light themes by luminance and sets high-contrast chart labels', () => {
-  assert.equal(getThemeBgHex('ocean'), '#0A101D');
+test('PPTX buildThemeAwareChartOptions detects Aesthetics light theme by luminance and sets high-contrast chart labels', () => {
+  assert.equal(getThemeBgHex('aesthetics'), '#F8FAFC');
   assert.equal(isDarkThemeByLuminance('#0A101D'), true);
-  assert.equal(isDarkThemeByLuminance('royale'), true);
-  assert.equal(isDarkThemeByLuminance('aurora'), true);
-  assert.equal(isDarkThemeByLuminance('editorial'), false);
-  assert.equal(isDarkThemeByLuminance('arctic'), false);
+  assert.equal(isDarkThemeByLuminance('aesthetics'), false);
   assert.ok(getRelativeLuminance('#0A101D') < 0.05);
   assert.ok(getRelativeLuminance('#F8FAFC') > 0.85);
 
@@ -153,7 +150,7 @@ test('PPTX buildThemeAwareChartOptions detects dark vs light themes by luminance
   assert.equal(darkChartOpts.dataLabelPosition, 'outEnd');
   assert.equal(darkChartOpts.dataLabelFontBold, true);
 
-  const lightChartOpts = buildThemeAwareChartOptions('editorial');
+  const lightChartOpts = buildThemeAwareChartOptions('aesthetics');
   assert.equal(lightChartOpts.dataLabelColor, '0F172A');
   assert.equal(lightChartOpts.valAxisLabelColor, '475569');
   assert.equal(lightChartOpts.catAxisLabelColor, '1E293B');
@@ -196,8 +193,8 @@ test('PPTX buildDynamicSlideSvgMarkup produces unique 1600x1200 SVG diagrams for
   const top8 = selectSlideSvgTopology(slide8, 7);
   assert.notEqual(top3, top8);
 
-  const svg3 = buildDynamicSlideSvgMarkup(slide3, 'ocean', 2);
-  const svg8 = buildDynamicSlideSvgMarkup(slide8, 'ocean', 7);
+  const svg3 = buildDynamicSlideSvgMarkup(slide3, 'aesthetics', 2);
+  const svg8 = buildDynamicSlideSvgMarkup(slide8, 'aesthetics', 7);
 
   assert.notEqual(svg3, svg8);
   assert.match(svg3, /width="1600" height="1200"/);

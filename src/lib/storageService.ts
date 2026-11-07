@@ -117,11 +117,11 @@ function encodePassword(password: string, email: string): string {
 }
 
 export function sanitizeDeckVisuals(deck: Presentation): Presentation {
-  const theme = deck.selectedTemplate || 'editorial';
+  const theme = 'aesthetics';
   const sanitizedSlides: Slide[] = (deck.slides || []).map((slide) => {
     const prompt =
       slide.imagePrompt ||
-      `${slide.title || deck.topic || 'System Architecture'} — ${
+      `${slide.title || deck.topic || 'System Architecture'}: ${
         Array.isArray(slide.content) && typeof slide.content[0] === 'string'
           ? slide.content[0]
           : '3D Isometric Visual'
@@ -173,6 +173,7 @@ export function sanitizeDeckVisuals(deck: Presentation): Presentation {
 
   return {
     ...deck,
+    selectedTemplate: 'aesthetics',
     slides: sanitizedSlides,
   };
 }
@@ -182,8 +183,8 @@ const RAW_DEMO_DECKS: Presentation[] = [
     id: 'demo-orbitai-startup',
     topic: 'OrbitAI: Autonomous Developer Workflows',
     description:
-      'Seed pitch deck for next-generation AI developer agents with verified code generation and automated testing.',
-    selectedTemplate: 'aurora',
+      'Seed pitch deck for autonomous AI developer agents with verified code generation and automated testing.',
+    selectedTemplate: 'aesthetics',
     createdAt: Date.now() - 86400000 * 3,
     updatedAt: Date.now() - 86400000 * 3,
     slides: [
@@ -191,8 +192,8 @@ const RAW_DEMO_DECKS: Presentation[] = [
         id: 101,
         title: 'orbitai: autonomous developer workflows',
         content: [
-          'The next frontier of generative software engineering',
-          'Empowering 10x developer velocity with zero cognitive overhead',
+          'Autonomous software engineering for distributed teams',
+          'Driving 10x developer velocity with zero cognitive overhead',
         ],
         type: 'title',
         layout: 'center',
@@ -256,7 +257,7 @@ const RAW_DEMO_DECKS: Presentation[] = [
         id: 105,
         title: 'Phased Deployment Roadmap',
         content: [
-          'Phase 1: CLI & GitHub Actions Integration - Seamless repo onboarding in under 60 seconds',
+          'Phase 1: CLI & GitHub Actions Integration - Direct repo onboarding in under 60 seconds',
           'Phase 2: Self-Healing CI/CD Telemetry - Automated bug remediation and test generation',
           'Phase 3: Multi-Agent Enterprise Orchestration - Full autonomous sprint task completion',
         ],
@@ -286,7 +287,7 @@ const RAW_DEMO_DECKS: Presentation[] = [
     topic: 'Executive Strategy: Global Enterprise Scale',
     description:
       'Q4 Strategic review and OKR alignment deck designed for executive board presentations and leadership summits.',
-    selectedTemplate: 'royale',
+    selectedTemplate: 'aesthetics',
     createdAt: Date.now() - 86400000 * 2,
     updatedAt: Date.now() - 86400000 * 2,
     slides: [
@@ -306,7 +307,7 @@ const RAW_DEMO_DECKS: Presentation[] = [
         id: 202,
         title: 'Core Strategic Pillars',
         content: [
-          'Operational Excellence: Streamlining procurement and logistics to capture 320bps margin expansion.',
+          'Operational Excellence: Optimizing procurement and logistics to capture 320bps margin expansion.',
           'Platform Expansion: Transitioning single-product customers into multi-suite ecosystem contracts.',
           'Global Footprint: Scaling localized infrastructure in APAC and EMEA to capture regional enterprise demand.',
         ],
@@ -320,7 +321,7 @@ const RAW_DEMO_DECKS: Presentation[] = [
         id: 203,
         title: 'Global Infrastructure & Telemetry Topology',
         content: [
-          'Multi-region sovereign cloud clusters guarantee 99.995% uptime across North America, EMEA, and APAC.',
+          'Multi-region sovereign cloud clusters maintain high availability across North America, EMEA, and APAC.',
           'Automated compliance routing enforces zero-trust data residency across all enterprise subsidiaries.',
         ],
         type: 'image',
@@ -384,7 +385,7 @@ const RAW_DEMO_DECKS: Presentation[] = [
     topic: 'Studio Forma: Next-Gen Design Systems',
     description:
       'Editorial design system showcase highlighting typography hierarchy, color scales, spatial tokens, and tactile motion principles.',
-    selectedTemplate: 'editorial',
+    selectedTemplate: 'aesthetics',
     createdAt: Date.now() - 86400000 * 1,
     updatedAt: Date.now() - 86400000 * 1,
     slides: [
@@ -399,7 +400,7 @@ const RAW_DEMO_DECKS: Presentation[] = [
         layout: 'center',
         stockKeywords: 'design typography editorial paper minimalism',
         speakerNotes:
-          'Design systems should elevate product voice, not homogenize it. Today we present Forma.',
+          'Design systems should sharpen product voice, not homogenize it. Today we present Forma.',
       },
       {
         id: 302,
@@ -446,7 +447,7 @@ const RAW_DEMO_DECKS: Presentation[] = [
       },
       {
         id: 305,
-        title: 'The Future of Product Craft',
+        title: 'Product Craft in Practice',
         content: [
           'Design is not decoration - it is the fundamental voice and posture of our brand',
           'Access our open-source token repository at design.slideai.dev',
@@ -468,7 +469,7 @@ export function compactSlidesForStorage(slides: Slide[]): Slide[] {
   return slides.map((slide) => {
     const prompt =
       slide.imagePrompt ||
-      `${slide.title || 'System Architecture'} — ${
+      `${slide.title || 'System Architecture'}: ${
         Array.isArray(slide.content) && typeof slide.content[0] === 'string'
           ? slide.content[0]
           : '3D Isometric Visual'
@@ -847,8 +848,7 @@ export const storageService = {
         user.organization ?? (isSameUser ? existingSession?.organization : 'Personal Studio'),
       plan: user.plan ?? (isSameUser ? existingSession?.plan : 'Free Starter'),
       defaultTone: user.defaultTone ?? (isSameUser ? existingSession?.defaultTone : 'executive'),
-      defaultTheme:
-        user.defaultTheme ?? (isSameUser ? existingSession?.defaultTheme : 'editorial'),
+      defaultTheme: 'aesthetics',
       signedInAt: isSameUser && existingSession?.signedInAt ? existingSession.signedInAt : Date.now(),
     };
     try {
@@ -878,7 +878,7 @@ export const storageService = {
           : current.organization || 'Personal Studio',
       plan: updates.plan || current.plan || 'Free Starter',
       defaultTone: updates.defaultTone || current.defaultTone || 'executive',
-      defaultTheme: updates.defaultTheme || current.defaultTheme || 'editorial',
+      defaultTheme: 'aesthetics',
     };
 
     try {

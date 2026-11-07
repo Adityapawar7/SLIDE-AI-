@@ -104,14 +104,14 @@ export const AI_ENGINE_OPTIONS: {
 
 function ensureSlideVisuals(
   slides: Slide[],
-  template: string = 'editorial',
+  template: string = 'aesthetics',
   forceRefreshProcedural: boolean = false
 ): Slide[] {
   if (!Array.isArray(slides)) return [];
   return slides.map((slide) => {
     const prompt =
       slide.imagePrompt ||
-      `${slide.title || 'System Architecture & Visual Flow'} — ${
+      `${slide.title || 'System Architecture & Visual Flow'}: ${
         Array.isArray(slide.content) && typeof slide.content[0] === 'string'
           ? slide.content[0]
           : '3D Isometric Visual'
@@ -300,18 +300,18 @@ export const useSlideStore = create<SlideState>()(
       currentSlide: 0,
       topic: '',
       description: '',
-      selectedTemplate: 'editorial',
+      selectedTemplate: 'aesthetics',
       selectedModel: 'gemini-2.5-flash',
       brandKit: storageService.getBrandKit(),
       isPresenterMode: false,
 
       setView: (view) => set({ view }),
       setUser: (user) =>
-        set((state) => ({
+        set(() => ({
           user,
           presentations: storageService.getSavedDecks(),
           brandKit: storageService.getBrandKit(),
-          selectedTemplate: user?.defaultTheme || state.selectedTemplate || 'editorial',
+          selectedTemplate: 'aesthetics',
         })),
       setSlides: (slides) =>
         set((state) => ({
@@ -354,7 +354,6 @@ export const useSlideStore = create<SlideState>()(
           slides,
           topic,
           description,
-          selectedTemplate,
           selectedModel,
           currentPresentationId,
           presentations,
@@ -370,8 +369,8 @@ export const useSlideStore = create<SlideState>()(
           id,
           topic: topic || 'Untitled Presentation',
           description: description || '',
-          slides: ensureSlideVisuals(slides, selectedTemplate || 'editorial'),
-          selectedTemplate: selectedTemplate || 'editorial',
+          slides: ensureSlideVisuals(slides, 'aesthetics'),
+          selectedTemplate: 'aesthetics',
           aiEngine: selectedModel,
           createdAt: presentations.find((p) => p.id === id)?.createdAt || now,
           updatedAt: now,
@@ -421,7 +420,7 @@ export const useSlideStore = create<SlideState>()(
           slides: [],
           topic: '',
           description: '',
-          selectedTemplate: 'editorial',
+          selectedTemplate: 'aesthetics',
           currentSlide: 0,
         });
       },
@@ -634,7 +633,7 @@ export const useSlideStore = create<SlideState>()(
               `${slide.title || state.topic || 'System Architecture'} — ${style}`;
             const imgDataUrl = generateProceduralSlideImage(
               prompt,
-              state.selectedTemplate || 'editorial',
+              'aesthetics',
               style
             );
             return {
@@ -729,7 +728,7 @@ export const useSlideStore = create<SlideState>()(
                 ? slide.image ||
                   generateProceduralSlideImage(
                     prompt,
-                    state.selectedTemplate || 'editorial',
+                    'aesthetics',
                     stylePreset
                   )
                 : slide.image,
@@ -947,7 +946,7 @@ export const useSlideStore = create<SlideState>()(
           currentSlide: 0,
           topic: '',
           description: '',
-          selectedTemplate: 'editorial',
+          selectedTemplate: 'aesthetics',
         }),
     }),
     {
@@ -960,7 +959,7 @@ export const useSlideStore = create<SlideState>()(
         currentSlide: state.currentSlide,
         topic: state.topic,
         description: state.description,
-        selectedTemplate: state.selectedTemplate,
+        selectedTemplate: 'aesthetics',
         selectedModel: state.selectedModel,
       }),
       onRehydrateStorage: () => (state) => {
@@ -970,8 +969,9 @@ export const useSlideStore = create<SlideState>()(
           state.user = activeSession;
           state.presentations = storageService.getSavedDecks();
           state.brandKit = storageService.getBrandKit();
+          state.selectedTemplate = 'aesthetics';
           if (Array.isArray(state.slides) && state.slides.length > 0) {
-            state.slides = ensureSlideVisuals(state.slides, state.selectedTemplate, true);
+            state.slides = ensureSlideVisuals(state.slides, 'aesthetics', true);
           }
         }
       },

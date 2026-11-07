@@ -188,6 +188,12 @@ Target Audience: ${audience}
 Primary Goal / Angle: ${angle}
 Target Deck Depth: ${deckDepth} slides
 
+WRITING RULES:
+- Use sentence case for slide titles.
+- State specific, concrete claims and mechanisms.
+- Never use em dashes (—); use colons, commas, or periods instead.
+- Never use any of these banned words: delve, leverage, utilize, foster, streamline, unleash, game-changer, empower, seamless, cutting-edge, testament, beacon, pivotal, elevate, supercharge, revolutionize, next-generation, effortless, world-class, unlock, "in seconds", "in minutes", or "not just X, it's Y".
+
 TASKS:
 1. Normalize any spelling errors, typos, or shorthand in "${rawTopic}" and set it as "normalizedTopic".
 2. Provide 3 tailored presentation angles/goals in "suggestedAngles" specific to this topic.
@@ -228,7 +234,7 @@ Slide 1 MUST use layoutType "HERO_TITLE". Choose layoutType strictly from: HERO_
     const topic = sanitizeInput(rawBody.normalizedTopic || rawBody.topic, 400);
     const audience = sanitizeInput(rawBody.audience, 160) || 'Executive Stakeholders';
     const angle = sanitizeInput(rawBody.angle, 300) || 'Strategic Overview & Execution';
-    const template = sanitizeInput(rawBody.template, 80) || 'editorial';
+    const template = sanitizeInput(rawBody.template, 80) || 'aesthetics';
     const description = sanitizeInput(rawBody.description, 2500);
     const deckDepthRaw = Number(rawBody.deckDepth || rawBody.slideCount) || 8;
     const deckDepth = [6, 8, 10, 12].includes(deckDepthRaw) ? deckDepthRaw : 8;
@@ -265,7 +271,13 @@ Primary Angle / Goal: ${angle}
 Active Visual Theme: ${template}
 Additional Context: ${description || 'None'}
 ${outlineContext}
-Generate 100% topic-specific, factually grounded slide content using the responseSchema. Never use static 3.8x, 99.98%, or 64% numbers, and never interpolate list index numbers like 01 as metrics.`;
+
+WRITING RULES:
+- Use sentence case for slide titles.
+- State specific, concrete claims and mechanisms; no filler or throat-clearing.
+- Never use em dashes (—); use colons, commas, or periods instead.
+- Never use any of these banned words: delve, leverage, utilize, foster, streamline, unleash, game-changer, empower, seamless, cutting-edge, testament, beacon, pivotal, elevate, supercharge, revolutionize, next-generation, effortless, world-class, unlock, "in seconds", "in minutes", or "not just X, it's Y".
+- Generate 100% topic-specific, factually grounded slide content using the responseSchema. Never use static 3.8x, 99.98%, or 64% numbers, and never interpolate list index numbers like 01 as metrics.`;
 
       const genPromise = ai.models.generateContent({
         model: 'gemini-2.5-flash',
@@ -319,7 +331,8 @@ Generate 100% topic-specific, factually grounded slide content using the respons
 Refine the following speaker notes for a slide titled "${slideTitle}" in a presentation about "${topic}".
 Current notes: "${currentNotes}"
 
-Make the notes more professional, engaging, and persuasive. Use a natural speaking tone.
+Make the notes clear, direct, and persuasive. Use a natural speaking tone.
+Never use em dashes (—) or buzzwords like delve, leverage, utilize, foster, streamline, unleash, empower, seamless, cutting-edge, elevate, supercharge, revolutionize, next-generation, or effortless.
 Keep the refined version to a similar length (2-4 sentences).
 Return ONLY the refined text, no conversational filler or markdown.`;
 
@@ -361,14 +374,15 @@ The slide is of type "${slideType}" and is titled "${slideTitle}".
 The current content bullet points are:
 ${currentContent.map((c: string, i: number) => `${i + 1}. ${c}`).join('\n')}
 
-Rewrite this slide to be more professional, engaging, and data-rich.
+Rewrite this slide to be clear, concrete, and data-grounded.
 - Keep the same number of bullet points (${currentContent.length || 3}).
-- Make each point more specific, insightful, and actionable.
-- If titles can be improved, suggest a better title too.
+- Make each point specific and actionable without filler.
+- Use sentence case for the slide title.
+- Never use em dashes (—) or buzzwords like delve, leverage, utilize, foster, streamline, unleash, empower, seamless, cutting-edge, elevate, supercharge, revolutionize, next-generation, or effortless.
 
 Return ONLY valid JSON in this exact format:
 {
-  "title": "Improved Slide Title",
+  "title": "Improved slide title",
   "content": ["Improved point 1", "Improved point 2", "..."]
 }`;
 

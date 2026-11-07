@@ -2,8 +2,9 @@ import { motion } from 'framer-motion';
 import { type Slide, useSlideStore } from '@/store/slideStore';
 import { isImageBlock } from '@/types';
 import { EditableText } from '../EditableText';
-import { BackgroundDecor } from './BackgroundDecor';
-import { themes } from './SlideTheme';
+import { BackgroundDecor, CardCornerPetal, SparkleDashAccent } from './BackgroundDecor';
+import { SlideKickerHeader } from './SlideChrome';
+import { getSlideTheme } from './SlideTheme';
 import { generateProceduralSlideImage } from '@/lib/proceduralImageGenerator';
 
 interface SlideProps {
@@ -17,22 +18,28 @@ export function PerspectiveSlide({ slide }: SlideProps) {
     updateSlideContentItem,
     updateSlideImageBlockCaption,
   } = useSlideStore();
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = getSlideTheme(selectedTemplate);
   const fontStyle = { fontFamily: theme.font };
 
   return (
-    <div className="p-8 h-full flex flex-col relative overflow-hidden" style={fontStyle}>
+    <div className="p-8 h-full flex flex-col relative overflow-hidden bg-[#FAF6EF]" style={fontStyle}>
       <BackgroundDecor selectedTemplate={selectedTemplate} slideId={slide.id} />
 
-      <EditableText
-        as="h3"
-        initialValue={slide.title}
-        onSave={(val) => updateSlideTitle(slide.id, val)}
-        className={`text-3xl md:text-5xl font-black mb-3 tracking-tight text-center relative z-20 ${theme.titleColor} py-1 break-words`}
-      />
-
-      <div className="flex justify-center mb-4 z-10 shrink-0">
-        <div className={`h-1 w-24 bg-gradient-to-r ${theme.accentGradient} rounded-full`} />
+      <div className="relative z-20 flex flex-col items-center text-center mb-3 shrink-0">
+        <SlideKickerHeader
+          slide={slide}
+          theme={theme}
+          defaultKicker={`0${slide.id} · SPATIAL PERSPECTIVE PILLARS`}
+          centered
+        />
+        <EditableText
+          as="h3"
+          initialValue={slide.title}
+          onSave={(val) => updateSlideTitle(slide.id, val)}
+          style={{ fontWeight: 800 }}
+          className="text-3xl md:text-5xl font-extrabold tracking-tight text-center text-[#1C1917] py-1 break-words"
+        />
+        <SparkleDashAccent primaryColor="#FA541C" amberColor="#FFA940" className="mt-1" />
       </div>
 
       <div
@@ -63,33 +70,25 @@ export function PerspectiveSlide({ slide }: SlideProps) {
                   duration: 0.4,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                whileHover={{
-                  y: -8,
-                  rotateY: 0,
-                  z: 20,
-                  scale: 1.02,
-                  transition: { duration: 0.2, ease: 'easeOut' },
-                }}
-                className={`relative min-w-0 ${theme.cardClass} rounded-3xl p-5 shadow-xl flex flex-col gap-3.5 cursor-pointer group overflow-hidden ${
+                className={`relative min-w-0 bg-[#FFFFFF] border border-[#F0E6D8] hover:border-[#FA541C]/50 transition-colors duration-150 rounded-2xl p-5 shadow-sm flex flex-col gap-3.5 cursor-pointer group overflow-hidden ${
                   slide.content.length === 3 && i === 0 ? 'lg:col-start-1' : ''
                 }`}
                 style={{
                   transformStyle: 'preserve-3d',
                 }}
               >
-                <div className="flex items-center justify-between gap-2 shrink-0">
-                  <div
-                    className={`w-10 h-10 rounded-2xl bg-gradient-to-br ${theme.accentGradient} flex items-center justify-center text-sm font-mono font-black text-white shadow-md tabular-nums shrink-0`}
-                  >
+                <CardCornerPetal index={i} className="absolute top-0 right-0 w-20 h-20" />
+                <div className="flex items-center justify-between gap-2 shrink-0 relative z-10">
+                  <span className="px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FFA940]/45 text-[#FA541C] text-xs font-mono font-extrabold tabular-nums shrink-0">
                     {String(i + 1).padStart(2, '0')}
-                  </div>
-                  <span className={`text-[10px] font-mono uppercase tracking-wider font-bold ${theme.mutedColor}`}>
+                  </span>
+                  <span className="text-[10px] font-mono uppercase tracking-wider font-extrabold text-[#78716C]">
                     Pillar 0{i + 1}
                   </span>
                 </div>
 
                 {isImg ? (
-                  <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-900/20 border border-white/15 z-10 shrink-0">
+                  <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#FFF9F2] border border-[#F0E6D8] z-10 shrink-0">
                     <img
                       src={item.url}
                       alt={item.caption || 'Visual'}
@@ -109,7 +108,7 @@ export function PerspectiveSlide({ slide }: SlideProps) {
                   </div>
                 ) : null}
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 relative z-10">
                   <EditableText
                     as="p"
                     initialValue={
@@ -126,13 +125,11 @@ export function PerspectiveSlide({ slide }: SlideProps) {
                         updateSlideContentItem(slide.id, i, val);
                       }
                     }}
-                    className={`text-base font-semibold leading-relaxed w-full break-words relative z-10 ${theme.bodyColor}`}
+                    className="text-base font-semibold leading-relaxed w-full break-words text-[#1C1917]"
                   />
                 </div>
 
-                <div
-                  className={`h-1.5 w-10 bg-gradient-to-r ${theme.accentGradient} rounded-full opacity-50 group-hover:opacity-100 group-hover:w-full transition-all duration-500 mt-auto relative z-10 shrink-0`}
-                />
+                <div className="h-1.5 w-10 bg-[#FA541C] rounded-full opacity-80 mt-auto relative z-10 shrink-0" />
               </motion.div>
             );
           })}

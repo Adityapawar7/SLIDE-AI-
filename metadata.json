@@ -1,6 +1,6 @@
 {
   "name": "SlideAI",
-  "description": "AI-powered presentation generator and editor - create, customize, and export professional slide decks in seconds.",
+  "description": "Turn a rough idea into a finished deck. Clean geometric typography, structured narratives, and native PPTX/PDF export.",
   "permissions": [],
   "capabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

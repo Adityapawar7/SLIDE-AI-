@@ -16,7 +16,7 @@ interface ChartEditorProps {
   gradientClass?: string;
 }
 
-const PIE_COLORS = ['#2563EB', '#10B981', '#00A3FF', '#F59E0B', '#8B5CF6', '#EC4899'];
+const PIE_COLORS = ['#FA541C', '#FFA940', '#FF6584', '#1C1917', '#78716C', '#F59E0B'];
 
 export function ChartEditor({
   slideId,
@@ -24,7 +24,7 @@ export function ChartEditor({
   chartType = 'bar',
 }: ChartEditorProps) {
   const { updateChartData, updateChartType, selectedTemplate } = useSlideStore();
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = themes[selectedTemplate] || themes.aesthetics;
   const activeMode: SlideChartType = chartType || 'bar';
 
   const safeData =
@@ -185,7 +185,7 @@ export function ChartEditor({
                       data-chart-value-input="true"
                       value={point.value}
                       onChange={(e) => updateValue(i, parseInt(e.target.value, 10) || 0)}
-                      className={`w-14 text-center outline-none text-xs font-mono font-bold tabular-nums leading-normal rounded-lg py-1 px-1 transition-all border ${
+                      className={`w-14 text-center outline-none text-xs font-mono font-bold tabular-nums leading-normal rounded-lg py-1 px-1 transition-colors duration-150 border ${
                         theme.isDark
                           ? 'bg-slate-950/85 text-white border-white/25 focus:border-[#00A3FF]'
                           : 'bg-white text-[#0F172A] border-slate-300 focus:border-[#2563EB] shadow-2xs'
@@ -204,11 +204,9 @@ export function ChartEditor({
 
                   <div className="w-full flex justify-center items-end">
                     <div
-                      className={`w-full max-w-[52px] bg-gradient-to-t ${theme.accentGradient} rounded-t-xl transition-all duration-300 group-hover/bar:brightness-110 shadow-md relative overflow-hidden`}
+                      className="w-full max-w-[52px] bg-[#FA541C] rounded-t-xl transition-colors duration-150 group-hover/bar:bg-[#E04310] shadow-xs relative overflow-hidden"
                       style={{ height: `${barHeightPx}px` }}
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1.5 bg-white/30" />
-                    </div>
+                    />
                   </div>
 
                   <div className="w-full mt-2.5 pt-0.5 pb-1 flex items-center justify-center gap-0.5 min-w-0 shrink-0 overflow-visible">

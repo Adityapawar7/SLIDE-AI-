@@ -47,8 +47,6 @@ import {
   TrendingUp,
   HelpCircle,
   Minimize2,
-  Eye,
-  Activity,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -108,11 +106,19 @@ import { SlideDesignToolbar } from './components/SlideDesignToolbar';
 import { Logo } from './components/Logo';
 
 const LazyFallback = () => (
-  <div className="min-h-screen bg-[#F2F6F5] text-[#152036] flex items-center justify-center">
-    <div className="flex flex-col items-center gap-3">
+  <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex items-center justify-center">
+    <div className="flex flex-col items-center gap-4">
       <Logo size="lg" />
-      <Loader2 className="w-6 h-6 animate-spin text-[#2563EB]" />
-      <span className="text-xs text-slate-500 font-medium">Loading SlideAI Studio...</span>
+      <div className="w-12 h-12">
+        <div className="preloader">
+          <div className="crack" />
+          <div className="crack crack2" />
+          <div className="crack crack3" />
+          <div className="crack crack4" />
+          <div className="crack crack5" />
+        </div>
+      </div>
+      <span className="text-xs text-[#64748B] font-medium">Loading SlideAI...</span>
     </div>
   </div>
 );
@@ -138,6 +144,7 @@ function App() {
     setSelectedTemplate,
     moveSlide,
     reset,
+    logout,
     savePresentation,
     loadPresentation,
     currentPresentationId,
@@ -256,7 +263,7 @@ function App() {
       setSlides(deck.slides);
       setTopic(deck.topic || 'Shared Presentation');
       setDescription(deck.description || '');
-      setSelectedTemplate(deck.selectedTemplate || 'editorial');
+      setSelectedTemplate('aesthetics');
       setCurrentSlide(0);
       setView('editor');
       setSavedDecksCount(storageService.getSavedDecks().length);
@@ -321,7 +328,7 @@ function App() {
           id: sharedId,
           topic: humanizedTopic,
           description: 'Shared executive presentation deck',
-          selectedTemplate: 'editorial',
+          selectedTemplate: 'aesthetics',
           slides: synthesizedSlides,
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -411,7 +418,7 @@ function App() {
     setSlides(deck.slides);
     setTopic(deck.topic);
     setDescription(deck.description || '');
-    setSelectedTemplate(deck.selectedTemplate || 'startup');
+    setSelectedTemplate('aesthetics');
     setCurrentSlide(0);
     setView('editor');
   };
@@ -695,7 +702,7 @@ function App() {
       } else {
         const result = await rewriteSlideContent(
           activeSlide.content,
-          `${activeSlide.title} — ${instruction}`,
+          `${activeSlide.title}: ${instruction}`,
           activeSlide.type,
           topic
         );
@@ -748,7 +755,7 @@ function App() {
       id: latestId,
       topic: stateSnapshot.topic || 'Executive Presentation',
       description: stateSnapshot.description || '',
-      selectedTemplate: stateSnapshot.selectedTemplate || 'editorial',
+      selectedTemplate: 'aesthetics',
       aiEngine: stateSnapshot.selectedModel || 'gemini-2.5-flash',
       slides: stateSnapshot.slides || [],
       createdAt: Date.now(),
@@ -835,7 +842,7 @@ function App() {
   if (view === 'dashboard' && user) {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-[#F2F6F5] text-[#152036] relative overflow-hidden font-sans">
+        <div className="min-h-screen bg-[#F8FAFC] text-[#152036] relative overflow-hidden font-sans">
           <Dashboard onShare={handleShare} />
           {isShareModalOpen && (
             <ShareModal
@@ -855,7 +862,7 @@ function App() {
   if (view === 'profile' && user) {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-[#FAF8F5] text-[#152036] relative overflow-hidden font-sans">
+        <div className="min-h-screen bg-[#F8FAFC] text-[#152036] relative overflow-hidden font-sans">
           <Profile
             onBack={() => setView('landing')}
             onOpenDeck={handleOpenSavedDeck}
@@ -869,7 +876,7 @@ function App() {
 
   if (view === 'editor') {
     return (
-      <div className="h-screen bg-[#F2F6F5] text-[#152036] overflow-hidden flex flex-col pt-14 font-sans relative">
+      <div className="h-screen bg-[#F8FAFC] text-[#152036] overflow-hidden flex flex-col pt-14 font-sans relative">
         <CursorRing />
 
         {/* ── Single 56px (h-14) Top Contextual Header Bar ── */}
@@ -882,11 +889,12 @@ function App() {
             <button
               type="button"
               onClick={resetGenerator}
-              className="h-8 px-2.5 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 inline-flex items-center gap-1.5 transition-colors text-slate-700 hover:text-[#152036] text-xs font-semibold cursor-pointer shrink-0"
-              title="Back to Studio Home"
+              className="h-8 px-2.5 rounded-lg bg-[#F8FAFC] hover:bg-slate-200/80 border border-slate-200/90 inline-flex items-center gap-1.5 transition-colors text-slate-700 hover:text-[#152036] text-xs font-semibold cursor-pointer shrink-0"
+              title="Back to SlideAI Studio Home"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Studio</span>
+              <Logo size="xs" />
+              <span className="hidden sm:inline font-bold tracking-tight">SlideAI</span>
             </button>
 
             <div className="flex items-center gap-1.5 min-w-0">
@@ -899,7 +907,7 @@ function App() {
                 }}
                 placeholder="Untitled Presentation"
                 aria-label="Editable Deck Title"
-                className="h-8 px-2.5 rounded-lg bg-transparent hover:bg-slate-100 focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#2563EB] text-xs sm:text-sm font-bold text-[#152036] tracking-tight w-[130px] sm:w-[190px] xl:w-[230px] truncate focus:outline-none transition-all"
+                className="h-8 px-2.5 rounded-lg bg-transparent hover:bg-slate-100 focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#2563EB] text-xs sm:text-sm font-bold text-[#152036] placeholder:text-slate-400 tracking-tight w-[130px] sm:w-[190px] xl:w-[230px] truncate focus:outline-none transition-colors duration-150"
               />
 
               <button
@@ -919,7 +927,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => setIsSavedDecksOpen(true)}
-                className="hidden 2xl:inline-flex h-8 px-2 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-semibold text-slate-700 items-center gap-1 transition-colors cursor-pointer shrink-0"
+                className="hidden 2xl:inline-flex h-8 px-2 rounded-lg bg-[#F8FAFC] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-semibold text-slate-700 items-center gap-1 transition-colors cursor-pointer shrink-0"
                 title="Open Saved Presentations"
               >
                 <FolderOpen className="w-3.5 h-3.5 text-[#2563EB]" />
@@ -935,7 +943,7 @@ function App() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="h-8 px-2.5 text-[11px] font-semibold bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[#152036] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+                  className="h-8 px-2.5 text-[11px] font-semibold bg-[#F8FAFC] hover:bg-slate-200/80 border border-slate-200/90 text-[#152036] rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer"
                   title="Morph Slide Layout Type"
                 >
                   <Layers className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
@@ -947,7 +955,7 @@ function App() {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="center"
-                className="w-60 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]"
+                className="w-60 bg-white border border-slate-200/80 rounded-2xl p-1.5 text-[#152036] shadow-[0_1px_2px_rgba(0,0,0,0.05)] z-[80]"
               >
                 <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-1.5">
                   Smart Layout Morphing (Preserves Data)
@@ -996,10 +1004,10 @@ function App() {
             <button
               type="button"
               onClick={() => setIsBrandKitModalOpen(true)}
-              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                 brandKit.enabled
                   ? 'bg-blue-50 border-blue-200 text-[#2563EB]'
-                  : 'bg-[#F2F6F5] hover:bg-slate-200/80 border-slate-200/90 text-slate-700'
+                  : 'bg-[#F8FAFC] hover:bg-slate-200/80 border-slate-200/90 text-slate-700'
               }`}
               title="Configure Brand Kit & Design Tokens"
             >
@@ -1014,7 +1022,7 @@ function App() {
             <button
               type="button"
               onClick={() => setIsMediaLibraryOpen(true)}
-              className="h-8 px-2.5 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-semibold text-slate-700 hover:text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              className="h-8 px-2.5 rounded-lg bg-[#F8FAFC] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-semibold text-slate-700 hover:text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
               title="Browse Curated Stock Photography & Vector Icons"
             >
               <Image className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
@@ -1027,7 +1035,7 @@ function App() {
               className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 showNotes
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                  : 'bg-[#F2F6F5] hover:bg-slate-200/80 border-slate-200/90 text-slate-700'
+                  : 'bg-[#F8FAFC] hover:bg-slate-200/80 border-slate-200/90 text-slate-700'
               }`}
               title="Toggle Presenter Notes & Teleprompter Script"
             >
@@ -1041,10 +1049,10 @@ function App() {
             <button
               type="button"
               onClick={() => setIsCopilotSidebarOpen((prev) => !prev)}
-              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                 isCopilotSidebarOpen
                   ? 'bg-blue-50 border-blue-200 text-[#2563EB]'
-                  : 'bg-[#F2F6F5] hover:bg-slate-200/80 border-slate-200/90 text-[#152036]'
+                  : 'bg-[#F8FAFC] hover:bg-slate-200/80 border-slate-200/90 text-[#152036]'
               }`}
               title="Toggle Collapsible AI Copilot Sidebar"
             >
@@ -1060,7 +1068,7 @@ function App() {
                   document.documentElement.requestFullscreen().catch(() => {});
                 }
               }}
-              className="h-8 px-3 rounded-lg bg-[#F2F6F5] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] hover:text-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-[#F8FAFC] hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-xs font-semibold text-[#152036] hover:text-emerald-700 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer"
               title="Launch Fullscreen Presenter & Teleprompter Mode (F)"
             >
               <Play className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
@@ -1070,7 +1078,7 @@ function App() {
             <button
               type="button"
               onClick={() => handleShare()}
-              className="h-8 px-3 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-xs font-semibold text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-[#F8FAFC] hover:bg-slate-200/80 border border-slate-200/90 text-xs font-semibold text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer"
               title="Share Presentation & View Engagement Analytics"
             >
               <Share2 className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
@@ -1083,7 +1091,7 @@ function App() {
                 <button
                   type="button"
                   disabled={isExportingPptx || isExportingPdf || isGenerating}
-                  className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 shadow-2xs disabled:opacity-50 cursor-pointer"
                   title="Export Presentation (.PPTX, .PDF, .JSON)"
                 >
                   {isExportingPptx || isExportingPdf ? (
@@ -1091,13 +1099,13 @@ function App() {
                   ) : (
                     <Download className="w-3.5 h-3.5 shrink-0" />
                   )}
-                  <span>Export</span>
+                  <span>Export deck</span>
                   <ChevronDown className="w-3 h-3 opacity-80 shrink-0" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-60 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]"
+                className="w-60 bg-white border border-slate-200/80 rounded-2xl p-1.5 text-[#152036] shadow-[0_1px_2px_rgba(0,0,0,0.05)] z-[80]"
               >
                 <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-3 py-1.5">
                   Unified Studio Export
@@ -1110,7 +1118,7 @@ function App() {
                   <div className="flex items-center gap-2.5">
                     <Download className="w-4 h-4 text-[#2563EB]" />
                     <div>
-                      <div>Export Native .PPTX</div>
+                      <div>Export PPTX</div>
                       <div className="text-[10px] font-normal text-slate-500">
                         Editable widescreen PowerPoint
                       </div>
@@ -1126,7 +1134,7 @@ function App() {
                   <div className="flex items-center gap-2.5">
                     <FileText className="w-4 h-4 text-indigo-600" />
                     <div>
-                      <div>Export Print-Ready .PDF</div>
+                      <div>Export PDF</div>
                       <div className="text-[10px] font-normal text-slate-500">
                         High-DPI 16:9 widescreen document
                       </div>
@@ -1194,7 +1202,7 @@ function App() {
             </div>
 
             {/* Compact Slide Action Strip (+ Add, Duplicate, Delete) */}
-            <div className="grid grid-cols-3 gap-1 mb-3 p-1 rounded-xl bg-[#F2F6F5] border border-slate-200/80">
+            <div className="grid grid-cols-3 gap-1 mb-3 p-1 rounded-xl bg-[#F8FAFC] border border-slate-200/80">
               <button
                 type="button"
                 onClick={() => addSlide(currentSlide)}
@@ -1256,7 +1264,7 @@ function App() {
             <button
               type="button"
               onClick={() => addSlide(currentSlide)}
-              className="mt-3 w-full py-2 rounded-xl border border-dashed border-slate-300 hover:border-[#2563EB] bg-[#F8FAFC] hover:bg-blue-50/50 text-xs font-semibold text-slate-600 hover:text-[#2563EB] flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+              className="mt-3 w-full py-2 rounded-xl border border-dashed border-slate-300 hover:border-[#2563EB] bg-[#F8FAFC] hover:bg-blue-50/50 text-xs font-semibold text-slate-600 hover:text-[#2563EB] flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>Add New Slide</span>
@@ -1275,14 +1283,14 @@ function App() {
                 maxHeight: 'calc(100vh - 110px)',
                 aspectRatio: '16 / 9',
               }}
-              className="relative flex items-center justify-center transition-all duration-150"
+              className="relative flex items-center justify-center"
             >
               <TiltCard maxTilt={1.5} scale={1.001} glare={false} className="w-full h-full rounded-2xl">
-                <div className="w-full h-full bg-white p-2 rounded-2xl border border-slate-200/90 shadow-[0_20px_60px_rgba(21,32,54,0.09)] flex flex-col">
+                <div className="w-full h-full bg-white p-2 rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.05)] flex flex-col">
                   <div
                     id="slide-preview-container"
                     style={{ aspectRatio: '16 / 9', maxHeight: 'calc(100vh - 126px)' }}
-                    className="relative w-full h-full bg-white rounded-xl overflow-hidden border border-slate-200/70 group/preview"
+                    className="relative w-full h-full bg-white rounded-lg overflow-hidden border border-slate-200/70 group/preview"
                   >
                     <AnimatePresence mode="wait" custom={slideDirection}>
                       <motion.div
@@ -1354,7 +1362,7 @@ function App() {
                           .catch(() => {});
                         toast.success('Notes copied to clipboard');
                       }}
-                      className="h-7 px-2.5 rounded-lg bg-[#F2F6F5] border border-slate-200 text-[11px] font-medium text-slate-600 hover:text-[#152036] flex items-center gap-1 cursor-pointer"
+                      className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[11px] font-medium text-slate-600 hover:text-[#152036] flex items-center gap-1 cursor-pointer"
                     >
                       <Copy className="w-3 h-3" /> Copy
                     </button>
@@ -1438,7 +1446,7 @@ function App() {
                       <DropdownMenuTrigger asChild>
                         <button
                           type="button"
-                          className="w-full h-8 px-2.5 rounded-xl bg-[#FAF8F5] hover:bg-blue-50/50 border border-slate-200/90 text-[11px] font-semibold text-[#152036] flex items-center justify-between transition-colors cursor-pointer"
+                          className="w-full h-8 px-2.5 rounded-xl bg-[#F8FAFC] hover:bg-blue-50/50 border border-slate-200/90 text-[11px] font-semibold text-[#152036] flex items-center justify-between transition-colors cursor-pointer"
                         >
                           <span className="flex items-center gap-1.5 truncate">
                             <Cpu className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
@@ -1449,7 +1457,7 @@ function App() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
                         align="end"
-                        className="w-64 bg-white border border-slate-200/90 rounded-2xl p-1.5 text-[#152036] shadow-xl z-[80]"
+                        className="w-64 bg-white border border-slate-200/80 rounded-2xl p-1.5 text-[#152036] shadow-[0_1px_2px_rgba(0,0,0,0.05)] z-[80]"
                       >
                         <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] px-3 py-1.5">
                           Multi-Model AI Engine
@@ -1530,7 +1538,7 @@ function App() {
                             type="button"
                             disabled={Boolean(copilotBusyAction)}
                             onClick={() => handleCopilotAction(btn.id)}
-                            className="w-full p-2 rounded-xl bg-[#FAF8F5] hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 text-left flex items-start gap-2.5 transition-all cursor-pointer disabled:opacity-50 group"
+                            className="w-full p-2 rounded-xl bg-[#F8FAFC] hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 text-left flex items-start gap-2.5 transition-colors duration-150 cursor-pointer disabled:opacity-50 group"
                           >
                             <div className="w-6 h-6 rounded-lg bg-white border border-slate-200/90 group-hover:border-blue-200 flex items-center justify-center shrink-0 mt-0.5">
                               {isBusy ? (
@@ -1578,7 +1586,7 @@ function App() {
                                 toast.success(`Morphed slide to ${pill.label} layout`);
                               }
                             }}
-                            className={`h-7 px-2 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
+                            className={`h-7 px-2 rounded-lg text-[11px] font-semibold border transition-colors duration-150 cursor-pointer ${
                               isCurrent
                                 ? 'bg-[#152036] border-[#152036] text-white'
                                 : 'bg-white border-slate-200/90 text-slate-600 hover:bg-slate-100 hover:text-[#152036]'
@@ -1600,12 +1608,12 @@ function App() {
                       value={copilotCustomPrompt}
                       onChange={(e) => setCopilotCustomPrompt(e.target.value)}
                       placeholder="e.g., Emphasize enterprise security & SOC2 metrics..."
-                      className="w-full h-16 bg-[#FAF8F5] border border-slate-200 rounded-xl text-xs text-[#152036] p-2.5 resize-none focus-visible:ring-1 focus-visible:ring-[#2563EB]"
+                      className="w-full h-16 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs text-[#152036] p-2.5 resize-none focus-visible:ring-1 focus-visible:ring-[#2563EB]"
                     />
                     <button
                       type="submit"
                       disabled={isGenerating || !copilotCustomPrompt.trim()}
-                      className="w-full h-8 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      className="w-full h-8 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-50"
                     >
                       {isGenerating ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1644,7 +1652,7 @@ function App() {
         {/* PDF Export Progress Modal */}
         {isExportingPdf && (
           <div className="fixed inset-0 z-[9999] bg-[#152036]/30 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-[#152036]">
-            <div className="max-w-md w-full p-8 rounded-3xl bg-white border border-slate-200 shadow-2xl flex flex-col items-center text-center space-y-5">
+            <div className="max-w-md w-full p-8 rounded-2xl bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.05)] flex flex-col items-center text-center space-y-5">
               <div className="w-14 h-14 rounded-2xl bg-blue-50 text-[#2563EB] border border-blue-100 flex items-center justify-center">
                 <FileText className="w-7 h-7" />
               </div>
@@ -1658,7 +1666,7 @@ function App() {
               </div>
               <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
                 <div
-                  className="bg-[#2563EB] h-full rounded-full transition-all duration-300"
+                  className="bg-[#2563EB] h-full rounded-full transition-colors duration-150 duration-300"
                   style={{
                     width: `${
                       (pdfExportProgress.current / Math.max(1, pdfExportProgress.total)) * 100
@@ -1709,7 +1717,7 @@ function App() {
   if (view === 'pricing') {
     return (
       <Suspense fallback={<LazyFallback />}>
-        <div className="min-h-screen bg-[#FAF8F5] text-[#152036] relative font-sans">
+        <div className="min-h-screen bg-[#F8FAFC] text-[#152036] relative font-sans">
           <Pricing
             onBack={() => setView('landing')}
             onSignUp={() => setIsSignInOpen(true)}
@@ -1725,7 +1733,7 @@ function App() {
 
   // Default Landing View (Daylight Dimensional Minimalism)
   return (
-    <div className="min-h-screen bg-[#F2F6F5] text-[#152036] font-sans relative">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#152036] font-sans relative">
       <CursorRing />
       <LandingPage
         topic={topic}
@@ -1749,6 +1757,7 @@ function App() {
         onLoadDemoDeck={handleOpenSavedDeck}
         savedDecksCount={savedDecksCount}
         currentUser={user}
+        onSignOut={logout}
       />
 
       {isShareModalOpen && (
@@ -1778,20 +1787,14 @@ function ShareModal({
   isOpen,
   onClose,
   url,
-  deckId,
-  slideCount,
 }: {
   isOpen: boolean;
   onClose: () => void;
   url: string;
-  deckId: string;
-  slideCount: number;
+  deckId?: string;
+  slideCount?: number;
 }) {
   const [copied, setCopied] = useState(false);
-  const [activeTab, setActiveTab] = useState<'analytics' | 'share'>('analytics');
-
-  const analytics = storageService.getDeckAnalytics(deckId, slideCount);
-  const maxSlideSeconds = Math.max(1, ...analytics.slideTimeSeconds);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(url);
@@ -1833,7 +1836,7 @@ function ShareModal({
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="relative w-full max-w-2xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(21,32,54,0.16)] overflow-y-auto max-h-[90vh] font-sans text-[#152036]"
+            className="relative w-full max-w-xl bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)] overflow-y-auto max-h-[90vh] font-sans text-[#152036]"
           >
             <div className="flex items-center justify-between mb-5 relative z-10">
               <div className="flex items-center gap-3.5">
@@ -1841,20 +1844,17 @@ function ShareModal({
                   <Share2 className="w-5 h-5 text-[#2563EB]" />
                 </div>
                 <div>
-                  <h3
-                    className="text-xl font-semibold tracking-tight text-[#152036]"
-                    style={{ fontFamily: "'Newsreader', 'Playfair Display', Georgia, serif" }}
-                  >
-                    Public Share Link & DocSend Engagement Analytics
+                  <h3 className="text-xl font-semibold tracking-tight text-[#152036]">
+                    Share presentation
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Shareable view link with per-slide dwell time & viewer completion telemetry
+                    Copy the public share link or hand off to a secondary display
                   </p>
                 </div>
               </div>
               <button
                 onClick={onClose}
-                className="w-8 h-8 rounded-full bg-[#F2F6F5] border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#152036] transition-all cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#152036] transition-colors duration-150 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1862,184 +1862,49 @@ function ShareModal({
 
             {/* Public Share Link Bar */}
             <div className="flex gap-2.5 mb-5">
-              <div className="flex-1 bg-[#FAF8F5] border border-slate-200 rounded-xl px-4 py-3 text-xs font-mono text-slate-600 truncate">
+              <div className="flex-1 bg-[#F8FAFC] border border-slate-200 rounded-xl px-4 py-3 text-xs font-mono text-slate-600 truncate">
                 {url}
               </div>
               <button
                 onClick={handleCopy}
-                className={`px-5 rounded-xl font-semibold text-xs transition-all cursor-pointer shrink-0 ${
+                className={`px-5 rounded-xl font-semibold text-xs transition-colors duration-150 cursor-pointer shrink-0 ${
                   copied
                     ? 'bg-[#10B981] text-white'
                     : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
                 }`}
               >
-                {copied ? 'Copied!' : 'Copy Share Link'}
+                {copied ? 'Copied' : 'Copy share link'}
               </button>
             </div>
 
-            {/* Mode Switcher */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F2F6F5] border border-slate-200/80 mb-5">
-              <button
-                type="button"
-                onClick={() => setActiveTab('analytics')}
-                className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'analytics'
-                    ? 'bg-white text-[#152036] shadow-2xs'
-                    : 'text-slate-600 hover:text-[#152036]'
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span>DocSend Engagement Analytics</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('share')}
-                className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'share'
-                    ? 'bg-white text-[#152036] shadow-2xs'
-                    : 'text-slate-600 hover:text-[#152036]'
-                }`}
-              >
-                <Share2 className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span>Social & Mobile QR Handoff</span>
-              </button>
+            <div className="space-y-5">
+              <div className="grid grid-cols-3 gap-3">
+                {shareLinks.map((share) => (
+                  <a
+                    key={share.label}
+                    href={share.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-[#F8FAFC] hover:bg-blue-50/50 border border-slate-200 hover:border-blue-200 transition-colors duration-150"
+                  >
+                    {share.icon}
+                    <span className="text-xs font-semibold text-[#152036]">{share.label}</span>
+                  </a>
+                ))}
+              </div>
+
+              <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 flex items-center gap-4">
+                <div className="w-12 h-12 bg-white rounded-xl p-2 border border-slate-200 flex items-center justify-center shrink-0">
+                  <QrCode className="w-full h-full text-[#152036]" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold text-[#152036]">Mobile & secondary display handoff</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                    Open the public share link on a secondary display or mobile browser.
+                  </p>
+                </div>
+              </div>
             </div>
-
-            {activeTab === 'analytics' ? (
-              <div className="space-y-5">
-                {/* 3 KPI Telemetry Cards */}
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Total Deck Views</span>
-                      <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
-                    </div>
-                    <div className="text-2xl font-bold text-[#152036] mt-1">
-                      {analytics.totalViews}
-                    </div>
-                    <div className="text-[10px] text-emerald-600 font-medium">
-                      {analytics.uniqueViewers} unique viewers
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Avg. Completion</span>
-                      <Check className="w-3.5 h-3.5 text-[#10B981]" />
-                    </div>
-                    <div className="text-2xl font-bold text-[#152036] mt-1">
-                      {analytics.avgCompletionRate}%
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      Reached final slide
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-slate-200/90">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Engagement Score</span>
-                      <Activity className="w-3.5 h-3.5 text-[#2563EB]" />
-                    </div>
-                    <div className="text-2xl font-bold text-[#2563EB] mt-1">
-                      {analytics.engagementScore}/100
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      Top 10% investor hold
-                    </div>
-                  </div>
-                </div>
-
-                {/* Per-Slide Dwell Time Bar Chart */}
-                <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/90 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#152036]">
-                      Average Time Spent per Slide (Seconds)
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-400">
-                      DocSend Slide Telemetry
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-8 sm:grid-cols-10 gap-2 items-end h-28 pt-4">
-                    {analytics.slideTimeSeconds.map((sec: number, idx: number) => {
-                      const heightPct = Math.max(15, Math.round((sec / maxSlideSeconds) * 100));
-                      return (
-                        <div
-                          key={idx}
-                          className="flex flex-col items-center gap-1 h-full justify-end"
-                        >
-                          <span className="text-[9px] font-mono text-slate-500">{sec}s</span>
-                          <div
-                            className="w-full rounded-t-lg bg-[#2563EB] transition-all"
-                            style={{ height: `${heightPct}%` }}
-                          />
-                          <span className="text-[9px] font-mono font-semibold text-[#152036]">
-                            S{idx + 1}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Recent Viewer Sessions */}
-                <div className="space-y-2">
-                  <span className="text-xs font-semibold text-[#152036]">
-                    Recent Viewer Sessions
-                  </span>
-                  <div className="space-y-1.5">
-                    {analytics.recentSessions.map((v, i: number) => (
-                      <div
-                        key={i}
-                        className="px-3.5 py-2.5 rounded-xl bg-[#FAF8F5] border border-slate-200/80 flex items-center justify-between text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                          <span className="font-semibold text-[#152036]">{v.viewer}</span>
-                          <span className="text-[10px] text-slate-400 hidden sm:inline">
-                            · {v.location}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3 text-[11px] font-mono text-slate-500">
-                          <span>{v.durationSec}s</span>
-                          <span className="text-[#2563EB] font-semibold">
-                            {v.completionPct}% read
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-5">
-                <div className="grid grid-cols-3 gap-3">
-                  {shareLinks.map((share) => (
-                    <a
-                      key={share.label}
-                      href={share.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-[#FAF8F5] hover:bg-blue-50/50 border border-slate-200 hover:border-blue-200 transition-all"
-                    >
-                      {share.icon}
-                      <span className="text-xs font-semibold text-[#152036]">{share.label}</span>
-                    </a>
-                  ))}
-                </div>
-
-                <div className="bg-[#FAF8F5] border border-slate-200 rounded-2xl p-4 flex items-center gap-4">
-                  <div className="w-12 h-12 bg-white rounded-xl p-2 border border-slate-200 flex items-center justify-center shrink-0">
-                    <QrCode className="w-full h-full text-[#152036]" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-semibold text-[#152036]">Instant Mobile Handoff</h4>
-                    <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                      Scan or open the public share link on mobile or secondary display.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
           </motion.div>
         </div>
       )}

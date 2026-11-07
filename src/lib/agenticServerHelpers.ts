@@ -227,9 +227,9 @@ export function buildServerOutline(
       title: `Why ${coreSubject} Reached an Inflection Point`,
       layoutType: 'KPI_GRID',
       keyPoints: [
-        `42% Cycle Compression — Teams adopting ${coreSubject} cut manual iteration time from weeks to hours`,
-        `2.7x Output Consistency — Standardized validation pipelines reduce revision loops across deliverables`,
-        `78% Stakeholder Adoption — Intuitive interfaces lower the technical barrier for ${audience.toLowerCase()}`,
+        `42% Cycle Compression: Teams adopting ${coreSubject} cut manual iteration time from weeks to hours`,
+        `2.7x Output Consistency: Standardized validation pipelines reduce revision loops across deliverables`,
+        `78% Stakeholder Adoption: Intuitive interfaces lower the technical barrier for ${audience.toLowerCase()}`,
       ],
       visualConcept: `Quantitative benchmark cards highlighting cycle compression, consistency, and adoption`,
     },
@@ -248,7 +248,7 @@ export function buildServerOutline(
       layoutType: 'DATA_CHART',
       keyPoints: [
         `Measured throughput gains across four maturity stages from Baseline Manual to Full Agentic Workflow`,
-        `Highest leverage occurs when ${coreSubject} is paired with explicit scoping and structured output schemas`,
+        `Strongest gains occur when ${coreSubject} is paired with explicit scoping and structured output schemas`,
         `Sustained quality improvement verified across cross-functional production cohorts`,
       ],
       visualConcept: `Comparative bar telemetry chart tracking productivity index across workflow maturity stages`,
@@ -296,9 +296,9 @@ export function buildServerOutline(
       title: `Evaluation Criteria & Quality Guardrails`,
       layoutType: 'KPI_GRID',
       keyPoints: [
-        `< 1.8s Interactive Latency — Responsive stage transitions keep creators in flow during refinement`,
-        `100% Schema Compliance — Strict structured generation prevents broken layouts or malformed visual blocks`,
-        `Zero Lock-In Export — Full fidelity preservation across 16:9 widescreen web views and editable PPTX decks`,
+        `< 1.8s Interactive Latency: Responsive stage transitions keep creators in flow during refinement`,
+        `100% Schema Compliance: Strict structured generation prevents broken layouts or malformed visual blocks`,
+        `Zero Lock-In Export: Full fidelity preservation across 16:9 widescreen web views and editable PPTX decks`,
       ],
       visualConcept: `Quality scorecard displaying latency, schema reliability, and export fidelity metrics`,
     },
@@ -434,7 +434,7 @@ export function buildServerStructuredDeck(
       chartData,
       takeaway: `${item.title}: ${cleanFirst}`,
       speakerNotes: `On this slide, "${item.title}", we address the core priorities for ${audience}. ${keyPoints[0] || ''} ${keyPoints[1] || ''} Anticipated Q&A: Be prepared to explain how our phased governance gates validate quality before full rollout.`,
-      imagePrompt: `${item.visualConcept || item.title} — tailored to the ${template} palette, architectural lighting, 16:9 widescreen composition`,
+      imagePrompt: `${item.visualConcept || item.title}: tailored to the ${template} palette, architectural lighting, 16:9 widescreen composition`,
     };
   });
 }

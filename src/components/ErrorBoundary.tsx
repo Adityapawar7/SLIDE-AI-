@@ -51,30 +51,26 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#070514] text-white flex items-center justify-center p-6 relative overflow-hidden font-sans">
-          {/* Background Ambient Glow */}
-          <div className="absolute top-1/4 left-1/3 w-96 h-96 bg-violet-600/15 rounded-full blur-[140px] pointer-events-none" />
-          <div className="absolute bottom-1/4 right-1/3 w-96 h-96 bg-indigo-600/15 rounded-full blur-[140px] pointer-events-none" />
-          
-          <div className="max-w-xl w-full relative z-10 glass-panel bg-white/[0.04] border border-white/10 backdrop-blur-2xl rounded-3xl p-8 sm:p-10 shadow-2xl shadow-violet-950/40 text-center flex flex-col items-center">
-            <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-6 shadow-inner">
-              <AlertTriangle className="w-8 h-8" />
+        <div className="min-h-screen bg-[#F2F6F5] text-[#152036] flex items-center justify-center p-6 relative overflow-hidden font-sans">
+          <div className="max-w-xl w-full relative z-10 bg-white border border-slate-200/80 rounded-2xl p-8 sm:p-10 shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-center flex flex-col items-center">
+            <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mb-5">
+              <AlertTriangle className="w-6 h-6" />
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight mb-2 text-white">
-              {this.props.fallbackTitle || 'Rendering Exception Recovered'}
+            <h1 className="text-2xl font-bold tracking-tight mb-2 text-[#152036]">
+              {this.props.fallbackTitle || 'Component error recovered'}
             </h1>
-            <p className="text-sm text-white/50 max-w-md leading-relaxed mb-6">
-              A component encountered a runtime barrier. The error boundary intercepted it to protect application state and prevent crash propagation.
+            <p className="text-sm text-[#475569] max-w-md leading-relaxed mb-6">
+              A component encountered an unexpected runtime error. Your saved presentations remain intact in local storage.
             </p>
 
             {this.state.error && (
-              <div className="w-full bg-black/40 border border-white/5 rounded-xl p-4 mb-6 text-left overflow-x-auto text-xs font-mono text-rose-300/80">
-                <span className="font-bold text-rose-400 block mb-1">
+              <div className="w-full bg-slate-50 border border-slate-200/80 rounded-xl p-4 mb-6 text-left overflow-x-auto text-xs font-mono text-rose-700">
+                <span className="font-bold text-rose-600 block mb-1">
                   {this.state.error.name}: {this.state.error.message}
                 </span>
                 {this.state.errorInfo?.componentStack && (
-                  <pre className="text-[10px] text-white/30 whitespace-pre-wrap mt-2 max-h-32 overflow-y-auto">
+                  <pre className="text-[10px] text-slate-500 whitespace-pre-wrap mt-2 max-h-32 overflow-y-auto">
                     {this.state.errorInfo.componentStack.trim().slice(0, 500)}
                   </pre>
                 )}
@@ -84,17 +80,17 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex flex-wrap gap-3 justify-center w-full">
               <button
                 onClick={this.handleReset}
-                className="signature-glow text-white px-6 py-3 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all hover:scale-105 active:scale-95 shadow-lg shadow-violet-500/20"
+                className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2 transition-colors duration-150 cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
-                Reload Component
+                Reload view
               </button>
               <button
                 onClick={this.handleGoHome}
-                className="px-6 py-3 rounded-2xl font-medium text-sm text-white/70 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-all flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl font-semibold text-xs text-[#152036] bg-[#F2F6F5] hover:bg-slate-200/70 border border-slate-200/80 transition-colors duration-150 flex items-center gap-2 cursor-pointer"
               >
                 <Home className="w-4 h-4" />
-                Return to Dashboard
+                Return to studio
               </button>
             </div>
           </div>

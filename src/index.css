@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Syne:wght@500;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Syne:wght@500;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -13,30 +13,30 @@ html, body, #root {
 
 @layer base {
   :root {
-    /* Daylight Dimensional Minimalism Palette */
-    --bg: #F2F6F5;
+    /* Unified Buildify AI Royal Blue & White Palette */
+    --bg: #F8FAFC;
     --surface: #FFFFFF;
-    --ink: #152036;
-    --text: #152036;
-    --text-muted: #475569;
+    --ink: #0F172A;
+    --text: #0F172A;
+    --text-muted: #64748B;
     --border: #E2E8F0;
     --accent: #2563EB;
     --accent-hover: #1D4ED8;
-    --cyan: #00A3FF;
+    --cyan: #3B82F6;
     --emerald: #10B981;
 
-    --background: 165 20% 96%;      /* #F2F6F5 */
-    --foreground: 220 44% 15%;      /* #152036 */
+    --background: 210 40% 98%;      /* #F8FAFC */
+    --foreground: 222 47% 11%;      /* #0F172A */
     --card: 0 0% 100%;              /* #FFFFFF */
-    --card-foreground: 220 44% 15%; /* #152036 */
+    --card-foreground: 222 47% 11%; /* #0F172A */
     --popover: 0 0% 100%;
-    --popover-foreground: 220 44% 15%;
+    --popover-foreground: 222 47% 11%;
     --primary: 221 83% 53%;         /* #2563EB */
     --primary-foreground: 0 0% 100%;
     --secondary: 210 40% 96%;
-    --secondary-foreground: 220 44% 15%;
+    --secondary-foreground: 222 47% 11%;
     --muted: 210 30% 94%;
-    --muted-foreground: 215 16% 35%; /* #475569 */
+    --muted-foreground: 215 16% 47%; /* #64748B */
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
     --input: 214 32% 91%;           /* #E2E8F0 */
@@ -67,6 +67,7 @@ html, body, #root {
   textarea,
   select {
     caret-color: var(--accent);
+    color: #0F172A;
     font-family: inherit;
   }
 
@@ -87,16 +88,16 @@ html, body, #root {
 
 @layer utilities {
   .bg-page {
-    background-color: #F2F6F5;
+    background-color: #F8FAFC;
   }
   .bg-surface-card {
     background-color: #FFFFFF;
   }
   .text-ink {
-    color: #152036;
+    color: #0F172A;
   }
   .text-muted-ink {
-    color: #475569;
+    color: #64748B;
   }
   .border-hairline {
     border-color: #E2E8F0;
@@ -111,93 +112,40 @@ html, body, #root {
     color: #2563EB;
   }
 
-  /* Subtle Daylight Architectural Grid Hairlines */
-  .architectural-grid {
-    background-image:
-      linear-gradient(to right, rgba(21, 32, 54, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(21, 32, 54, 0.045) 1px, transparent 1px);
-    background-size: 64px 64px;
-  }
-
   /* Editor Dot Grid Stage */
   .daylight-dot-grid {
-    background-color: #F2F6F5;
-    background-image: radial-gradient(rgba(21, 32, 54, 0.12) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  /* Soft Daylight Radial Wash */
-  .radial-spotlight {
-    background:
-      radial-gradient(circle at 30% 20%, rgba(37, 99, 235, 0.07) 0%, transparent 55%),
-      radial-gradient(circle at 75% 30%, rgba(0, 163, 255, 0.09) 0%, transparent 50%);
+    background-color: #F8FAFC;
   }
 
   .editorial-card {
-    background-color: rgba(255, 255, 255, 0.88);
+    background-color: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 20px;
-    box-shadow: 0 12px 32px -8px rgba(21, 32, 54, 0.06);
-    backdrop-filter: blur(16px);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   }
 
   .signature-glow {
-    background: linear-gradient(135deg, #2563EB 0%, #00A3FF 100%);
-    box-shadow: 0 8px 24px -4px rgba(37, 99, 235, 0.35);
+    background-color: #2563EB;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   }
 
-  /* Slide-internal surface classes for dark & light presentation themes */
+  /* Slide-internal surface classes */
   .glass {
-    background: rgba(15, 23, 42, 0.72);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
-  }
-
-  .glass-aurora {
-    background: linear-gradient(135deg, rgba(20, 12, 48, 0.78) 0%, rgba(15, 23, 42, 0.78) 100%);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.20);
-    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
+    background-color: #0F172A;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   }
 
   .obsidian-card {
-    background: rgba(18, 18, 24, 0.92);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(212, 168, 67, 0.38);
-    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+    background-color: #121218;
+    border: 1px solid rgba(212, 168, 67, 0.35);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   }
 
   .glass-light-slide {
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(15, 23, 42, 0.14);
-    box-shadow: 0 10px 28px -6px rgba(15, 23, 42, 0.08);
-  }
-
-  .pattern-grid-blue {
-    background-image:
-      linear-gradient(to right, rgba(0, 85, 204, 0.07) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(0, 85, 204, 0.07) 1px, transparent 1px);
-    background-size: 36px 36px;
-  }
-
-  .pattern-academic {
-    background-image: radial-gradient(rgba(26, 26, 26, 0.08) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  .pattern-holographic {
-    background-image:
-      linear-gradient(135deg, rgba(255, 0, 128, 0.14) 25%, transparent 25%),
-      linear-gradient(225deg, rgba(0, 229, 255, 0.14) 25%, transparent 25%),
-      linear-gradient(45deg, rgba(255, 0, 128, 0.14) 25%, transparent 25%),
-      linear-gradient(315deg, rgba(0, 229, 255, 0.14) 25%, transparent 25%);
-    background-size: 32px 32px;
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   }
 
   .scrollbar-none {
@@ -215,7 +163,7 @@ html, body, #root {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F2F6F5;
+  background: #F8FAFC;
 }
 ::-webkit-scrollbar-thumb {
   background: #CBD5E1;
@@ -231,374 +179,77 @@ html, body, #root {
   color: #152036;
 }
 
-/* ── Rectangular 3D Bird-in-Flight Generate PPT Button ── */
-.bal-rect-btn {
-  --bal-bg-top: #00d2ff;
-  --bal-bg-bottom: #3a7bd5;
-  --bal-bird-primary: #ff5e62;
-  --bal-bird-secondary: #ff9966;
-  --bal-bird-highlight: #fff3b0;
-  --bal-cloud-color: rgba(255, 255, 255, 0.85);
-  --bal-wind-color: rgba(255, 255, 255, 0.45);
-  --bal-text-color: #ffffff;
+/* ── Buildify AI Unified Surfaces & Uiverse Preloader ── */
+.buildify-hero-bg {
+  background: linear-gradient(180deg, #3B7BF6 0%, #6FA2FA 46%, #BBD4FD 78%, #FFFFFF 100%);
+}
 
+.buildify-auth-bg {
+  background: linear-gradient(180deg, #437EF7 0%, #7AA7FC 52%, #DCE8FE 100%);
+}
+
+.buildify-blue-band {
+  background: linear-gradient(180deg, #7AA7FC 0%, #93B8FA 55%, #FFFFFF 100%);
+}
+
+/* From Uiverse.io by narmesh_sah — Adapted for SlideAI Studio */
+.preloader {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-width: 290px;
-  height: 68px;
-  padding: 0 28px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: linear-gradient(180deg, var(--bal-bg-top) 0%, var(--bal-bg-bottom) 100%);
-  box-shadow: 0 14px 32px -6px rgba(58, 123, 213, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.45);
-  overflow: hidden;
-  cursor: pointer;
-  user-select: none;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, opacity 0.2s ease;
-}
-
-.bal-rect-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 18px 38px -6px rgba(58, 123, 213, 0.62), inset 0 1px 2px rgba(255, 255, 255, 0.6);
-}
-
-.bal-rect-btn:active:not(:disabled) {
-  transform: translateY(0px) scale(0.99);
-}
-
-.bal-rect-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-.bal-rect-btn.is-generating {
-  opacity: 1 !important;
-  cursor: wait;
-  width: 100%;
-  height: 76px;
-  box-shadow: 0 18px 42px -6px rgba(0, 163, 255, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.6);
-}
-
-/* Bird 3D Wrapper inside Rectangle — Idle by default, flies only when clicked (.is-generating) */
-.bal-rect-btn .bird-wrapper {
-  position: relative;
-  z-index: 10;
-  width: 54px;
-  height: 54px;
-  flex-shrink: 0;
-  perspective: 800px;
+  width: 52px;
+  height: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
+  filter: drop-shadow(0 0 2px #fff);
 }
 
-.bal-rect-btn .bird-svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0px 8px 10px rgba(0, 0, 0, 0.18));
-  transform-style: preserve-3d;
-  transform: translateY(0) scale(0.98);
-  transition: transform 0.3s ease;
-  will-change: transform;
-}
-
-.bal-rect-btn .wing-right {
-  transform-box: view-box;
-  transform-origin: 266px 260px;
-  transform: rotate(0deg) scaleX(1);
-  will-change: transform;
-}
-
-.bal-rect-btn .wing-left {
-  transform-box: view-box;
-  transform-origin: 245px 260px;
-  transform: rotate(0deg) scaleX(1);
-  will-change: transform;
-}
-
-/* Activate 3D wing flapping & bobbing ONLY when Generate PPT is clicked (.is-generating) */
-.bal-rect-btn.is-generating .bird-svg {
-  animation-name: balGentleBob;
-  animation-duration: 1.6s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-.bal-rect-btn.is-generating .wing-right {
-  animation-name: balFlapRight3D;
-  animation-duration: 0.28s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-}
-
-.bal-rect-btn.is-generating .wing-left {
-  animation-name: balFlapLeft3D;
-  animation-duration: 0.28s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-}
-
-/* Clouds scaled to fit inside rectangular button — Stationary while idle, moving when clicked */
-.bal-rect-btn .cloud {
+.crack {
   position: absolute;
-  background: var(--bal-cloud-color);
-  border-radius: 50px;
-  z-index: 2;
-  filter: blur(0.5px);
-  opacity: 0.85;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-  will-change: top, opacity;
-}
-
-.bal-rect-btn .cloud::before,
-.bal-rect-btn .cloud::after {
-  content: '';
-  position: absolute;
-  background: var(--bal-cloud-color);
-  border-radius: 50%;
-}
-
-.bal-rect-btn .cloud-1 {
-  width: 36px;
-  height: 11px;
-  left: 8%;
-  top: 20px;
-}
-
-.bal-rect-btn .cloud-1::before {
-  width: 16px;
-  height: 16px;
-  top: -8px;
-  left: 5px;
-}
-
-.bal-rect-btn .cloud-1::after {
-  width: 12px;
-  height: 12px;
-  top: -5px;
-  right: 5px;
-}
-
-.bal-rect-btn .cloud-2 {
-  width: 44px;
-  height: 13px;
-  right: 9%;
-  top: 42px;
-  z-index: 3;
-}
-
-.bal-rect-btn .cloud-2::before {
-  width: 20px;
-  height: 20px;
-  top: -10px;
-  left: 7px;
-}
-
-.bal-rect-btn .cloud-2::after {
-  width: 15px;
-  height: 15px;
-  top: -7px;
-  right: 6px;
-}
-
-/* Move clouds ONLY when Generate PPT is clicked (.is-generating) */
-.bal-rect-btn.is-generating .cloud-1 {
-  animation-name: balCloudFallRect;
-  animation-duration: 2.2s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  animation-delay: -0.5s;
-}
-
-.bal-rect-btn.is-generating .cloud-2 {
-  animation-name: balCloudFallRect;
-  animation-duration: 1.7s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  animation-delay: -1.1s;
-}
-
-/* Wind lines — Hidden/idle until Generate PPT is clicked (.is-generating) */
-.bal-rect-btn .wind-line {
-  position: absolute;
-  width: 2px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    var(--bal-wind-color),
-    transparent
+  width: 28%;
+  aspect-ratio: 1;
+  background-color: #dbeafe;
+  clip-path: polygon(
+    50% 0%,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
   );
-  border-radius: 50%;
-  z-index: 4;
-  opacity: 0;
-  pointer-events: none;
-  will-change: top, opacity;
+  animation: uiverseRotate 6s linear infinite;
 }
 
-.bal-rect-btn .wind-1 {
-  height: 28px;
-  left: 16%;
+.crack2 {
+  width: 42%;
+  background-color: #93c5fd;
+  animation-delay: 1s;
 }
 
-.bal-rect-btn .wind-2 {
-  height: 38px;
-  left: 38%;
+.crack3 {
+  width: 56%;
+  background-color: #60a5fa;
+  animation-delay: 1.5s;
 }
 
-.bal-rect-btn .wind-3 {
-  height: 24px;
-  left: 66%;
+.crack4 {
+  width: 72%;
+  background-color: #3b82f6;
+  animation-delay: 2s;
 }
 
-.bal-rect-btn .wind-4 {
-  height: 34px;
-  left: 86%;
+.crack5 {
+  width: 88%;
+  background-color: #2563eb;
+  animation-delay: 2.5s;
 }
 
-.bal-rect-btn.is-generating .wind-1 {
-  animation-name: balWindFallRect;
-  animation-duration: 0.65s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  animation-delay: -0.1s;
-}
-
-.bal-rect-btn.is-generating .wind-2 {
-  animation-name: balWindFallRect;
-  animation-duration: 0.5s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  animation-delay: -0.35s;
-}
-
-.bal-rect-btn.is-generating .wind-3 {
-  animation-name: balWindFallRect;
-  animation-duration: 0.75s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  animation-delay: -0.2s;
-}
-
-.bal-rect-btn.is-generating .wind-4 {
-  animation-name: balWindFallRect;
-  animation-duration: 0.6s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  animation-delay: -0.45s;
-}
-
-/* Button Text & Status Label inside Rectangle */
-.bal-rect-btn .loading-text-group {
-  position: relative;
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  text-align: left;
-}
-
-.bal-rect-btn .loading-text {
-  font-family: 'Montserrat', 'Inter', sans-serif;
-  font-size: 13.5px;
-  font-weight: 800;
-  color: var(--bal-text-color);
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
-  line-height: 1.2;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-}
-
-.bal-rect-btn.is-generating .loading-text {
-  animation-name: balTextPulse;
-  animation-duration: 1.4s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-.bal-rect-btn .loading-subtext {
-  font-family: 'Inter', sans-serif;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.92);
-  letter-spacing: 0.6px;
-  margin-top: 2px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-}
-
-@keyframes balFlapRight3D {
-  0% {
-    transform: rotate(-10deg) scaleX(1) scaleY(1);
-  }
-  100% {
-    transform: rotate(24deg) scaleX(0.58) scaleY(0.92);
-  }
-}
-
-@keyframes balFlapLeft3D {
-  0% {
-    transform: rotate(10deg) scaleX(1) scaleY(1);
-  }
-  100% {
-    transform: rotate(-24deg) scaleX(0.58) scaleY(0.92);
-  }
-}
-
-@keyframes balGentleBob {
-  0%,
-  100% {
-    transform: translateY(-3px) scale(0.96);
-  }
-  50% {
-    transform: translateY(4px) scale(1.04);
-  }
-}
-
-@keyframes balCloudFallRect {
-  0% {
-    top: -28px;
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.88;
-  }
-  80% {
-    opacity: 0.88;
-  }
-  100% {
-    top: 92px;
-    opacity: 0;
-  }
-}
-
-@keyframes balWindFallRect {
-  0% {
-    top: -45px;
-    opacity: 0;
-  }
-  45% {
-    opacity: 0.92;
-  }
-  100% {
-    top: 95px;
-    opacity: 0;
-  }
-}
-
-@keyframes balTextPulse {
-  0%,
-  100% {
-    opacity: 0.88;
-  }
-  50% {
-    opacity: 1;
+@keyframes uiverseRotate {
+  to {
+    rotate: 360deg;
   }
 }
 

@@ -3,9 +3,9 @@ import { isImageBlock } from '@/types';
 import { EditableText } from '../EditableText';
 import { EditableImage } from '../EditableImage';
 import { InlineImageBlock } from '../InlineImageBlock';
-import { BackgroundDecor } from './BackgroundDecor';
+import { BackgroundDecor, CardCornerPetal } from './BackgroundDecor';
 import { SlideKickerHeader, SlideCalloutFooter } from './SlideChrome';
-import { themes } from './SlideTheme';
+import { getSlideTheme } from './SlideTheme';
 import {
   getFontPairConfig,
   getCardVariantClasses,
@@ -25,7 +25,7 @@ export function ImageSlide({ slide }: SlideProps) {
     removeSlideContentItem,
     updateSlideImageBlockCaption,
   } = useSlideStore();
-  const theme = themes[selectedTemplate] || themes.aurora;
+  const theme = getSlideTheme(selectedTemplate);
   const fontConfig = getFontPairConfig(slide.fontPair, selectedTemplate);
   const density = getDensityClasses(slide.density);
   const cardSurface = getCardVariantClasses(slide.cardVariant, theme.cardClass, theme.isDark);
@@ -43,8 +43,8 @@ export function ImageSlide({ slide }: SlideProps) {
           as="h3"
           initialValue={slide.title}
           onSave={(val) => updateSlideTitle(slide.id, val)}
-          style={{ fontFamily: fontConfig.headingFontCss }}
-          className={`${density.titleSize} font-black mb-4 tracking-tight leading-tight break-words ${theme.titleColor}`}
+          style={{ fontFamily: fontConfig.headingFontCss, fontWeight: 800 }}
+          className={`${density.titleSize} font-extrabold mb-4 tracking-tight leading-tight break-words text-[#1C1917]`}
         />
       </div>
 
@@ -71,26 +71,23 @@ export function ImageSlide({ slide }: SlideProps) {
           return (
             <li
               key={i}
-              className={`flex items-start gap-3.5 group ${cardSurface} ${density.cardPadding} rounded-2xl transition-all duration-300 min-w-0`}
+              className={`flex items-start gap-3.5 group ${cardSurface} ${density.cardPadding} rounded-2xl border border-[#F0E6D8] bg-[#FFFFFF] transition-all duration-300 min-w-0 relative overflow-hidden`}
             >
-              <div
-                className={`w-7 h-7 mt-0.5 rounded-xl bg-gradient-to-br ${theme.accentGradient} shrink-0 flex items-center justify-center text-white font-mono text-xs font-bold shadow-xs`}
-              >
+              <CardCornerPetal index={i} className="absolute top-0 right-0 w-16 h-16" />
+              <div className="px-3 py-1 mt-0.5 rounded-full bg-[#FFF0E6] border border-[#FFA940]/45 shrink-0 flex items-center justify-center text-[#FA541C] font-mono text-xs font-extrabold">
                 0{i + 1}
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 relative z-10">
                 {parsed.metric && (
                   <div className="flex items-center gap-2 mb-0.5">
                     <span
-                      style={{ fontFamily: fontConfig.headingFontCss }}
-                      className={`text-sm font-black px-2 py-0.5 rounded-md bg-gradient-to-r ${theme.accentGradient} text-white`}
+                      style={{ fontFamily: fontConfig.headingFontCss, fontWeight: 800 }}
+                      className="text-sm font-extrabold px-2.5 py-0.5 rounded-full bg-[#FA541C] text-white"
                     >
                       {parsed.metric}
                     </span>
                     {parsed.heading && (
-                      <span
-                        className={`text-xs font-mono uppercase tracking-wider font-bold ${theme.mutedColor}`}
-                      >
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#1C1917]">
                         {parsed.heading}
                       </span>
                     )}
@@ -101,7 +98,7 @@ export function ImageSlide({ slide }: SlideProps) {
                   initialValue={rawText}
                   onSave={(val) => updateSlideContentItem(slide.id, i, val)}
                   style={{ fontFamily: fontConfig.bodyFontCss }}
-                  className={`${density.bodySize} ${theme.bodyColor} w-full leading-relaxed font-medium break-words`}
+                  className={`${density.bodySize} text-[#78716C] w-full leading-relaxed font-medium break-words`}
                 />
               </div>
             </li>
@@ -115,11 +112,7 @@ export function ImageSlide({ slide }: SlideProps) {
 
   const renderVisualColumn = () => (
     <div className="w-[44%] shrink-0 relative overflow-hidden z-20 flex items-stretch">
-      <div
-        className={`w-full h-full relative overflow-hidden rounded-3xl border shadow-2xl ${
-          theme.isDark ? 'border-white/15 bg-slate-950/60' : 'border-slate-300/90 bg-white/80'
-        }`}
-      >
+      <div className="w-full h-full relative overflow-hidden rounded-2xl border border-[#F0E6D8] bg-[#FFFFFF] shadow-sm">
         <EditableImage
           slideId={slide.id}
           imagePrompt={slide.imagePrompt}
@@ -133,7 +126,7 @@ export function ImageSlide({ slide }: SlideProps) {
 
   return (
     <div
-      className="p-8 h-full flex flex-row gap-6 items-stretch relative overflow-hidden"
+      className="p-8 h-full flex flex-row gap-6 items-stretch relative overflow-hidden bg-[#FAF6EF]"
       style={{ fontFamily: fontConfig.bodyFontCss }}
     >
       <BackgroundDecor selectedTemplate={selectedTemplate} slideId={slide.id} />

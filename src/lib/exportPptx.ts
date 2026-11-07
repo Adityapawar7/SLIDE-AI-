@@ -8,7 +8,7 @@ import { themes } from '../components/slides/SlideTheme';
 export const PPTX_VISUAL_CANVAS_WIDTH = 1600;
 export const PPTX_VISUAL_CANVAS_HEIGHT = 1200;
 
-export function normalizeHexColor(color: string | undefined, fallback: string = '2563EB'): string {
+export function normalizeHexColor(color: string | undefined, fallback: string = 'FA541C'): string {
   if (!color || typeof color !== 'string') return fallback;
   const cleaned = color.trim().replace(/^#/, '');
   if (/^[0-9A-Fa-f]{3}$/.test(cleaned)) {
@@ -28,44 +28,19 @@ export function normalizeHexColor(color: string | undefined, fallback: string = 
 }
 
 /**
- * Returns the active theme's background hex color (e.g. '#0A101D' for Deep Ocean).
+ * Returns the active theme's background hex color (defaults to '#FAF6EF' for Aesthetics).
  */
 export function getThemeBgHex(themeOrHex: string): string {
-  if (!themeOrHex) return '#FFFFFF';
+  if (!themeOrHex) return '#FAF6EF';
   const trimmed = themeOrHex.trim();
   if (/^#?[0-9A-Fa-f]{6}$/.test(trimmed) || /^#?[0-9A-Fa-f]{3}$/.test(trimmed)) {
-    return `#${normalizeHexColor(trimmed, 'FFFFFF')}`;
+    return `#${normalizeHexColor(trimmed, 'FAF6EF')}`;
   }
-  const themeObj = themes[trimmed];
+  const themeObj = themes[trimmed] || themes.aesthetics;
   if (themeObj?.bgHex) {
     return themeObj.bgHex;
   }
-  switch (trimmed) {
-    case 'aurora':
-      return '#0D0221';
-    case 'royale':
-      return '#08080A';
-    case 'cinema':
-      return '#050005';
-    case 'holo':
-      return '#030308';
-    case 'ocean':
-      return '#0A101D';
-    case 'dusk':
-      return '#1A0D00';
-    case 'paper':
-      return '#F4EDE4';
-    case 'editorial':
-      return '#F5F0E8';
-    case 'arctic':
-      return '#F8FAFC';
-    case 'dark':
-    case 'modern':
-    case 'business':
-      return '#0A101D';
-    default:
-      return '#FFFFFF';
-  }
+  return '#FAF6EF';
 }
 
 /**
@@ -276,45 +251,24 @@ export function selectSlideSvgTopology(
  */
 export function buildDynamicSlideSvgMarkup(
   slide: Partial<StoreSlide>,
-  template: string = 'editorial',
+  template: string = 'aesthetics',
   slideIndex: number = 0
 ): string {
   const width = PPTX_VISUAL_CANVAS_WIDTH;
   const height = PPTX_VISUAL_CANVAS_HEIGHT;
-  const bgHex = `#${normalizeHexColor(getThemeBgHex(template), '0A101D')}`;
+  const bgHex = `#${normalizeHexColor(getThemeBgHex(template), 'FAF6EF')}`;
   const isDark = isDarkThemeByLuminance(bgHex);
 
-  const primaryHex =
-    template === 'royale'
-      ? '#D4A843'
-      : template === 'ocean'
-      ? '#00B4D8'
-      : template === 'aurora'
-      ? '#7B2FF7'
-      : template === 'cinema'
-      ? '#E11D48'
-      : template === 'dusk'
-      ? '#F59E0B'
-      : template === 'paper'
-      ? '#8C4A27'
-      : '#2563EB';
+  const primaryHex = '#FA541C';
+  const secondaryHex = '#FFA940';
 
-  const secondaryHex =
-    template === 'royale'
-      ? '#F59E0B'
-      : template === 'ocean'
-      ? '#00FFC8'
-      : template === 'aurora'
-      ? '#00A3FF'
-      : '#10B981';
-
-  const bgStart = isDark ? bgHex : '#F8FAFC';
-  const bgEnd = isDark ? '#111C35' : '#E2E8F0';
-  const cardFill = isDark ? '#16223B' : '#FFFFFF';
-  const cardStroke = isDark ? '#334155' : '#CBD5E1';
-  const textPrimary = isDark ? '#F8FAFC' : '#0F172A';
-  const textMuted = isDark ? '#94A3B8' : '#475569';
-  const gridStroke = isDark ? 'rgba(148,163,184,0.10)' : 'rgba(15,23,42,0.06)';
+  const bgStart = isDark ? bgHex : '#FAF6EF';
+  const bgEnd = isDark ? '#1C1917' : '#FFF0E6';
+  const cardFill = isDark ? '#292524' : '#FFFFFF';
+  const cardStroke = isDark ? '#44403C' : '#F0E6D8';
+  const textPrimary = isDark ? '#FAF6EF' : '#1C1917';
+  const textMuted = isDark ? '#A8A29E' : '#78716C';
+  const gridStroke = isDark ? 'rgba(250,246,239,0.08)' : 'rgba(28,25,23,0.05)';
 
   const safeTitle = escapeSvgXml(slide.title || `Slide ${slideIndex + 1} Architecture`).slice(0, 64);
   const safeKicker = escapeSvgXml(
@@ -738,40 +692,13 @@ export const exportPresentationToPptx = async (
   const themeBgHex = getThemeBgHex(selectedTemplate);
   const isDark = isDarkThemeByLuminance(themeBgHex);
 
-  let textColor = isDark ? 'F8FAFC' : '152036';
-  let subtextColor = isDark ? '94A3B8' : '475569';
-  let accentColor = '2563EB';
-  let cardBg = isDark ? '1E293B' : 'FFFFFF';
-
-  if (selectedTemplate === 'aurora') {
-    accentColor = '7B2FF7';
-    cardBg = '1A103C';
-  } else if (selectedTemplate === 'royale') {
-    accentColor = 'D4A843';
-    textColor = 'FAF3E0';
-    cardBg = '16161D';
-  } else if (selectedTemplate === 'cinema') {
-    accentColor = 'DC143C';
-    cardBg = '1F0910';
-  } else if (selectedTemplate === 'ocean') {
-    accentColor = '00B4D8';
-    cardBg = '111C33';
-  } else if (selectedTemplate === 'paper') {
-    textColor = '3D2B1F';
-    subtextColor = '4A3728';
-    accentColor = '7C3F1D';
-  } else if (selectedTemplate === 'editorial') {
-    textColor = '152036';
-    subtextColor = '334155';
-    accentColor = '2563EB';
-  } else if (selectedTemplate === 'arctic') {
-    textColor = '0F172A';
-    subtextColor = '475569';
-    accentColor = '0055CC';
-  } else if (selectedTemplate === 'dusk') {
-    accentColor = 'E8720C';
-    cardBg = '2D1200';
-  }
+  let textColor = '1C1917';
+  const subtextColor = '78716C';
+  let accentColor = 'FA541C';
+  const accentYellow = 'FFA940';
+  const surfaceTinted = 'FFF0E6';
+  const borderHex = 'F0E6D8';
+  const cardBg = 'FFFFFF';
 
   const brandKit = storageService.getBrandKit();
   if (brandKit?.enabled) {
@@ -783,7 +710,7 @@ export const exportPresentationToPptx = async (
   const brandLabel =
     brandKit?.enabled && brandKit.companyName
       ? brandKit.companyName.toUpperCase()
-      : 'SLIDE AI STUDIO';
+      : 'SLIDE AI · AESTHETICS';
 
   const slideW = 13.33;
 
@@ -795,7 +722,10 @@ export const exportPresentationToPptx = async (
     const safeContent = Array.isArray(slide.content) ? slide.content : [];
     const safeTitle = slide.title || topic || `Slide ${i + 1}`;
     const pptSlide = pres.addSlide();
-    pptSlide.background = getThemeBackgroundFill(selectedTemplate);
+    pptSlide.background =
+      slide.type === 'conclusion'
+        ? { color: accentColor }
+        : getThemeBackgroundFill(selectedTemplate);
 
     // Populate Speaker Notes on every slide in the deck for PowerPoint Presenter View
     const speakerNotesText = resolveSlideSpeakerNotes(slide);
@@ -803,46 +733,28 @@ export const exportPresentationToPptx = async (
       pptSlide.addNotes(speakerNotesText);
     }
 
-    // Subtle Theme Background Accents
-    if (selectedTemplate === 'aurora') {
-      pptSlide.addShape(ShapeType.ellipse, {
-        x: -2,
-        y: -2,
-        w: 8,
-        h: 8,
-        fill: { color: '7B2FF7', transparency: 85 },
-      });
-      pptSlide.addShape(ShapeType.ellipse, {
-        x: 8,
-        y: 3,
-        w: 7,
-        h: 7,
-        fill: { color: '0BDDDE', transparency: 85 },
-      });
-    } else if (selectedTemplate === 'royale') {
-      pptSlide.addShape(ShapeType.rect, {
-        x: 0,
-        y: 0,
-        w: 13.33,
-        h: 0.05,
-        fill: { color: 'D4A843' },
-      });
-      pptSlide.addShape(ShapeType.rect, {
-        x: 0,
-        y: 7.45,
-        w: 13.33,
-        h: 0.05,
-        fill: { color: 'D4A843' },
-      });
-    } else if (selectedTemplate === 'editorial') {
-      pptSlide.addShape(ShapeType.rect, {
-        x: 0,
-        y: 7.42,
-        w: 13.33,
-        h: 0.08,
-        fill: { color: accentColor },
-      });
-    }
+    // Aesthetics Warm Cream & Poppy Editorial Corner Petal & Bottom Strip Accents
+    pptSlide.addShape(ShapeType.ellipse, {
+      x: 11.4,
+      y: -1.1,
+      w: 3.2,
+      h: 3.2,
+      fill: { color: slide.type === 'conclusion' ? accentYellow : accentColor, transparency: 15 },
+    });
+    pptSlide.addShape(ShapeType.ellipse, {
+      x: -1.0,
+      y: 5.8,
+      w: 2.6,
+      h: 2.6,
+      fill: { color: slide.type === 'conclusion' ? 'FAF6EF' : surfaceTinted, transparency: 10 },
+    });
+    pptSlide.addShape(ShapeType.rect, {
+      x: 0,
+      y: 7.42,
+      w: 13.33,
+      h: 0.08,
+      fill: { color: slide.type === 'conclusion' ? accentYellow : accentColor },
+    });
 
     // Branding / Watermark
     pptSlide.addText(brandLabel, {
@@ -938,9 +850,9 @@ export const exportPresentationToPptx = async (
           w: cardW,
           h: cardH,
           fill: { color: cardBg },
-          rectRadius: 0.12,
+          rectRadius: 0.14,
           line: {
-            color: idx === 0 && isBordered ? accentColor : isDark ? '334155' : 'CBD5E1',
+            color: idx === 0 && isBordered ? accentColor : borderHex,
             width: isBordered ? 1.5 : 1,
           },
         });
@@ -1779,7 +1691,7 @@ export const exportPresentationToPptx = async (
         fill: { color: accentColor },
         rectRadius: 0.06,
       });
-      pptSlide.addText('★', {
+      pptSlide.addText('◆', {
         x: 0.92,
         y: 6.53,
         w: 0.32,

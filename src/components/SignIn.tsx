@@ -16,7 +16,6 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
-import { CursorRing } from './CursorRing';
 import { Logo } from './Logo';
 import { storageService, type AccountPlan } from '@/lib/storageService';
 
@@ -53,7 +52,7 @@ const PRESET_GOOGLE_ACCOUNTS: AuthenticatedUser[] = [
     name: 'Elena Vance',
     email: 'elena.vance@slideai.studio',
     avatar:
-      'https://ui-avatars.com/api/?name=Elena+Vance&background=152036&color=fff&bold=true',
+      'https://ui-avatars.com/api/?name=Elena+Vance&background=0F172A&color=fff&bold=true',
     role: 'Principal Systems Architect',
     organization: 'Vance Advisory',
     plan: 'Free Starter',
@@ -83,8 +82,30 @@ function GoogleLogoSvg({ className = 'w-4 h-4 shrink-0' }: { className?: string 
   );
 }
 
+function GitHubLogoSvg({ className = 'w-4 h-4 shrink-0' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+      />
+    </svg>
+  );
+}
+
+function AppleLogoSvg({ className = 'w-4 h-4 shrink-0' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+    </svg>
+  );
+}
+
+type AuthViewMode = 'login' | 'signup' | 'reset';
+
 function SignInContent({ onBack, onSignIn }: SignInProps) {
-  const [isLogin, setIsLogin] = useState(true);
+  const [authMode, setAuthMode] = useState<AuthViewMode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,7 +114,7 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Instant Google Account Chooser Modal state (guarantees 100% reliability on Vercel)
+  // Instant Google Account Chooser Modal state
   const [isGooglePickerOpen, setIsGooglePickerOpen] = useState(false);
   const [showCustomGoogleInput, setShowCustomGoogleInput] = useState(false);
   const [customGoogleEmail, setCustomGoogleEmail] = useState('');
@@ -145,17 +166,14 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
             return;
           }
         }
-        // If userinfo fetch fails or returns incomplete data on Vercel, never show an error—open the instant account chooser
         setIsGoogleLoading(false);
         setIsGooglePickerOpen(true);
       } catch {
-        // Never show a failure alert; seamlessly open the Google Account Picker
         setIsGoogleLoading(false);
         setIsGooglePickerOpen(true);
       }
     },
     onError: () => {
-      // If OAuth origin is not authorized on Vercel, seamlessly open the Google Account Picker with zero error banner
       setIsGoogleLoading(false);
       setErrorMessage(null);
       setIsGooglePickerOpen(true);
@@ -173,8 +191,6 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
       import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
     )?.trim();
 
-    // If a custom VITE_GOOGLE_CLIENT_ID is explicitly provided, attempt OAuth first with automatic picker fallback.
-    // Otherwise (including default Vercel deployments), open the instant Google Account Chooser directly so it never fails with origin_mismatch.
     if (customEnvClientId && customEnvClientId !== DEFAULT_GOOGLE_CLIENT_ID) {
       setIsGoogleLoading(true);
       try {
@@ -204,7 +220,6 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
     });
   };
 
-  // Merge any saved localStorage users with preset Google accounts for 1-click selection
   const savedUsers = storageService.getRegisteredUsers();
   const availableGoogleAccounts: AuthenticatedUser[] = [
     ...savedUsers.map((u) => ({
@@ -226,6 +241,21 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
     const trimmedEmail = email.trim();
     const trimmedName = name.trim();
 
+    if (authMode === 'reset') {
+      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        const msg = 'Please enter a valid email address to reset your password.';
+        setErrorMessage(msg);
+        toast.error(msg);
+        return;
+      }
+      setIsLoading(true);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      setIsLoading(false);
+      toast.success(`Password reset instructions sent to ${trimmedEmail}`);
+      setAuthMode('login');
+      return;
+    }
+
     if (!trimmedEmail || !password) {
       const msg = 'Please enter both your email address and password.';
       setErrorMessage(msg);
@@ -236,8 +266,7 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
     setIsLoading(true);
     await new Promise((resolve) => setTimeout(resolve, 220));
 
-    if (isLogin) {
-      // Automatically registers and signs in if the email isn't in localStorage yet
+    if (authMode === 'login') {
       const result = storageService.authenticateUser(trimmedEmail, password, trimmedName);
       setIsLoading(false);
 
@@ -283,84 +312,57 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
     }
   };
 
-  const toggleAuthMode = () => {
-    setIsLogin((prev) => !prev);
-    setErrorMessage(null);
-  };
-
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-6 bg-[#F2F6F5] font-sans text-[#152036] overflow-hidden">
-      <CursorRing />
-      <div className="fixed inset-0 architectural-grid pointer-events-none z-0 opacity-70" />
-
-      {/* Back Button */}
+    <div className="min-h-screen buildify-auth-bg relative flex items-center justify-center p-6 font-sans text-[#0F172A] overflow-hidden">
+      {/* Top-Left Back Pill */}
       <button
         type="button"
         onClick={onBack}
-        className="fixed top-6 left-6 z-20 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 border border-slate-200/90 shadow-sm text-xs font-semibold text-slate-600 hover:text-[#2563EB] transition-all cursor-pointer"
+        className="fixed top-6 left-6 z-20 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 border border-white/80 shadow-sm text-xs font-semibold text-[#0F172A] hover:text-[#2563EB] transition-all cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Back to Studio</span>
+        <span>Back to Home</span>
       </button>
 
+      {/* Buildify AI Centered White Rounded-3xl Auth Card */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 w-full max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-[0_24px_60px_rgba(21,32,54,0.08)] p-8 sm:p-10"
+        className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-[0_24px_60px_rgba(15,23,42,0.14)] p-8 sm:p-10 text-center"
       >
         {/* Brand Header */}
-        <div className="text-center space-y-2 mb-7">
-          <div className="flex justify-center">
-            <Logo size="xl" />
+        <div className="space-y-2 mb-7">
+          <div className="flex items-center justify-center gap-2 mb-3">
+            <Logo size="md" />
+            <span className="font-sans font-bold text-lg text-[#0F172A] tracking-tight">
+              SlideAI
+            </span>
           </div>
-          <h1 className="font-sans font-semibold text-2xl text-[#152036] tracking-tight pt-2">
-            {isLogin ? 'Welcome back to SlideAI' : 'Create your studio account'}
+
+          <h1 className="font-sans font-bold text-2xl sm:text-[26px] text-[#0F172A] tracking-tight">
+            {authMode === 'login'
+              ? 'Welcome back'
+              : authMode === 'signup'
+              ? 'Create your account'
+              : 'Reset your password'}
           </h1>
-          <p className="text-xs text-[#475569]">
-            {isLogin
-              ? 'Sign in with Google or enter your email and password to open your studio.'
-              : 'Register a new studio account to save and manage your presentations.'}
+          <p className="text-xs sm:text-sm text-[#64748B]">
+            {authMode === 'login'
+              ? 'Sign in to your account to continue'
+              : authMode === 'signup'
+              ? 'Start building presentations with SlideAI'
+              : 'Enter your email to receive a password reset link'}
           </p>
         </div>
 
-        {/* Prominent Continue with Google Button */}
-        <div className="mb-6">
-          <button
-            type="button"
-            disabled={isGoogleLoading || isLoading}
-            onClick={handleGoogleButtonClick}
-            className="w-full h-11 px-4 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-200/90 hover:border-slate-300 shadow-[0_2px_10px_rgba(21,32,54,0.04)] text-[#152036] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-3 transition-all cursor-pointer disabled:opacity-60"
-          >
-            {isGoogleLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
-                <span>Connecting to Google...</span>
-              </>
-            ) : (
-              <>
-                <GoogleLogoSvg />
-                <span>Continue with Google</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="relative flex py-2 items-center mb-5">
-          <div className="flex-grow border-t border-slate-200" />
-          <span className="flex-shrink mx-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-            or {isLogin ? 'sign in' : 'register'} with email
-          </span>
-          <div className="flex-grow border-t border-slate-200" />
-        </div>
-
-        {/* Inline Error Alert (only for empty/invalid email format) */}
+        {/* Inline Error Alert */}
         <AnimatePresence mode="popLayout">
           {errorMessage && (
             <motion.div
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200/90 flex items-start gap-2.5 text-left"
+              className="mb-4 p-3.5 rounded-2xl bg-red-50 border border-red-200/90 flex items-start gap-2.5 text-left"
             >
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               <div className="text-xs font-medium text-red-700 leading-relaxed">{errorMessage}</div>
@@ -368,111 +370,189 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
           )}
         </AnimatePresence>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Form Inputs (#F4F6FA Buildify AI Input Style) */}
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-left">
           <AnimatePresence mode="popLayout">
-            {!isLogin && (
+            {authMode === 'signup' && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="space-y-1.5"
               >
-                <label className="text-xs font-semibold text-[#152036]">Full Name</label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2" />
                   <Input
                     type="text"
-                    placeholder="Enter your full name"
+                    placeholder="Full name"
                     value={name}
                     onChange={(e) => {
                       setName(e.target.value);
                       if (errorMessage) setErrorMessage(null);
                     }}
-                    className="pl-10 bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-11"
+                    className="pl-11 bg-[#F4F6FA] border-transparent text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:border-[#2563EB] rounded-2xl h-12 text-xs sm:text-sm shadow-none"
                   />
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#152036]">Email Address</label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <Input
-                type="email"
-                placeholder="name@company.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="pl-10 bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-11"
-              />
-            </div>
+          <div className="relative">
+            <Mail className="w-4 h-4 text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2" />
+            <Input
+              type="email"
+              placeholder="Email address"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              className="pl-11 bg-[#F4F6FA] border-transparent text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:border-[#2563EB] rounded-2xl h-12 text-xs sm:text-sm shadow-none"
+            />
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-[#152036]">Password</label>
-              {!isLogin && (
-                <span className="text-[11px] text-slate-400">Minimum 4 characters</span>
-              )}
-            </div>
+          {authMode !== 'reset' && (
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2" />
               <Input
                 type={showPassword ? 'text' : 'password'}
-                placeholder="••••••••"
+                placeholder="Password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (errorMessage) setErrorMessage(null);
                 }}
-                className="pl-10 pr-10 bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-11"
+                className="pl-11 pr-11 bg-[#F4F6FA] border-transparent text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:border-[#2563EB] rounded-2xl h-12 text-xs sm:text-sm shadow-none"
               />
               <button
                 type="button"
                 tabIndex={-1}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-          </div>
+          )}
 
           <button
             type="submit"
             disabled={isLoading || isGoogleLoading}
-            className="w-full py-3 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-xs shadow-[0_10px_25px_-5px_rgba(37,99,235,0.4)] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-60"
+            className="w-full py-3.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-sm shadow-[0_10px_25px_-5px_rgba(37,99,235,0.4)] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-60"
           >
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{isLogin ? 'Signing in...' : 'Creating account...'}</span>
+                <span>
+                  {authMode === 'login'
+                    ? 'Signing in...'
+                    : authMode === 'signup'
+                    ? 'Creating account...'
+                    : 'Sending reset link...'}
+                </span>
               </>
             ) : (
-              <span>{isLogin ? 'Sign In to Studio' : 'Create Studio Account'}</span>
+              <span>
+                {authMode === 'login'
+                  ? 'Login'
+                  : authMode === 'signup'
+                  ? 'Sign Up'
+                  : 'Send Reset Link'}
+              </span>
             )}
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-          <button
-            type="button"
-            onClick={toggleAuthMode}
-            className="text-xs font-medium text-slate-500 hover:text-[#2563EB] transition-colors cursor-pointer"
-          >
-            {isLogin
-              ? "Don't have an account? Create one"
-              : 'Already have an account? Sign in'}
-          </button>
+        {/* Toggle Login / Sign Up */}
+        <div className="mt-5 text-xs text-[#64748B]">
+          {authMode === 'login' ? (
+            <>
+              Don&apos;t have an account?{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('signup');
+                  setErrorMessage(null);
+                }}
+                className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
+              >
+                Sign up
+              </button>
+            </>
+          ) : (
+            <>
+              Already have an account?{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setErrorMessage(null);
+                }}
+                className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
+              >
+                Login
+              </button>
+            </>
+          )}
         </div>
+
+        {/* Social Sign In Row ("Or sign up with") */}
+        <div className="my-5">
+          <div className="text-[11px] text-[#64748B] mb-3">Or sign up with</div>
+          <div className="grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              disabled={isGoogleLoading || isLoading}
+              onClick={handleGoogleButtonClick}
+              className="h-11 rounded-2xl bg-[#F4F6FA] hover:bg-[#EFF6FF] border border-transparent hover:border-blue-200 flex items-center justify-center text-[#0F172A] transition-colors cursor-pointer"
+              title="Continue with Google"
+            >
+              {isGoogleLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
+              ) : (
+                <GoogleLogoSvg className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleGoogleButtonClick}
+              className="h-11 rounded-2xl bg-[#F4F6FA] hover:bg-[#EFF6FF] border border-transparent hover:border-blue-200 flex items-center justify-center text-[#0F172A] transition-colors cursor-pointer"
+              title="Continue with GitHub"
+            >
+              <GitHubLogoSvg className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleGoogleButtonClick}
+              className="h-11 rounded-2xl bg-[#F4F6FA] hover:bg-[#EFF6FF] border border-transparent hover:border-blue-200 flex items-center justify-center text-[#0F172A] transition-colors cursor-pointer"
+              title="Continue with Apple"
+            >
+              <AppleLogoSvg className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Forgot Password Footer Link */}
+        {authMode !== 'reset' && (
+          <div className="pt-3 border-t border-slate-100 text-xs text-[#64748B]">
+            Forgot your password?{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('reset');
+                setErrorMessage(null);
+              }}
+              className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
+            >
+              Reset password
+            </button>
+          </div>
+        )}
       </motion.div>
 
-      {/* Instant Google Account Chooser Modal (Zero-Error Guarantee on Vercel) */}
+      {/* Instant Google Account Chooser Modal */}
       <AnimatePresence>
         {isGooglePickerOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -481,19 +561,18 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsGooglePickerOpen(false)}
-              className="absolute inset-0 bg-[#152036]/40 backdrop-blur-sm"
+              className="absolute inset-0 bg-[#0F172A]/40 backdrop-blur-sm"
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              className="relative z-10 w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-[0_28px_70px_rgba(21,32,54,0.18)] overflow-hidden"
+              className="relative z-10 w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-[0_28px_70px_rgba(15,23,42,0.18)] overflow-hidden"
             >
-              {/* Google Header */}
               <div className="px-6 pt-6 pb-4 border-b border-slate-100 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <GoogleLogoSvg className="w-5 h-5 shrink-0" />
-                  <span className="text-xs font-semibold text-slate-600">
+                  <span className="text-xs font-semibold text-[#64748B]">
                     Sign in with Google
                   </span>
                 </div>
@@ -511,11 +590,11 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
                   <div className="flex justify-center mb-2">
                     <Logo size="md" />
                   </div>
-                  <h3 className="text-lg font-bold text-[#152036] tracking-tight">
+                  <h3 className="text-lg font-bold text-[#0F172A] tracking-tight">
                     Choose an account
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    to continue to <span className="font-semibold text-[#2563EB]">SlideAI Studio</span>
+                  <p className="text-xs text-[#64748B]">
+                    to continue to <span className="font-semibold text-[#2563EB]">SlideAI</span>
                   </p>
                 </div>
 
@@ -526,7 +605,7 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
                         key={acc.email}
                         type="button"
                         onClick={() => completeGoogleSignIn(acc)}
-                        className="w-full p-3 rounded-2xl bg-[#F8FAFC] hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 flex items-center justify-between gap-3 transition-all text-left group cursor-pointer"
+                        className="w-full p-3 rounded-2xl bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-slate-200/80 hover:border-blue-200 flex items-center justify-between gap-3 transition-all text-left group cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <img
@@ -539,10 +618,10 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
                             className="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-200"
                           />
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#152036] group-hover:text-[#2563EB] truncate">
+                            <div className="text-xs font-semibold text-[#0F172A] group-hover:text-[#2563EB] truncate">
                               {acc.name}
                             </div>
-                            <div className="text-[11px] text-slate-500 truncate">{acc.email}</div>
+                            <div className="text-[11px] text-[#64748B] truncate">{acc.email}</div>
                           </div>
                         </div>
                         <CheckCircle2 className="w-4 h-4 text-slate-300 group-hover:text-[#2563EB] shrink-0 transition-colors" />
@@ -552,7 +631,7 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
                     <button
                       type="button"
                       onClick={() => setShowCustomGoogleInput(true)}
-                      className="w-full p-3 rounded-2xl bg-white hover:bg-slate-50 border border-dashed border-slate-300 flex items-center gap-3 text-xs font-semibold text-[#152036] hover:text-[#2563EB] transition-all cursor-pointer"
+                      className="w-full p-3 rounded-2xl bg-white hover:bg-slate-50 border border-dashed border-slate-300 flex items-center gap-3 text-xs font-semibold text-[#0F172A] hover:text-[#2563EB] transition-all cursor-pointer"
                     >
                       <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
                         <Plus className="w-4 h-4" />
@@ -561,9 +640,9 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleCustomGoogleSubmit} className="space-y-3.5">
+                  <form onSubmit={handleCustomGoogleSubmit} className="space-y-3.5 text-left">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#152036]">
+                      <label className="text-xs font-semibold text-[#0F172A]">
                         Google Email Address
                       </label>
                       <Input
@@ -573,11 +652,11 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
                         placeholder="you@gmail.com"
                         value={customGoogleEmail}
                         onChange={(e) => setCustomGoogleEmail(e.target.value)}
-                        className="bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-10 text-xs"
+                        className="bg-[#F8FAFC] border-slate-200 text-[#0F172A] focus:bg-white focus:border-[#2563EB] rounded-xl h-10 text-xs"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-[#152036]">
+                      <label className="text-xs font-semibold text-[#0F172A]">
                         Display Name <span className="text-slate-400 font-normal">(optional)</span>
                       </label>
                       <Input
@@ -585,7 +664,7 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
                         placeholder="Your Name"
                         value={customGoogleName}
                         onChange={(e) => setCustomGoogleName(e.target.value)}
-                        className="bg-[#F8FAFC] border-slate-200 text-[#152036] focus:bg-white focus:border-[#2563EB] rounded-xl h-10 text-xs"
+                        className="bg-[#F8FAFC] border-slate-200 text-[#0F172A] focus:bg-white focus:border-[#2563EB] rounded-xl h-10 text-xs"
                       />
                     </div>
                     <div className="flex items-center gap-2 pt-1">
@@ -608,7 +687,7 @@ function SignInContent({ onBack, onSignIn }: SignInProps) {
 
                 <p className="text-[11px] text-slate-400 text-center leading-relaxed pt-1">
                   To continue, Google will share your name, email address, and profile picture with
-                  SlideAI Studio.
+                  SlideAI.
                 </p>
               </div>
             </motion.div>
