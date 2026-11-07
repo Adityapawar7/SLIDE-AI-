@@ -7,6 +7,7 @@ export type VisualStylePreset =
   | '3D Isometric Render'
   | 'Editorial Photography'
   | 'System Architecture Diagram'
+  | 'Abstract Glass Art'
   | 'Abstract Data Art'
   | 'photorealistic'
   | '3d_render'
@@ -73,7 +74,14 @@ function detectSceneMode(
   const s = (style || '').toLowerCase();
   const p = (prompt || '').toLowerCase();
 
-  // Check prompt semantics first so slides with default style still get bespoke visual topologies
+  // Respect explicit style selection from AI Image Studio first
+  if (s.includes('editorial') || s.includes('photo')) return 'editorial';
+  if (s.includes('glass') || s.includes('abstract') || s.includes('data')) return 'data_art';
+  if (s.includes('architecture') || s.includes('diagram')) return 'architecture';
+  if (s.includes('isometric') || s.includes('3d')) return 'isometric';
+  if (s.includes('bento') || s.includes('infographic') || s.includes('telemetry')) return 'bento_telemetry';
+
+  // Fallback to prompt semantics
   if (
     p.includes('use case') ||
     p.includes('application') ||
@@ -99,6 +107,8 @@ function detectSceneMode(
   }
 
   if (
+    p.includes('glass') ||
+    p.includes('prism') ||
     p.includes('chart') ||
     p.includes('growth') ||
     p.includes('revenue') ||
@@ -130,12 +140,6 @@ function detectSceneMode(
   ) {
     return 'isometric';
   }
-
-  if (s.includes('bento') || s.includes('infographic') || s.includes('telemetry')) return 'bento_telemetry';
-  if (s.includes('editorial') || s.includes('photo')) return 'editorial';
-  if (s.includes('abstract') || s.includes('data')) return 'data_art';
-  if (s.includes('isometric') || s.includes('3d')) return 'isometric';
-  if (s.includes('architecture') || s.includes('diagram')) return 'architecture';
 
   const modes: ('architecture' | 'isometric' | 'editorial' | 'data_art' | 'bento_telemetry')[] = [
     'architecture',

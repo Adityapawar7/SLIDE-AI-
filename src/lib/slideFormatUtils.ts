@@ -15,7 +15,11 @@ export type SlideLayoutStructure =
   | 'split-left'
   | 'bento-grid'
   | 'kpi-cards'
-  | 'three-column';
+  | 'three-column'
+  | 'cycle-loop'
+  | 'layered-stack'
+  | 'multi-pillar-pastel'
+  | 'bento-metrics';
 
 export interface FontPairConfig {
   id: FontPairId;
@@ -94,6 +98,30 @@ export const SLIDEAI_LAYOUT_STRUCTURES: {
     description: 'Balanced layout tailored to the active slide type',
   },
   {
+    id: 'cycle-loop',
+    label: 'Cycle Loop Diagram',
+    shortLabel: 'Cycle Loop',
+    description: 'Circular 4-to-5 step workflow loop with custom icons & callout descriptions',
+  },
+  {
+    id: 'layered-stack',
+    label: 'Layered Architecture Stack',
+    shortLabel: 'Layered Stack',
+    description: '4-tier horizontal architecture stack from foundational layers to end-user apps',
+  },
+  {
+    id: 'multi-pillar-pastel',
+    label: 'Multi-Pillar Pastel Cards',
+    shortLabel: 'Multi-Pillar',
+    description: '4-to-5 column numbered vertical cards (01–05) with pastel/glass fills & top dividers',
+  },
+  {
+    id: 'bento-metrics',
+    label: 'Bento Metrics & Sparklines',
+    shortLabel: 'Bento Metrics',
+    description: 'Asymmetric 4-card Bento grid mixing big KPI numbers, sparkline trends & annotations',
+  },
+  {
     id: 'split-right',
     label: 'Split Visual Right',
     shortLabel: 'Split Right',
@@ -136,24 +164,19 @@ export const SLIDEAI_VISUAL_STYLES: {
     shortLabel: '3D Isometric',
   },
   {
-    id: 'System Architecture Diagram',
-    label: 'System Architecture Diagram',
-    shortLabel: 'System Diagram',
-  },
-  {
     id: 'Editorial Photography',
     label: 'Editorial Photography',
     shortLabel: 'Editorial Photo',
   },
   {
-    id: 'Abstract Data Art',
-    label: 'Abstract Data Art',
-    shortLabel: 'Data Art',
+    id: 'System Architecture Diagram',
+    label: 'System Architecture Diagram',
+    shortLabel: 'System Diagram',
   },
   {
-    id: 'Bento Telemetry Infographic',
-    label: 'Bento Telemetry Infographic',
-    shortLabel: 'Bento Infographic',
+    id: 'Abstract Glass Art',
+    label: 'Abstract Glass Art',
+    shortLabel: 'Abstract Glass',
   },
 ];
 

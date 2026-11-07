@@ -22,7 +22,7 @@ const INLINE_STYLES = [
   '3D Isometric Render',
   'Editorial Photography',
   'System Architecture Diagram',
-  'Abstract Data Art',
+  'Abstract Glass Art',
 ] as const;
 
 export function EditableImage({
@@ -39,6 +39,7 @@ export function EditableImage({
     updateSlideImage,
     updateSlideIcon,
     updateSlideImagePrompt,
+    updateSlideFormatting,
     savePresentation,
   } = useSlideStore();
 
@@ -149,6 +150,7 @@ export function EditableImage({
 
       setCustomGeneratedUrl(finalUrl);
       updateSlideImagePrompt(slideId, finalPrompt);
+      updateSlideFormatting(slideId, { visualStyle: inlineStyle });
       updateSlideImage(slideId, finalUrl);
       savePresentation();
       setShowInlineStudio(false);
@@ -157,6 +159,7 @@ export function EditableImage({
       const fallbackUrl = generateProceduralSlideImage(finalPrompt, selectedTemplate, inlineStyle);
       setCustomGeneratedUrl(fallbackUrl);
       updateSlideImagePrompt(slideId, finalPrompt);
+      updateSlideFormatting(slideId, { visualStyle: inlineStyle });
       updateSlideImage(slideId, fallbackUrl);
       savePresentation();
       setShowInlineStudio(false);

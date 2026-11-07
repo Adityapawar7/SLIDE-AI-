@@ -12,3 +12,5 @@ export * from './PerspectiveSlide';
 export * from './ConclusionSlide';
 export * from './BackgroundDecor';
 export * from './SlideTheme';
+export * from './SmartDiagramSlide';
+

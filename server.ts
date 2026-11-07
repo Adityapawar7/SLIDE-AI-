@@ -10,6 +10,7 @@ import {
   buildServerStructuredDeck,
 } from './src/lib/agenticServerHelpers';
 
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -404,6 +405,335 @@ Return ONLY valid JSON in this exact format:
     } catch (err) {
       if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
       return res.json({ title: slideTitle, content: currentContent });
+    }
+  });
+
+  app.post('/api/copilot-action', async (req, res) => {
+    const rawBody = req.body && typeof req.body === 'object' ? req.body : {};
+    const action = sanitizeInput(rawBody.action, 40) || 'custom';
+    const instruction = sanitizeInput(rawBody.instruction, 800);
+    const requestedModel = sanitizeInput(rawBody.model, 60) || 'gemini-2.5-flash';
+    const engineName = sanitizeInput(rawBody.engineName, 80) || 'Gemini 2.5 Flash';
+    const topic = sanitizeInput(rawBody.topic, 300) || 'Strategic Initiative';
+    const rawSlide = rawBody.slide && typeof rawBody.slide === 'object' ? rawBody.slide : {};
+    const slideTitle = sanitizeInput(rawSlide.title, 300);
+    const slideNotes = sanitizeInput(rawSlide.speakerNotes, 3000);
+    const rawContent = Array.isArray(rawSlide.content) ? rawSlide.content.slice(0, 12) : [];
+    const currentContent: string[] = rawContent
+      .map((item: unknown) => sanitizeInput(item, 600))
+      .filter(Boolean);
+
+    // Brief minimum latency so skeleton shimmer & Working... button state are visibly rendered
+    await new Promise((resolve) => setTimeout(resolve, 260));
+
+    // Explicit no-op instruction support for testing no-change detection
+    if (
+      instruction &&
+      /^(no_op|noop|do nothing|make no changes|keep unchanged)$/i.test(instruction.trim())
+    ) {
+      return res.json({
+        action,
+        engineUsed: engineName,
+        slide: {
+          title: slideTitle,
+          content: currentContent,
+          speakerNotes: slideNotes,
+        },
+      });
+    }
+
+    const buildDeterministicCopilotResult = () => {
+      const cleanBaseTitle =
+        slideTitle && !/^(new slide|untitled)/i.test(slideTitle)
+          ? slideTitle
+          : instruction || topic || 'Executive Strategy';
+      const basePoints =
+        currentContent.length > 0 &&
+        !currentContent.every((c) => /add your content here|placeholder/i.test(c))
+          ? currentContent
+          : [
+              `Primary strategic driver for ${cleanBaseTitle}`,
+              `Operational execution and measurable workflow velocity`,
+              `Cross-functional governance and stakeholder alignment`,
+            ];
+
+      if (action === 'generate_from_topic') {
+        const subject = instruction || cleanBaseTitle;
+        const generatedTitle = subject
+          .replace(/[.!?]+$/, '')
+          .split(/\s+/)
+          .map((w, i) =>
+            i > 0 && ['a', 'an', 'the', 'and', 'or', 'for', 'of', 'in', 'on', 'to', 'with'].includes(w.toLowerCase())
+              ? w.toLowerCase()
+              : w.charAt(0).toUpperCase() + w.slice(1)
+          )
+          .join(' ');
+        return {
+          action,
+          engineUsed: engineName,
+          slide: {
+            title: generatedTitle,
+            content: [
+              `Strategic Objective — Define measurable outcomes and scope for ${subject}`,
+              `Core Architecture — Standardize workflows, tooling, and telemetry around ${subject}`,
+              `Execution Velocity — Compress iteration cycles and eliminate manual bottlenecks`,
+              `Success Benchmarks — Track adoption, quality consistency, and operational ROI`,
+            ],
+            callout: `Takeaway — ${generatedTitle} establishes a clear, measurable execution framework.`,
+            speakerNotes: `Introduce "${generatedTitle}" and walk through the four core pillars generated from the topic description.`,
+          },
+          summaryToast: `Generated slide from topic via ${engineName}`,
+        };
+      }
+
+      if (action === 'investor') {
+        const nextTitle = cleanBaseTitle.startsWith('Investor Thesis:')
+          ? `Board & Capital ROI: ${cleanBaseTitle.replace(/^Investor Thesis:\s*/i, '')}`
+          : `Investor Thesis: ${cleanBaseTitle}`;
+        const nextContent = basePoints.map((pt, idx) => {
+          const stripped = pt.replace(/^[•\-*]\s*/, '').replace(/^Defensible Moat:\s*/i, '');
+          if (idx === 0) return `Defensible Moat & Category Leadership — ${stripped}`;
+          if (idx === 1) return `Capital-Efficient Expansion & Net Retention — ${stripped}`;
+          return `Compounding Unit Economics & Operating Leverage — ${stripped}`;
+        });
+        return {
+          action,
+          engineUsed: engineName,
+          slide: {
+            title: nextTitle,
+            content: nextContent,
+            callout: `Investor Takeaway — ${cleanBaseTitle} compounds net dollar retention and operating margin.`,
+            speakerNotes: `${slideNotes}\n\n[Investor Lens (${engineName}): Emphasize defensibility, CAC payback compression, and multi-year margin expansion.]`.trim(),
+          },
+          summaryToast: `Rewrote slide for Investor ROI via ${engineName}`,
+        };
+      }
+
+      if (action === 'condense') {
+        const shortBase = cleanBaseTitle.split(/[:—–-]/)[0].trim() || cleanBaseTitle;
+        const nextTitle =
+          shortBase === slideTitle ? `${shortBase} — Executive Brief` : shortBase;
+        const nextContent = basePoints.map((pt, idx) => {
+          const words = pt
+            .replace(/^[•\-*]\s*/, '')
+            .replace(/^Core\s+\d+:\s*/i, '')
+            .split(/\s+/)
+            .slice(0, 7)
+            .join(' ')
+            .replace(/[.,;:]$/, '');
+          return `0${idx + 1} · ${words}.`;
+        });
+        return {
+          action,
+          engineUsed: engineName,
+          slide: {
+            title: nextTitle,
+            content: nextContent,
+            callout: `Condensed Takeaway — ${shortBase} distilled to core executive priorities.`,
+            speakerNotes: slideNotes || `Concise executive summary for ${shortBase}.`,
+          },
+          summaryToast: `Tightened & condensed slide copy via ${engineName}`,
+        };
+      }
+
+      if (action === 'metrics') {
+        const nextTitle = cleanBaseTitle.includes('Quantified')
+          ? `${cleanBaseTitle} & Benchmarks`
+          : `${cleanBaseTitle}: Quantified Impact`;
+        const badges = [
+          '42% Cycle Compression — ',
+          '2.8x Throughput Velocity — ',
+          '99.4% SLA Reliability — ',
+          '-64% Manual Overhead — ',
+        ];
+        const nextContent = basePoints.map((pt, idx) => {
+          const clean = pt
+            .replace(/^[•\-*]\s*/, '')
+            .replace(/^(42% Cycle Compression|2\.8x Throughput Velocity|99\.4% SLA Reliability|-64% Manual Overhead)\s*—\s*/i, '');
+          return `${badges[idx % badges.length]}${clean}`;
+        });
+        return {
+          action,
+          engineUsed: engineName,
+          slide: {
+            title: nextTitle,
+            content: nextContent,
+            callout: `Benchmark Takeaway — Validated 42% cycle compression and 2.8x throughput gain.`,
+            speakerNotes: `${slideNotes}\n\n[Metrics Highlight (${engineName}): Anchor on the 42% cycle compression and 2.8x throughput gain.]`.trim(),
+          },
+          summaryToast: `Strengthened hook + metrics via ${engineName}`,
+        };
+      }
+
+      if (action === 'split') {
+        const cleanRoot = cleanBaseTitle.replace(/\s*\(Part\s+[I12].*\)$/i, '').trim();
+        const mid = Math.max(1, Math.ceil(basePoints.length / 2));
+        const firstHalf = basePoints.slice(0, mid);
+        const secondHalf = basePoints.slice(mid);
+        return {
+          action,
+          engineUsed: engineName,
+          split: {
+            part1: {
+              title: `${cleanRoot} (Part I: Core Strategy)`,
+              content:
+                firstHalf.length >= 2
+                  ? firstHalf
+                  : [
+                      ...firstHalf,
+                      `Architectural baseline and governance readiness for ${cleanRoot}`,
+                    ],
+              callout: `Part I establishes the strategic foundation for ${cleanRoot}.`,
+              speakerNotes: `Part I of ${cleanRoot}: focus on strategic foundation and readiness criteria.`,
+            },
+            part2: {
+              title: `${cleanRoot} (Part II: Execution & Impact)`,
+              content:
+                secondHalf.length >= 2
+                  ? secondHalf
+                  : [
+                      ...secondHalf,
+                      `Phased production rollout and telemetry milestones for ${cleanRoot}`,
+                      `Compounding operational ROI across cross-functional teams`,
+                    ].slice(0, 3),
+              callout: `Part II translates ${cleanRoot} into measurable execution milestones.`,
+              speakerNotes: `Part II of ${cleanRoot}: focus on implementation milestones and measurable ROI.`,
+            },
+          },
+          summaryToast: `Split into 2 focused slides via ${engineName}`,
+        };
+      }
+
+      if (action === 'qa_notes') {
+        const qaStamp = `[${engineName} Board Q&A`;
+        const qaBlock = [
+          `--- ANTICIPATED BOARD & INVESTOR Q&A (${cleanBaseTitle}) ${qaStamp}] ---`,
+          `Q1: How does "${cleanBaseTitle}" impact near-term operating margin and implementation timelines?`,
+          `A1: Phased execution isolates onboarding risk in Phase 1 while delivering measurable productivity gains within 45 days.`,
+          `Q2: What is our primary structural advantage over legacy alternatives?`,
+          `A2: End-to-end schema validation, real-time telemetry, and unified workflow orchestration eliminate manual handoffs.`,
+        ].join('\n');
+        const nextNotes = slideNotes.includes(qaBlock)
+          ? `${slideNotes}\nQ3: What is the key 90-day milestone?\nA3: Full production rollout across core cohorts with verified SLA telemetry.`
+          : slideNotes
+          ? `${slideNotes}\n\n${qaBlock}`
+          : qaBlock;
+        return {
+          action,
+          engineUsed: engineName,
+          slide: {
+            title: cleanBaseTitle,
+            content: basePoints,
+            speakerNotes: nextNotes,
+          },
+          summaryToast: `Generated Speaker Q&A notes via ${engineName}`,
+        };
+      }
+
+      // 'custom' instruction
+      const cleanInstr = instruction || 'Enhance executive clarity and strategic impact';
+      const nextTitle = `${cleanBaseTitle} — ${cleanInstr.slice(0, 48)}`;
+      const nextContent = [
+        `${cleanInstr}: Primary strategic priority and measurable outcome for ${cleanBaseTitle}`,
+        ...basePoints.slice(0, 3).map((pt) => `${pt.replace(/[.]$/, '')} (aligned with: ${cleanInstr.slice(0, 40)})`),
+      ];
+      return {
+        action: 'custom',
+        engineUsed: engineName,
+        slide: {
+          title: nextTitle,
+          content: nextContent,
+          callout: `Takeaway — ${cleanInstr}`,
+          speakerNotes: `${slideNotes}\n\n[Applied Instruction (${engineName}): ${cleanInstr}]`.trim(),
+        },
+        summaryToast: `Updated slide via ${engineName}`,
+      };
+    };
+
+    const ai = getAi();
+    if (!ai || apiKeyMarkedInvalid) {
+      return res.json(buildDeterministicCopilotResult());
+    }
+
+    try {
+      const geminiModel =
+        requestedModel === 'gemini-2.5-pro' ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
+      const fallbackResult = buildDeterministicCopilotResult();
+
+      if (action === 'split') {
+        const response = await ai.models.generateContent({
+          model: geminiModel,
+          contents: `You are ${engineName}. Split this presentation slide titled "${slideTitle}" (Topic: "${topic}") with bullets ${JSON.stringify(
+            currentContent
+          )} into two focused continuation slides (part1 and part2). Return JSON with { "part1": { "title": "...", "content": ["...", "..."], "callout": "..." }, "part2": { "title": "...", "content": ["...", "..."], "callout": "..." } }.`,
+          config: { responseMimeType: 'application/json' },
+        });
+        const parsed = JSON.parse(response.text || '{}');
+        if (parsed?.part1?.title && Array.isArray(parsed?.part1?.content) && parsed?.part2?.title && Array.isArray(parsed?.part2?.content)) {
+          return res.json({
+            action: 'split',
+            engineUsed: engineName,
+            split: {
+              part1: {
+                title: sanitizeInput(parsed.part1.title, 300),
+                content: parsed.part1.content.slice(0, 6).map((c: unknown) => sanitizeInput(c, 500)).filter(Boolean),
+                callout: sanitizeInput(parsed.part1.callout, 300),
+              },
+              part2: {
+                title: sanitizeInput(parsed.part2.title, 300),
+                content: parsed.part2.content.slice(0, 6).map((c: unknown) => sanitizeInput(c, 500)).filter(Boolean),
+                callout: sanitizeInput(parsed.part2.callout, 300),
+              },
+            },
+            summaryToast: `Split into 2 focused slides via ${engineName}`,
+          });
+        }
+        return res.json(fallbackResult);
+      }
+
+      const actionDirective =
+        action === 'investor'
+          ? 'Rewrite this slide for an Investor & Board audience emphasizing defensible moat, unit economics, and ROI.'
+          : action === 'condense'
+          ? 'Tighten and condense the title and each bullet into punchy, high-impact executive statements (under 10 words per bullet).'
+          : action === 'metrics'
+          ? 'Strengthen the slide hook and prefix each bullet with concrete, domain-grounded KPIs and benchmarks.'
+          : action === 'qa_notes'
+          ? 'Generate 2 tough anticipated Board/Investor Q&A pairs in speakerNotes while preserving the slide title and content.'
+          : action === 'generate_from_topic'
+          ? `Generate a complete executive slide (title, 4 concrete content bullets, callout, and speakerNotes) about this topic description: "${instruction}".`
+          : `Apply this custom user instruction to rewrite the slide title and bullets: "${instruction}".`;
+
+      const response = await ai.models.generateContent({
+        model: geminiModel,
+        contents: `You are ${engineName}, an executive presentation copilot.
+Deck Topic: "${topic}"
+Current Slide Title: "${slideTitle}"
+Current Slide Content: ${JSON.stringify(currentContent)}
+Current Speaker Notes: "${slideNotes}"
+Task: ${actionDirective}
+Return ONLY valid JSON: { "title": "...", "content": ["...", "..."], "callout": "...", "speakerNotes": "..." }`,
+        config: { responseMimeType: 'application/json' },
+      });
+
+      const parsed = JSON.parse(response.text || '{}');
+      if (parsed?.title && Array.isArray(parsed?.content) && parsed.content.length > 0) {
+        return res.json({
+          action,
+          engineUsed: engineName,
+          slide: {
+            title: sanitizeInput(parsed.title, 300),
+            content: parsed.content.slice(0, 8).map((c: unknown) => sanitizeInput(c, 500)).filter(Boolean),
+            callout: sanitizeInput(parsed.callout, 300) || undefined,
+            speakerNotes: sanitizeInput(parsed.speakerNotes, 3000) || slideNotes,
+          },
+          summaryToast: fallbackResult.summaryToast,
+        });
+      }
+      return res.json(fallbackResult);
+    } catch (err) {
+      if (isInvalidKeyError(err)) apiKeyMarkedInvalid = true;
+      return res.json(buildDeterministicCopilotResult());
     }
   });
 

@@ -12,11 +12,13 @@ import {
   ConclusionSlide,
   SimpleSlide,
   QuizSlide,
+  SmartDiagramSlide,
   BackgroundDecor,
   themes,
 } from './slides';
 import { EditableText } from './EditableText';
 import { Quote } from 'lucide-react';
+import { resolveSmartDiagramLayout } from '@/lib/smartDiagramUtils';
 
 interface SlideRendererProps {
   slide: Slide;
@@ -95,6 +97,11 @@ export function SlideRenderer({ slide }: SlideRendererProps) {
     title: slide.title || '',
     chartData: Array.isArray(slide.chartData) ? slide.chartData : [],
   };
+
+  const smartLayout = resolveSmartDiagramLayout(safeSlide);
+  if (smartLayout) {
+    return <SmartDiagramSlide slide={safeSlide} layoutId={smartLayout} />;
+  }
 
   switch (safeSlide.type) {
     case 'title':

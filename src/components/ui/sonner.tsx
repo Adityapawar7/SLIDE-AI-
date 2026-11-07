@@ -14,9 +14,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      position="top-right"
+      position="bottom-center"
+      visibleToasts={3}
+      expand={false}
       closeButton={true}
-      offset="68px"
+      duration={4000}
+      offset="16px"
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -26,13 +29,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       toastOptions={{
+        duration: 4000,
+        closeButton: true,
         style: {
           pointerEvents: "auto",
         },
       }}
       style={
         {
-          top: "68px",
           pointerEvents: "auto",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",

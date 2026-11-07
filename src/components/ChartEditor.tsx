@@ -7,6 +7,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useSlideStore, type SlideChartType } from '@/store/slideStore';
+import { SAMPLE_CHART_DATA } from '@/lib/copilotEngine';
 import { themes } from './slides/SlideTheme';
 
 interface ChartEditorProps {
@@ -30,12 +31,11 @@ export function ChartEditor({
   const safeData =
     data.length > 0
       ? data
-      : [
-          { label: 'Q1 Baseline', value: 120 },
-          { label: 'Q2 Expansion', value: 260 },
-          { label: 'Q3 Velocity', value: 540 },
-          { label: 'Q4 Scale', value: 980 },
-        ];
+      : SAMPLE_CHART_DATA.map((d) => ({ ...d }));
+
+  const isSampleData = safeData.some((d) =>
+    String(d.label || '').toLowerCase().includes('sample data - edit me')
+  );
 
   const values = safeData.map((d) => Number(d.value) || 0);
   const maxVal = Math.max(...values, 1);
@@ -56,7 +56,7 @@ export function ChartEditor({
     const nextIdx = safeData.length + 1;
     const newData = [
       ...safeData,
-      { label: `Segment ${nextIdx}`, value: Math.round(maxVal * 0.65) },
+      { label: `Sample data - edit me (${nextIdx})`, value: Math.round(maxVal * 0.65) },
     ];
     updateChartData(slideId, newData);
   };
@@ -86,6 +86,15 @@ export function ChartEditor({
               Live Telemetry Chart
             </span>
           </div>
+          {isSampleData && (
+            <span
+              data-testid="chart-sample-badge"
+              data-export-ignore="true"
+              className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-600 text-[10px] font-mono font-semibold"
+            >
+              Sample data - edit me
+            </span>
+          )}
           <span
             className={`text-[11px] font-mono tabular-nums ${theme.mutedColor} hidden sm:inline`}
           >

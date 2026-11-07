@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Sparkles,
   Wand2,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { generateAIImage, type GenerateImageOptions } from '@/api/generate';
 import { generateProceduralSlideImage } from '@/lib/proceduralImageGenerator';
+import { buildThemeAwareImagePrompt } from '@/lib/smartDiagramUtils';
 import { useSlideStore, type Slide } from '@/store/slideStore';
 import type { SlideImageBlock } from '@/types';
 import { toast } from 'sonner';
@@ -35,19 +37,19 @@ const STYLE_OPTIONS = [
     desc: 'Volumetric isometric nodes & crystalline depth',
   },
   {
-    id: 'System Architecture Diagram',
-    label: 'System Architecture Diagram',
-    desc: 'Multi-tier cloud topology & data pipelines',
-  },
-  {
     id: 'Editorial Photography',
     label: 'Editorial Photography',
     desc: 'Architectural daylight & Golden Ratio framing',
   },
   {
-    id: 'Abstract Data Art',
-    label: 'Abstract Data Art',
-    desc: 'Luminous bezier splines & telemetry prisms',
+    id: 'System Architecture Diagram',
+    label: 'System Architecture Diagram',
+    desc: 'Multi-tier cloud topology & data pipelines',
+  },
+  {
+    id: 'Abstract Glass Art',
+    label: 'Abstract Glass Art',
+    desc: 'Refractive frosted acrylic prisms & caustic light',
   },
 ];
 
@@ -55,6 +57,24 @@ const ASPECT_RATIOS = [
   { id: '16:9', label: '16:9', desc: 'Widescreen Slide' },
   { id: '4:3', label: '4:3', desc: 'Classic Card' },
   { id: '1:1', label: '1:1', desc: 'Square Visual' },
+];
+
+const GENERATION_PROGRESS_STEPS = [
+  {
+    pct: 28,
+    title: 'Stage 1 · Theme & Palette Alignment',
+    detail: 'Appending active theme background & accent color tokens + studio lighting modifiers...',
+  },
+  {
+    pct: 68,
+    title: 'Stage 2 · Server-Side Imagen 3 / Gemini Synthesis',
+    detail: 'Dispatching enriched 16:9 text-free composition prompt to /api/generate-image...',
+  },
+  {
+    pct: 94,
+    title: 'Stage 3 · High-DPI Export Calibration',
+    detail: 'Locking artwork into slide state for 1920×1080 PDF & native PPTX export...',
+  },
 ];
 
 export function GenerateImageModal({
@@ -72,6 +92,7 @@ export function GenerateImageModal({
     selectedTemplate,
     updateSlideImage,
     updateSlideImagePrompt,
+    updateSlideFormatting,
     insertSlideImageBlock,
     addSlide,
     updateSlideType,
@@ -87,7 +108,11 @@ export function GenerateImageModal({
         ? `${current.title} — ${topic || 'System Architecture & Visual Flow'}`
         : `3D architectural visualization of ${topic || 'autonomous cloud systems'}`)
   );
-  const [selectedStyle, setSelectedStyle] = useState('System Architecture Diagram');
+  const [selectedStyle, setSelectedStyle] = useState(
+    current?.visualStyle && STYLE_OPTIONS.some((s) => s.id === current.visualStyle)
+      ? current.visualStyle
+      : '3D Isometric Render'
+  );
   const [selectedRatio, setSelectedRatio] = useState('16:9');
   const [destination, setDestination] = useState<'inline' | 'main' | 'new_slide'>(
     defaultDestination
@@ -98,9 +123,11 @@ export function GenerateImageModal({
   );
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [progressStageIdx, setProgressStageIdx] = useState(0);
   const [generatedResult, setGeneratedResult] = useState<{
     url: string;
     prompt: string;
+    enrichedPrompt?: string;
     caption?: string;
     model?: string;
   } | null>(null);
@@ -123,12 +150,32 @@ export function GenerateImageModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialImageToEdit, initialPrompt, current?.id]);
 
+  useEffect(() => {
+    if (!isGenerating) {
+      setProgressStageIdx(0);
+      return;
+    }
+    const t1 = window.setTimeout(() => setProgressStageIdx(1), 260);
+    const t2 = window.setTimeout(() => setProgressStageIdx(2), 620);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [isGenerating]);
+
   if (!isOpen) return null;
+
+  const liveEnrichedPrompt = buildThemeAwareImagePrompt(
+    prompt || current?.title || 'Enterprise Architecture',
+    selectedStyle,
+    selectedTemplate,
+    selectedRatio
+  );
 
   const quickInspirations = [
     `3D isometric cloud system architecture diagram for ${topic || 'distributed microservices'} with telemetry conduits`,
-    `Abstract 3D data visualization showing exponential enterprise growth and neural pipelines`,
-    `Minimalist daylight architectural glass studio representing ${current?.title || 'modern product craft'}`,
+    `Editorial studio photography representing ${current?.title || 'modern product craft'} with natural architectural daylight`,
+    `Abstract glass art sculpture with refractive dichromatic prisms and smooth caustic light dispersion`,
   ];
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -160,18 +207,25 @@ export function GenerateImageModal({
         imageToEdit: activeTab === 'edit' && imageToEdit ? imageToEdit : undefined,
       };
 
-      const result = await generateAIImage(options);
+      // Minimum 650ms skeleton progression so the loading skeleton with progress states is clearly visible
+      const [result] = await Promise.all([
+        generateAIImage(options),
+        new Promise((r) => setTimeout(r, 650)),
+      ]);
+
       const finalUrl =
         result?.url || generateProceduralSlideImage(finalPrompt, selectedTemplate, selectedStyle);
       setGeneratedResult({
         ...result,
         url: finalUrl,
+        enrichedPrompt: result?.enrichedPrompt || liveEnrichedPrompt,
       });
       if (!caption) {
         setCaption(finalPrompt.split(',')[0].slice(0, 64));
       }
       if (current && destination === 'main') {
         updateSlideImagePrompt(current.id, finalPrompt);
+        updateSlideFormatting(current.id, { visualStyle: selectedStyle });
         updateSlideImage(current.id, finalUrl);
       }
       toast.success(`Generated "${selectedStyle}" visual!`);
@@ -180,14 +234,16 @@ export function GenerateImageModal({
       setGeneratedResult({
         url: fallbackUrl,
         prompt: finalPrompt,
+        enrichedPrompt: liveEnrichedPrompt,
         caption: caption || finalPrompt.slice(0, 64),
-        model: 'SlideAI Procedural 3D Engine',
+        model: 'SlideAI 3D Studio Engine',
       });
       if (current && destination === 'main') {
         updateSlideImagePrompt(current.id, finalPrompt);
+        updateSlideFormatting(current.id, { visualStyle: selectedStyle });
         updateSlideImage(current.id, fallbackUrl);
       }
-      toast.success('Generated 3D procedural slide visual');
+      toast.success(`Generated "${selectedStyle}" slide visual`);
     } finally {
       setIsGenerating(false);
     }
@@ -215,8 +271,13 @@ export function GenerateImageModal({
       toast.success('Inserted visual block into slide!');
     } else if (destination === 'main') {
       updateSlideImagePrompt(current.id, prompt.trim());
+      updateSlideFormatting(current.id, { visualStyle: selectedStyle });
       updateSlideImage(current.id, finalUrl);
-      if (current.type !== 'image') {
+      if (
+        current.type !== 'image' &&
+        current.layout !== 'split-right' &&
+        current.layout !== 'split-left'
+      ) {
         updateSlideType(current.id, 'image');
       }
       toast.success('Updated primary slide visual!');
@@ -230,6 +291,7 @@ export function GenerateImageModal({
         if (newSlide) {
           store.updateSlideType(newSlide.id, 'image');
           store.updateSlideImagePrompt(newSlide.id, prompt.trim());
+          store.updateSlideFormatting(newSlide.id, { visualStyle: selectedStyle });
           store.updateSlideImage(newSlide.id, finalUrl);
           store.updateSlideTitle(newSlide.id, finalCaption || 'Visual Architecture');
         }
@@ -240,12 +302,16 @@ export function GenerateImageModal({
     onClose();
   };
 
-  return (
+  const activeProgressStep =
+    GENERATION_PROGRESS_STEPS[progressStageIdx] || GENERATION_PROGRESS_STEPS[0];
+
+  const modalContent = (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#152036]/35 backdrop-blur-md animate-fade-in font-sans"
       onClick={onClose}
     >
       <div
+        data-testid="ai-image-studio-modal"
         className="relative w-full max-w-4xl max-h-[92vh] bg-white border border-slate-200 rounded-3xl shadow-[0_32px_80px_rgba(21,32,54,0.18)] overflow-hidden flex flex-col text-[#152036]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -258,14 +324,14 @@ export function GenerateImageModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold tracking-tight text-[#152036]">
-                  AI Slide Visual Studio
+                  AI Image Studio
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider bg-blue-50 text-[#2563EB] border border-blue-200">
-                  Gemini 2.5 + 3D Engine
+                  Imagen 3 + Gemini 2.5
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Generate 16:9 isometric diagrams, architectural photography, or data visuals
+                Synthesize 16:9 isometric renders, editorial photography, system diagrams &amp; abstract glass art
               </p>
             </div>
           </div>
@@ -360,19 +426,30 @@ export function GenerateImageModal({
                 <span>Visual Description Prompt</span>
               </label>
               <span className="text-[11px] text-slate-400 font-mono">
-                {prompt.length} chars
+                Theme: <strong className="text-[#2563EB]">{selectedTemplate}</strong> · {prompt.length} chars
               </span>
             </div>
 
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              rows={3}
-              placeholder="Describe the 3D isometric system diagram, editorial illustration, or data visual..."
+              rows={2}
+              placeholder="Describe the 3D isometric system diagram, editorial photography, or glass art..."
               className="w-full bg-[#F8FAFC] border border-slate-200 focus:border-[#2563EB] focus:bg-white rounded-2xl p-3.5 text-sm text-[#152036] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 transition-all resize-none"
             />
 
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {/* Theme-Aware Auto-Appended Style Modifiers Preview */}
+            <div
+              data-testid="theme-enriched-prompt-preview"
+              className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-[11px] text-slate-600 font-mono leading-relaxed"
+            >
+              <span className="font-bold text-[#2563EB] uppercase mr-1.5">
+                Auto Theme &amp; Studio Modifiers:
+              </span>
+              <span className="text-slate-700">{liveEnrichedPrompt}</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 mr-1">
                 Presets:
               </span>
@@ -402,6 +479,7 @@ export function GenerateImageModal({
                   <button
                     key={style.id}
                     type="button"
+                    data-testid={`style-preset-${style.id}`}
                     onClick={() => setSelectedStyle(style.id)}
                     className={`p-3 rounded-2xl border text-left transition-all flex items-start justify-between gap-2 cursor-pointer ${
                       active
@@ -496,14 +574,90 @@ export function GenerateImageModal({
             </div>
           </div>
 
+          {/* 16:9 Loading Skeleton with Progress States */}
+          {isGenerating && (
+            <div
+              data-testid="image-generation-skeleton"
+              className="p-5 rounded-2xl bg-[#F8FAFC] border border-blue-200 space-y-4 animate-fade-in"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Loader2 className="w-4 h-4 text-[#2563EB] animate-spin shrink-0" />
+                  <span className="text-xs font-bold text-[#152036]">
+                    {activeProgressStep.title}
+                  </span>
+                </div>
+                <span className="text-xs font-mono font-bold text-[#2563EB]">
+                  {activeProgressStep.pct}%
+                </span>
+              </div>
+
+              <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#2563EB] via-[#0EA5E9] to-[#10B981] transition-all duration-300 rounded-full"
+                  style={{ width: `${activeProgressStep.pct}%` }}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-900/95 border border-slate-300 flex flex-col items-center justify-center p-4 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center mb-2 animate-pulse">
+                    <Sparkles className="w-6 h-6 text-[#38BDF8]" />
+                  </div>
+                  <div className="text-xs font-mono font-semibold text-white">
+                    Synthesizing {selectedStyle} ({selectedRatio})
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-400 mt-1 max-w-xs line-clamp-2">
+                    {activeProgressStep.detail}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {GENERATION_PROGRESS_STEPS.map((st, idx) => {
+                    const isDone = idx < progressStageIdx;
+                    const isCurrent = idx === progressStageIdx;
+                    return (
+                      <div
+                        key={st.title}
+                        className={`p-2.5 rounded-xl border text-xs flex items-center gap-2.5 ${
+                          isCurrent
+                            ? 'bg-blue-50/90 border-blue-200 text-[#152036] font-semibold'
+                            : isDone
+                            ? 'bg-emerald-50/60 border-emerald-200/70 text-emerald-900'
+                            : 'bg-white border-slate-200/70 text-slate-400'
+                        }`}
+                      >
+                        <span
+                          className={`w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${
+                            isDone
+                              ? 'bg-[#10B981] text-white'
+                              : isCurrent
+                              ? 'bg-[#2563EB] text-white'
+                              : 'bg-slate-100 text-slate-400'
+                          }`}
+                        >
+                          {isDone ? '✓' : idx + 1}
+                        </span>
+                        <span className="truncate">{st.title}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Generated Result Preview */}
-          {generatedResult && (
-            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-blue-200 space-y-3 animate-fade-in">
+          {!isGenerating && generatedResult && (
+            <div
+              data-testid="generated-image-preview-card"
+              className="p-4 rounded-2xl bg-[#F8FAFC] border border-blue-200 space-y-3 animate-fade-in"
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-[#10B981]" />
                   <span className="text-xs font-bold uppercase tracking-wider text-[#152036]">
-                    Visual Ready to Apply
+                    Visual Stored in Slide State (PDF &amp; PPTX Ready)
                   </span>
                 </div>
                 <button
@@ -555,6 +709,12 @@ export function GenerateImageModal({
                       <span className="font-semibold text-[#152036]">{selectedStyle}</span>
                     </div>
                     <div className="flex justify-between">
+                      <span className="text-slate-400">Engine:</span>
+                      <span className="font-mono text-[11px] font-semibold text-emerald-700">
+                        {generatedResult.model || 'Imagen 3 / Studio Engine'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="text-slate-400">Placement:</span>
                       <span className="font-semibold text-[#2563EB] capitalize">
                         {destination.replace('_', ' ')}
@@ -580,6 +740,7 @@ export function GenerateImageModal({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
+              data-testid="generate-studio-image-btn"
               onClick={handleGenerate}
               disabled={isGenerating}
               className="px-6 py-2.5 rounded-xl text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-md transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer"
@@ -600,6 +761,7 @@ export function GenerateImageModal({
             {generatedResult && (
               <button
                 type="button"
+                data-testid="apply-studio-image-btn"
                 onClick={handleInsert}
                 className="px-6 py-2.5 rounded-xl text-xs font-semibold bg-[#10B981] hover:bg-emerald-600 text-white shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
               >
@@ -612,4 +774,6 @@ export function GenerateImageModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

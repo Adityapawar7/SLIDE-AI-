@@ -44,7 +44,7 @@ export function SlideDesignToolbar({ onOpenAiImageModal }: SlideDesignToolbarPro
     selectedTemplate,
     updateSlideFormatting,
     applyFormattingToAllSlides,
-    updateSlideContent,
+    updateSlideFields,
     generateSlideVisualByStyle,
     polishDeckSmartStyle,
   } = useSlideStore();
@@ -73,11 +73,16 @@ export function SlideDesignToolbar({ onOpenAiImageModal }: SlideDesignToolbarPro
 
   const handleConvertSlideToKpiCards = () => {
     const kpiContent = convertContentToKpiCards(activeSlide.content, activeSlide.title || topic);
-    updateSlideContent(activeSlide.id, kpiContent);
-    updateSlideFormatting(activeSlide.id, {
-      layout: 'kpi-cards',
-      cardVariant: activeSlide.cardVariant || 'solid',
-    });
+    updateSlideFields(
+      activeSlide.id,
+      {
+        content: kpiContent,
+        layout: 'kpi-cards',
+        cardVariant: activeSlide.cardVariant || 'solid',
+      },
+      'Converted slide to KPI Metric Cards',
+      'layout'
+    );
     toast.success('Formatted slide into SlideAI KPI Metric Cards!');
   };
 
@@ -103,12 +108,13 @@ export function SlideDesignToolbar({ onOpenAiImageModal }: SlideDesignToolbarPro
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="h-8 px-2.5 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-medium text-slate-700 hover:text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-            title="SlideAI Design System Typography & Font Pairing"
+            data-testid="tool-typography-btn"
+            aria-label={`Typography: ${activeFontPair.name}`}
+            title={`Typography Pairing: ${activeFontPair.name}`}
+            className="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200/90 text-[11px] font-semibold text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer shrink-0"
           >
             <Type className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-            <span className="hidden xl:inline font-semibold">{activeFontPair.name}</span>
-            <span className="xl:hidden font-semibold">Typography</span>
+            <span>Typography</span>
             <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
           </button>
         </DropdownMenuTrigger>
@@ -172,11 +178,13 @@ export function SlideDesignToolbar({ onOpenAiImageModal }: SlideDesignToolbarPro
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="h-8 px-2.5 rounded-lg bg-[#F2F6F5] hover:bg-slate-200/80 border border-slate-200/90 text-[11px] font-medium text-slate-700 hover:text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-            title="Slide Structure, Card Surface & Density"
+            data-testid="tool-structure-btn"
+            aria-label={`Structure: ${activeStructure.shortLabel}`}
+            title={`Slide Structure & Density: ${activeStructure.shortLabel}`}
+            className="h-7 px-2.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200/90 text-[11px] font-semibold text-[#152036] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer shrink-0"
           >
             <LayoutGrid className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span className="font-semibold">{activeStructure.shortLabel}</span>
+            <span>Structure</span>
             <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
           </button>
         </DropdownMenuTrigger>
@@ -195,6 +203,20 @@ export function SlideDesignToolbar({ onOpenAiImageModal }: SlideDesignToolbarPro
                 onClick={() => {
                   if (lay.id === 'kpi-cards') {
                     handleConvertSlideToKpiCards();
+                  } else if (
+                    lay.id === 'cycle-loop' ||
+                    lay.id === 'layered-stack' ||
+                    lay.id === 'multi-pillar-pastel' ||
+                    lay.id === 'bento-metrics'
+                  ) {
+                    const typeMap: Record<string, any> = {
+                      'cycle-loop': 'cycle_loop',
+                      'layered-stack': 'layered_stack',
+                      'multi-pillar-pastel': 'multi_pillar_pastel',
+                      'bento-metrics': 'bento_metrics',
+                    };
+                    useSlideStore.getState().morphSlideLayout(activeSlide.id, typeMap[lay.id]);
+                    toast.success(`Switched to ${lay.label} smart diagram!`);
                   } else if (lay.id === 'split-right' || lay.id === 'split-left') {
                     generateSlideVisualByStyle(
                       activeSlide.id,
@@ -203,7 +225,21 @@ export function SlideDesignToolbar({ onOpenAiImageModal }: SlideDesignToolbarPro
                     );
                     toast.success(`Applied ${lay.label} with synthesized visual!`);
                   } else {
-                    updateSlideFormatting(activeSlide.id, { layout: lay.id });
+                    updateSlideFields(
+                      activeSlide.id,
+                      {
+                        layout: lay.id,
+                        type:
+                          activeSlide.type === 'cycle_loop' ||
+                          activeSlide.type === 'layered_stack' ||
+                          activeSlide.type === 'multi_pillar_pastel' ||
+                          activeSlide.type === 'bento_metrics'
+                            ? 'content'
+                            : activeSlide.type,
+                      },
+                      `Switched layout structure to ${lay.label}`,
+                      'layout'
+                    );
                     toast.success(`Switched layout structure to ${lay.label}`);
                   }
                 }}
@@ -282,8 +318,10 @@ export function SlideDesignToolbar({ onOpenAiImageModal }: SlideDesignToolbarPro
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="h-8 px-2.5 rounded-lg bg-blue-50/90 hover:bg-blue-100/80 border border-blue-200/80 text-[11px] font-semibold text-[#2563EB] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+            data-testid="tool-add-block-btn"
+            aria-label="Add Block"
             title="Insert Smart Blocks, KPI Cards, Visuals & Callouts"
+            className="h-7 px-2.5 rounded-lg bg-blue-50/90 hover:bg-blue-100/80 border border-blue-200/80 text-[11px] font-semibold text-[#2563EB] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer shrink-0"
           >
             <ImagePlus className="w-3.5 h-3.5 shrink-0" />
             <span>Add Block</span>

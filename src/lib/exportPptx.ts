@@ -3,6 +3,13 @@ import type { Slide as StoreSlide } from '../store/slideStore';
 import { storageService } from './storageService';
 import { generateProceduralSlideImage } from './proceduralImageGenerator';
 import { getFontPairConfig, parseCardKpiAndHeading } from './slideFormatUtils';
+import {
+  resolveSmartDiagramLayout,
+  parseCycleLoopSteps,
+  parseLayeredStackTiers,
+  parseMultiPillarCards,
+  parseBentoMetricsCards,
+} from './smartDiagramUtils';
 import { themes } from '../components/slides/SlideTheme';
 
 export const PPTX_VISUAL_CANVAS_WIDTH = 1600;
@@ -949,7 +956,475 @@ export const exportPresentationToPptx = async (
       }
     };
 
-    switch (slide.type) {
+    const smartDiagramKind = resolveSmartDiagramLayout(slide);
+
+    if (smartDiagramKind === 'CYCLE_LOOP') {
+      const steps = parseCycleLoopSteps({ title: safeTitle, content: safeContent }, topic);
+      const availH = contentBottomY - 1.38;
+      // Left: Native orbital vector ring + step badges
+      const ringCenterX = 2.85;
+      const ringCenterY = 1.38 + availH / 2;
+      const ringR = 1.65;
+
+      pptSlide.addShape(ShapeType.ellipse, {
+        x: ringCenterX - ringR,
+        y: ringCenterY - ringR,
+        w: ringR * 2,
+        h: ringR * 2,
+        fill: { color: cardBg, transparency: 40 },
+        line: { color: accentColor, width: 2.2, dashType: 'dash' },
+      });
+
+      pptSlide.addShape(ShapeType.ellipse, {
+        x: ringCenterX - 0.88,
+        y: ringCenterY - 0.88,
+        w: 1.76,
+        h: 1.76,
+        fill: { color: cardBg },
+        line: { color: accentColor, width: 2 },
+      });
+
+      pptSlide.addText(`CONTINUOUS\n${steps.length}-STAGE LOOP`, {
+        x: ringCenterX - 0.82,
+        y: ringCenterY - 0.45,
+        w: 1.64,
+        h: 0.9,
+        align: 'center',
+        valign: 'middle',
+        fontSize: 9.5,
+        bold: true,
+        color: textColor,
+        fontFace: headFont,
+      });
+
+      steps.forEach((step, sIdx) => {
+        const angleRad = ((-90 + (sIdx * 360) / steps.length) * Math.PI) / 180;
+        const nodeX = ringCenterX + ringR * Math.cos(angleRad);
+        const nodeY = ringCenterY + ringR * Math.sin(angleRad);
+        const stepColor = normalizeHexColor(step.accentHex, accentColor);
+
+        pptSlide.addShape(ShapeType.ellipse, {
+          x: nodeX - 0.28,
+          y: nodeY - 0.28,
+          w: 0.56,
+          h: 0.56,
+          fill: { color: cardBg },
+          line: { color: stepColor, width: 2.2 },
+        });
+        pptSlide.addText(step.stepNumber, {
+          x: nodeX - 0.28,
+          y: nodeY - 0.28,
+          w: 0.56,
+          h: 0.56,
+          align: 'center',
+          valign: 'middle',
+          fontSize: 9,
+          bold: true,
+          color: stepColor,
+          fontFace: 'Courier New',
+        });
+      });
+
+      // Right: Callout description cards
+      const cardsX = 5.15;
+      const cardsW = slideW - 0.8 - cardsX;
+      const gapY = 0.14;
+      const cardH = (availH - (steps.length - 1) * gapY) / steps.length;
+
+      steps.forEach((step, sIdx) => {
+        const yPos = 1.38 + sIdx * (cardH + gapY);
+        const stepColor = normalizeHexColor(step.accentHex, accentColor);
+
+        pptSlide.addShape(ShapeType.rect, {
+          x: cardsX,
+          y: yPos,
+          w: cardsW,
+          h: cardH,
+          fill: { color: cardBg },
+          rectRadius: 0.1,
+          line: { color: isDark ? '334155' : 'CBD5E1', width: 1 },
+        });
+        pptSlide.addShape(ShapeType.rect, {
+          x: cardsX + 0.08,
+          y: yPos + 0.12,
+          w: 0.06,
+          h: Math.max(0.24, cardH - 0.24),
+          fill: { color: stepColor },
+        });
+        pptSlide.addShape(ShapeType.rect, {
+          x: cardsX + 0.24,
+          y: yPos + (cardH - 0.36) / 2,
+          w: 0.42,
+          h: 0.36,
+          fill: { color: stepColor },
+          rectRadius: 0.06,
+        });
+        pptSlide.addText(step.stepNumber, {
+          x: cardsX + 0.24,
+          y: yPos + (cardH - 0.36) / 2,
+          w: 0.42,
+          h: 0.36,
+          align: 'center',
+          valign: 'middle',
+          fontSize: 9,
+          bold: true,
+          color: 'FFFFFF',
+          fontFace: 'Courier New',
+        });
+        pptSlide.addText(step.title, {
+          x: cardsX + 0.78,
+          y: yPos + 0.08,
+          w: cardsW - 0.96,
+          h: 0.28,
+          fontSize: 12.5,
+          bold: true,
+          color: textColor,
+          fontFace: headFont,
+          valign: 'middle',
+          fit: 'shrink',
+        });
+        pptSlide.addText(step.description, {
+          x: cardsX + 0.78,
+          y: yPos + 0.36,
+          w: cardsW - 0.96,
+          h: Math.max(0.28, cardH - 0.44),
+          fontSize: 10.5,
+          color: subtextColor,
+          fontFace: bodyFont,
+          valign: 'top',
+          fit: 'shrink',
+        });
+      });
+    } else if (smartDiagramKind === 'LAYERED_STACK') {
+      const tiers = parseLayeredStackTiers({ title: safeTitle, content: safeContent }, topic);
+      const availH = contentBottomY - 1.38;
+      const gapY = 0.16;
+      const tierH = (availH - (tiers.length - 1) * gapY) / tiers.length;
+
+      tiers.forEach((tier, tIdx) => {
+        const yPos = 1.38 + tIdx * (tierH + gapY);
+        const tierColor = normalizeHexColor(tier.accentHex, accentColor);
+        const tierBg = normalizeHexColor(
+          isDark ? tier.bgTintDark : tier.bgTintLight,
+          cardBg
+        );
+
+        pptSlide.addShape(ShapeType.rect, {
+          x: 0.8,
+          y: yPos,
+          w: slideW - 1.6,
+          h: tierH,
+          fill: { color: tierBg },
+          rectRadius: 0.1,
+          line: { color: tierColor, width: 1.4 },
+        });
+        pptSlide.addShape(ShapeType.rect, {
+          x: 0.8,
+          y: yPos,
+          w: 0.12,
+          h: tierH,
+          fill: { color: tierColor },
+        });
+
+        // Left tier badge
+        pptSlide.addShape(ShapeType.rect, {
+          x: 1.06,
+          y: yPos + (tierH - 0.46) / 2,
+          w: 1.85,
+          h: 0.46,
+          fill: { color: tierColor },
+          rectRadius: 0.08,
+        });
+        pptSlide.addText(`${tier.tierNumber} · ${tier.tierLabel}`, {
+          x: 1.06,
+          y: yPos + (tierH - 0.46) / 2,
+          w: 1.85,
+          h: 0.46,
+          align: 'center',
+          valign: 'middle',
+          fontSize: 8.5,
+          bold: true,
+          color: 'FFFFFF',
+          fontFace: 'Courier New',
+          fit: 'shrink',
+        });
+
+        // Center title & summary
+        pptSlide.addText(tier.title, {
+          x: 3.1,
+          y: yPos + 0.1,
+          w: 5.5,
+          h: 0.34,
+          fontSize: 13.5,
+          bold: true,
+          color: textColor,
+          fontFace: headFont,
+          valign: 'middle',
+          fit: 'shrink',
+        });
+        pptSlide.addText(tier.description, {
+          x: 3.1,
+          y: yPos + 0.44,
+          w: 5.5,
+          h: Math.max(0.32, tierH - 0.52),
+          fontSize: 10.5,
+          color: subtextColor,
+          fontFace: bodyFont,
+          valign: 'top',
+          fit: 'shrink',
+        });
+
+        // Right architecture component chips
+        const chips = tier.chips.slice(0, 3);
+        const chipW = 1.15;
+        chips.forEach((chip, cIdx) => {
+          const chipX = slideW - 0.95 - (chips.length - cIdx) * (chipW + 0.1);
+          pptSlide.addShape(ShapeType.rect, {
+            x: chipX,
+            y: yPos + (tierH - 0.38) / 2,
+            w: chipW,
+            h: 0.38,
+            fill: { color: isDark ? '1E293B' : 'F1F5F9' },
+            rectRadius: 0.06,
+            line: { color: tierColor, width: 1 },
+          });
+          pptSlide.addText(chip, {
+            x: chipX + 0.04,
+            y: yPos + (tierH - 0.38) / 2,
+            w: chipW - 0.08,
+            h: 0.38,
+            align: 'center',
+            valign: 'middle',
+            fontSize: 8,
+            bold: true,
+            color: textColor,
+            fontFace: 'Courier New',
+            fit: 'shrink',
+          });
+        });
+      });
+    } else if (smartDiagramKind === 'MULTI_PILLAR_PASTEL') {
+      const pillars = parseMultiPillarCards({ title: safeTitle, content: safeContent }, topic);
+      const availH = contentBottomY - 1.38;
+      const cols = pillars.length;
+      const gapX = 0.24;
+      const cardW = (slideW - 1.6 - (cols - 1) * gapX) / cols;
+
+      pillars.forEach((pillar, pIdx) => {
+        const xPos = 0.8 + pIdx * (cardW + gapX);
+        const yPos = 1.38;
+        const fillHex = normalizeHexColor(
+          isDark ? pillar.darkBgHex : pillar.pastelBgHex,
+          cardBg
+        );
+        const topAccent = normalizeHexColor(pillar.accentHex, accentColor);
+
+        pptSlide.addShape(ShapeType.rect, {
+          x: xPos,
+          y: yPos,
+          w: cardW,
+          h: availH,
+          fill: { color: fillHex },
+          rectRadius: 0.12,
+          line: { color: topAccent, width: 1.2 },
+        });
+
+        // Top accent divider bar
+        pptSlide.addShape(ShapeType.rect, {
+          x: xPos,
+          y: yPos,
+          w: cardW,
+          h: 0.12,
+          fill: { color: topAccent },
+        });
+
+        // Numbered badge (01 to 05)
+        pptSlide.addText(pillar.number, {
+          x: xPos + 0.2,
+          y: yPos + 0.24,
+          w: 1.0,
+          h: 0.45,
+          fontSize: 22,
+          bold: true,
+          color: topAccent,
+          fontFace: headFont,
+        });
+
+        pptSlide.addText(pillar.tag, {
+          x: xPos + 0.2,
+          y: yPos + 0.72,
+          w: cardW - 0.4,
+          h: 0.26,
+          fontSize: 8.5,
+          bold: true,
+          color: topAccent,
+          fontFace: 'Courier New',
+          fit: 'shrink',
+        });
+
+        pptSlide.addShape(ShapeType.rect, {
+          x: xPos + 0.2,
+          y: yPos + 1.04,
+          w: cardW - 0.4,
+          h: 0.03,
+          fill: { color: topAccent, transparency: 55 },
+        });
+
+        pptSlide.addText(pillar.title, {
+          x: xPos + 0.2,
+          y: yPos + 1.16,
+          w: cardW - 0.4,
+          h: 0.65,
+          fontSize: 13.5,
+          bold: true,
+          color: textColor,
+          fontFace: headFont,
+          valign: 'top',
+          fit: 'shrink',
+        });
+
+        pptSlide.addText(pillar.description, {
+          x: xPos + 0.2,
+          y: yPos + 1.88,
+          w: cardW - 0.4,
+          h: Math.max(0.8, availH - 2.05),
+          fontSize: 11,
+          color: subtextColor,
+          fontFace: bodyFont,
+          valign: 'top',
+          fit: 'shrink',
+        });
+      });
+    } else if (smartDiagramKind === 'BENTO_METRICS') {
+      const cards = parseBentoMetricsCards(
+        { title: safeTitle, content: safeContent, chartData: slide.chartData },
+        topic
+      );
+      const availH = contentBottomY - 1.38;
+      const gapX = 0.28;
+      const gapY = 0.24;
+      const rowH = (availH - gapY) / 2;
+      const totalW = slideW - 1.6;
+      const wideW = (totalW - gapX) * 0.58;
+      const narrowW = (totalW - gapX) * 0.42;
+
+      cards.forEach((card, cIdx) => {
+        const isRow0 = cIdx < 2;
+        const yPos = 1.38 + (isRow0 ? 0 : rowH + gapY);
+        let xPos = 0.8;
+        let cardW = wideW;
+        if (cIdx === 0) {
+          xPos = 0.8;
+          cardW = wideW;
+        } else if (cIdx === 1) {
+          xPos = 0.8 + wideW + gapX;
+          cardW = narrowW;
+        } else if (cIdx === 2) {
+          xPos = 0.8;
+          cardW = narrowW;
+        } else {
+          xPos = 0.8 + narrowW + gapX;
+          cardW = wideW;
+        }
+
+        const cardAccent = normalizeHexColor(card.accentHex, accentColor);
+
+        pptSlide.addShape(ShapeType.rect, {
+          x: xPos,
+          y: yPos,
+          w: cardW,
+          h: rowH,
+          fill: { color: cardBg },
+          rectRadius: 0.12,
+          line: { color: isDark ? '334155' : 'CBD5E1', width: 1.2 },
+        });
+
+        pptSlide.addShape(ShapeType.rect, {
+          x: xPos,
+          y: yPos,
+          w: cardW,
+          h: 0.08,
+          fill: { color: cardAccent },
+        });
+
+        pptSlide.addText(card.metricLabel.toUpperCase(), {
+          x: xPos + 0.24,
+          y: yPos + 0.16,
+          w: cardW * 0.58,
+          h: 0.28,
+          fontSize: 9,
+          bold: true,
+          color: subtextColor,
+          fontFace: 'Courier New',
+          fit: 'shrink',
+        });
+
+        pptSlide.addText(card.metricValue, {
+          x: xPos + 0.24,
+          y: yPos + 0.44,
+          w: cardW * 0.52,
+          h: 0.62,
+          fontSize: 28,
+          bold: true,
+          color: cardAccent,
+          fontFace: headFont,
+          valign: 'middle',
+          fit: 'shrink',
+        });
+
+        pptSlide.addShape(ShapeType.rect, {
+          x: xPos + cardW - 1.45,
+          y: yPos + 0.18,
+          w: 1.2,
+          h: 0.28,
+          fill: { color: cardAccent, transparency: 82 },
+          rectRadius: 0.06,
+        });
+        pptSlide.addText(card.deltaBadge, {
+          x: xPos + cardW - 1.45,
+          y: yPos + 0.18,
+          w: 1.2,
+          h: 0.28,
+          align: 'center',
+          valign: 'middle',
+          fontSize: 8.5,
+          bold: true,
+          color: cardAccent,
+          fontFace: 'Courier New',
+        });
+
+        // Mini sparkline bars on right side of card
+        const sparkBaseX = xPos + cardW - 1.45;
+        const sparkBaseY = yPos + 0.98;
+        const maxVal = Math.max(...card.sparklinePoints, 1);
+        card.sparklinePoints.forEach((pt: number, pIdx: number) => {
+          const barH = Math.max(0.12, (pt / maxVal) * 0.42);
+          pptSlide.addShape(ShapeType.rect, {
+            x: sparkBaseX + pIdx * 0.17,
+            y: sparkBaseY - barH,
+            w: 0.12,
+            h: barH,
+            fill: {
+              color: cardAccent,
+              transparency: pIdx === card.sparklinePoints.length - 1 ? 0 : 40,
+            },
+            rectRadius: 0.02,
+          });
+        });
+
+        pptSlide.addText(card.annotation, {
+          x: xPos + 0.24,
+          y: yPos + 1.12,
+          w: cardW - 0.48,
+          h: Math.max(0.45, rowH - 1.24),
+          fontSize: 10.5,
+          color: textColor,
+          fontFace: bodyFont,
+          valign: 'top',
+          fit: 'shrink',
+        });
+      });
+    } else switch (slide.type) {
       case 'title': {
         const kickerTitle = (slide.kicker || '01 · EXECUTIVE KEYNOTE BRIEFING').toUpperCase();
         pptSlide.addText(kickerTitle, {
